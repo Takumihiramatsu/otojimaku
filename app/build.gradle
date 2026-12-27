@@ -1,0 +1,38 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'jp.otojimaku.app'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'jp.otojimaku.app'
+        minSdk 26
+        targetSdk 34
+        versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int)
+        versionName "1.0.${System.getenv('GITHUB_RUN_NUMBER') ?: '0'}"
+    }
+    signingConfigs {
+        // 個人のTVに入れるための固定鍵。上書き更新できるように毎回同じ鍵で署名する。
+        sideload {
+            storeFile file('sideload.keystore')
+            storePassword 'otojimaku'
+            keyAlias 'otojimaku'
+            keyPassword 'otojimaku'
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.sideload
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    androidResources { noCompress 'tflite' }
+}
+
+dependencies {
+    implementation 'org.tensorflow:tensorflow-lite:2.16.1'
+    testImplementation 'junit:junit:4.13.2'
+}

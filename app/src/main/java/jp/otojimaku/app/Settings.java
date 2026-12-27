@@ -1,0 +1,42 @@
+package jp.otojimaku.app;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import java.util.Locale;
+import java.util.Random;
+
+/** 端末内だけに保存する設定。 */
+final class Settings {
+    static final String[] SIZES = {"小", "中", "大", "特大"};
+    static final int[] SIZE_SP = {20, 26, 32, 40};
+    static final String[] PLACES = {"左上", "右上", "中央上"};
+    static final String[] SENSES = {"ひかえめ", "標準", "敏感"};
+    static final float[] SENSE_VALUES = {0.7f, 1.0f, 1.5f};
+
+    private final SharedPreferences p;
+
+    Settings(Context c) {
+        p = c.getSharedPreferences("settings", Context.MODE_PRIVATE);
+    }
+
+    int size() { return p.getInt("size", 2); }
+    int place() { return p.getInt("place", 0); }
+    int sense() { return p.getInt("sense", 1); }
+    void next(String key, int current, int count) { p.edit().putInt(key, (current + 1) % count).apply(); }
+
+    /** TV側の合言葉（初回に自動生成）。 */
+    String myCode() {
+        String code = p.getString("myCode", null);
+        if (code == null) {
+            code = String.format(Locale.ROOT, "%04d", new Random().nextInt(10000));
+            p.edit().putString("myCode", code).apply();
+        }
+        return code;
+    }
+
+    /** スマホ側で入力した送信先。 */
+    String tvCode() { return p.getString("tvCode", ""); }
+    String tvIp() { return p.getString("tvIp", ""); }
+    void saveTv(String code, String ip) { p.edit().putString("tvCode", code).putString("tvIp", ip).apply(); }
+}
