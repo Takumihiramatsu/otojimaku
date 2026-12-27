@@ -23,6 +23,7 @@ jobs:
   tv-test:
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -38,7 +39,7 @@ jobs:
           arch: x86
           profile: tv_1080p
           disable-animations: true
-          script: bash tools/tv_test.sh
+          script: timeout 300 bash tools/tv_test.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: tv-screenshots, path: shots }

@@ -3,6 +3,7 @@
 set -euxo pipefail
 PKG=jp.otojimaku.app
 mkdir -p shots
+exec > >(tee shots/test.log) 2>&1
 shot() { adb exec-out screencap -p > "shots/$1.png"; }
 ui() { adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb shell cat /sdcard/u.xml; }
 overlay_up() { adb shell dumpsys window windows | grep -c "ty=APPLICATION_OVERLAY" ; }
@@ -32,7 +33,7 @@ adb shell input keyevent DPAD_CENTER
 sleep 2
 adb shell input keyevent HOME
 sleep 1
-for i in 1 2 3 4; do adb shell "echo -n 'OTO1|$CODE|thunder,2,0;rain,1,1;m_scary,1,0' | nc -u -w1 127.0.0.1 48710" || true; done
+for i in 1 2 3 4; do timeout 5 adb shell "echo -n 'OTO1|$CODE|thunder,2,0;rain,1,1;m_scary,1,0' | timeout 1 nc -u 127.0.0.1 48710" </dev/null || true; done
 shot 3_received
 [ "$(overlay_up)" -ge 1 ]
 
