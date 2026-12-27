@@ -39,7 +39,7 @@ public final class SoundTracker {
 
     public List<Caption> update(float[] scores, float db, long now) {
         // 直近の最大音量を基準に「弱い・ふつう・強い」を決める（TVの音量設定に左右されない）
-        refDb = db > refDb ? db : Math.max(-45f, refDb - 0.05f);
+        refDb = db > refDb ? db : Math.max(-45f, refDb - 0.01f);
         int level = db > refDb - 7f ? 2 : db > refDb - 18f ? 1 : 0;
         int trend = trend(db, now);
         boolean silent = db < SILENCE_DB;

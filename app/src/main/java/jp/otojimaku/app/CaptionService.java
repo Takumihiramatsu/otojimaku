@@ -53,7 +53,7 @@ public final class CaptionService extends Service {
     private WifiManager.MulticastLock multicast;
     private PowerManager.WakeLock wake;
     /** 開始し直した後に、古いスレッドの結果が表示されるのを防ぐ番号。 */
-    private int session;
+    private volatile int session;
 
     @Override
     public IBinder onBind(Intent intent) {
@@ -104,6 +104,12 @@ public final class CaptionService extends Service {
         return START_NOT_STICKY;
     }
 
+    /** スマホやマイクの置き場所を決めるための目安。 */
+    private static String meter(float db) {
+        int n = db > -20 ? 5 : db > -30 ? 4 : db > -40 ? 3 : db > -50 ? 2 : db > -62 ? 1 : 0;
+        return "■■■■■".substring(0, n) + "□□□□□".substring(n) + (n == 0 ? "（音が入っていません）" : "");
+    }
+
     private interface Sink {
         void accept(List<Caption> captions);
     }
@@ -111,7 +117,8 @@ public final class CaptionService extends Service {
     private void startEngine(int id, Sink sink) {
         engine = new SoundEngine(this, dict, Settings.SENSE_VALUES[settings.sense()], new SoundEngine.Listener() {
             @Override
-            public void onCaptions(List<Caption> captions) {
+            public void onCaptions(List<Caption> captions, float db) {
+                if (id == session) status = "聞き取り中　マイク音量 " + meter(db);
                 sink.accept(captions);
             }
 
@@ -142,7 +149,7 @@ public final class CaptionService extends Service {
             try {
                 InetAddress to = InetAddress.getByName(ip.isEmpty() ? "255.255.255.255" : ip);
                 out.send(new DatagramPacket(data, data.length, to, Wire.PORT));
-                if (id == session) status = "TVへ送信中" + (c.isEmpty() ? "" : "： " + c.get(0));
+                if (id == session) status += "　→ TVへ送信中" + (c.isEmpty() ? "" : "： " + c.get(0));
             } catch (IOException e) {
                 if (id == session) status = "TVに送れません。同じWi-Fiにつながっているか確認してください。";
             }

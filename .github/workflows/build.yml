@@ -23,11 +23,17 @@ jobs:
   tv-test:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: apk }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - run: sudo apt-get update -q && sudo apt-get install -yq ffmpeg && bash tools/fetch_test_sounds.sh
+      - run: gradle --no-daemon assembleDebug assembleDebugAndroidTest
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
@@ -39,7 +45,7 @@ jobs:
           arch: x86
           profile: tv_1080p
           disable-animations: true
-          script: timeout 300 bash tools/tv_test.sh
+          script: timeout 400 bash tools/tv_test.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: tv-screenshots, path: shots }

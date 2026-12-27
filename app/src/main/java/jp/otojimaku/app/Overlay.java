@@ -25,7 +25,7 @@ import jp.otojimaku.core.SoundTracker;
 final class Overlay {
     private static final int NAME = Color.rgb(255, 201, 74);
     private static final int MUSIC = Color.rgb(140, 210, 255);
-    private static final float[] SCALE = {0.85f, 1f, 1.25f};
+    private static final float[] SCALE = {0.9f, 1f, 1.15f};
 
     private final Context context;
     private final WindowManager wm;
@@ -44,6 +44,7 @@ final class Overlay {
             TextView t = new TextView(context);
             t.setTextColor(Color.WHITE);
             t.setTypeface(Typeface.DEFAULT_BOLD);
+            t.setSingleLine(true);
             t.setTextSize(TypedValue.COMPLEX_UNIT_SP, Settings.SIZE_SP[s.size()]);
             t.setPadding(dp(14), dp(5), dp(14), dp(6));
             GradientDrawable bg = new GradientDrawable();
@@ -57,8 +58,12 @@ final class Overlay {
             t.setVisibility(View.GONE);
             lines[i] = t;
         }
-        WindowManager.LayoutParams p = new WindowManager.LayoutParams(
-                WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+        // 枠の大きさは固定する。中身に合わせると、字幕が0行の時に前の字幕が画面に残ることがある。
+        int width = Math.round(context.getResources().getDisplayMetrics().widthPixels * 0.7f);
+        int height = Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP,
+                Settings.SIZE_SP[s.size()] * 1.9f, context.getResources().getDisplayMetrics())
+                + dp(17)) * lines.length;
+        WindowManager.LayoutParams p = new WindowManager.LayoutParams(width, height,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
                         | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,

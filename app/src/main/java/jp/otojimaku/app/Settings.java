@@ -9,7 +9,7 @@ import java.util.Random;
 /** 端末内だけに保存する設定。 */
 final class Settings {
     static final String[] SIZES = {"小", "中", "大", "特大"};
-    static final int[] SIZE_SP = {20, 26, 32, 40};
+    static final int[] SIZE_SP = {18, 23, 28, 34};
     static final String[] PLACES = {"左上", "右上", "中央上"};
     static final String[] SENSES = {"ひかえめ", "標準", "敏感"};
     static final float[] SENSE_VALUES = {0.7f, 1.0f, 1.5f};
@@ -20,7 +20,7 @@ final class Settings {
         p = c.getSharedPreferences("settings", Context.MODE_PRIVATE);
     }
 
-    int size() { return p.getInt("size", 2); }
+    int size() { return p.getInt("size", 1); }
     int place() { return p.getInt("place", 0); }
     int sense() { return p.getInt("sense", 1); }
     void next(String key, int current, int count) { p.edit().putInt(key, (current + 1) % count).apply(); }

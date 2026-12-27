@@ -2,19 +2,11 @@ package jp.otojimaku.app;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
-import android.content.res.AssetFileDescriptor;
 import android.media.AudioFormat;
 import android.media.AudioRecord;
 import android.media.MediaRecorder;
 import android.os.SystemClock;
 
-import org.tensorflow.lite.Interpreter;
-
-import java.io.FileInputStream;
-import java.io.IOException;
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
-import java.nio.channels.FileChannel;
 import java.util.List;
 
 import jp.otojimaku.core.Caption;
@@ -24,13 +16,12 @@ import jp.otojimaku.core.SoundTracker;
 /** マイクの音をその場で判定する。音声は約1秒分だけメモリに置き、保存も送信もしない。 */
 final class SoundEngine extends Thread {
     interface Listener {
-        void onCaptions(List<Caption> captions);
+        void onCaptions(List<Caption> captions, float db);
         void onError(String message);
     }
 
-    private static final int RATE = 16000;
-    private static final int WINDOW = 15600;
-    private static final int HOP = 7800;
+    private static final int RATE = Classifier.RATE;
+    private static final int HOP = Classifier.HOP;
 
     private final Context context;
     private final SoundDictionary dict;
@@ -53,9 +44,9 @@ final class SoundEngine extends Thread {
     @Override
     public void run() {
         AudioRecord rec = null;
-        Interpreter tflite = null;
+        Classifier classifier = null;
         try {
-            tflite = new Interpreter(loadModel(), new Interpreter.Options().setNumThreads(2));
+            classifier = new Classifier(context);
             rec = openMic();
             if (rec == null) {
                 listener.onError("マイクが見つかりません。USBマイクの接続と、マイクの許可を確認してください。");
@@ -64,9 +55,6 @@ final class SoundEngine extends Thread {
             rec.startRecording();
             SoundTracker tracker = new SoundTracker(dict, sensitivity);
             short[] chunk = new short[HOP];
-            float[] window = new float[WINDOW];
-            float[][] scores = new float[1][521];
-            ByteBuffer input = ByteBuffer.allocateDirect(WINDOW * 4).order(ByteOrder.nativeOrder());
             while (running) {
                 int got = 0;
                 while (got < HOP && running) {
@@ -78,24 +66,15 @@ final class SoundEngine extends Thread {
                     got += n;
                 }
                 if (!running) break;
-                System.arraycopy(window, HOP, window, 0, WINDOW - HOP);
-                double sum = 0;
-                for (int i = 0; i < HOP; i++) {
-                    float v = chunk[i] / 32768f;
-                    window[WINDOW - HOP + i] = v;
-                    sum += v * v;
-                }
-                float db = (float) (20 * Math.log10(Math.sqrt(sum / HOP) + 1e-9));
-                input.rewind();
-                input.asFloatBuffer().put(window);
-                tflite.run(input, scores);
-                listener.onCaptions(tracker.update(scores[0], db, SystemClock.elapsedRealtime()));
+                float[] scores = classifier.add(chunk);
+                float db = classifier.db();
+                listener.onCaptions(tracker.update(scores, db, SystemClock.elapsedRealtime()), db);
             }
         } catch (Exception e) {
             listener.onError("音の認識を開始できませんでした: " + e.getMessage());
         } finally {
             if (rec != null) rec.release();
-            if (tflite != null) tflite.close();
+            if (classifier != null) classifier.close();
         }
     }
 
@@ -117,12 +96,5 @@ final class SoundEngine extends Thread {
             }
         }
         return null;
-    }
-
-    private ByteBuffer loadModel() throws IOException {
-        try (AssetFileDescriptor fd = context.getAssets().openFd("yamnet.tflite");
-             FileInputStream in = new FileInputStream(fd.getFileDescriptor())) {
-            return in.getChannel().map(FileChannel.MapMode.READ_ONLY, fd.getStartOffset(), fd.getDeclaredLength());
-        }
     }
 }

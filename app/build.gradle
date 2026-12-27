@@ -5,6 +5,7 @@ android {
     compileSdk 34
     defaultConfig {
         applicationId 'jp.otojimaku.app'
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         minSdk 26
         targetSdk 34
         versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int)
@@ -20,6 +21,7 @@ android {
         }
     }
     buildTypes {
+        debug { signingConfig signingConfigs.sideload }
         release {
             minifyEnabled false
             signingConfig signingConfigs.sideload
@@ -35,4 +37,6 @@ android {
 dependencies {
     implementation 'org.tensorflow:tensorflow-lite:2.16.1'
     testImplementation 'junit:junit:4.13.2'
+    androidTestImplementation 'junit:junit:4.13.2'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
 }
