@@ -44,7 +44,8 @@ public final class MainActivity extends Activity {
     private final Runnable refresh = new Runnable() {
         @Override
         public void run() {
-            statusView.setText("状態： " + CaptionService.status);
+            String text = "状態： " + CaptionService.status;
+            if (!text.contentEquals(statusView.getText())) statusView.setText(text);
             ui.postDelayed(this, 700);
         }
     };
