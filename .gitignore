@@ -3,3 +3,7 @@ build/
 local.properties
 .idea/
 app/src/androidTest/assets/
+app/libs/
+app/src/sumaho/assets/
+app/src/androidTestSumaho/assets/
+.model-cache/

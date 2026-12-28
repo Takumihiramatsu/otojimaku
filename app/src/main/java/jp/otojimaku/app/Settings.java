@@ -3,8 +3,8 @@ package jp.otojimaku.app;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import java.security.SecureRandom;
 import java.util.Locale;
-import java.util.Random;
 
 /** 端末内だけに保存する設定。 */
 final class Settings {
@@ -27,16 +27,16 @@ final class Settings {
 
     /** TV側の合言葉（初回に自動生成）。 */
     String myCode() {
-        String code = p.getString("myCode", null);
+        String code = p.getString("myCode8", null);
         if (code == null) {
-            code = String.format(Locale.ROOT, "%04d", new Random().nextInt(10000));
-            p.edit().putString("myCode", code).apply();
+            code = String.format(Locale.ROOT, "%08d", new SecureRandom().nextInt(100000000));
+            p.edit().putString("myCode8", code).apply();
         }
         return code;
     }
 
     /** スマホ側で入力した送信先。 */
-    String tvCode() { return p.getString("tvCode", ""); }
+    String tvCode() { return p.getString("tvCode8", ""); }
     String tvIp() { return p.getString("tvIp", ""); }
-    void saveTv(String code, String ip) { p.edit().putString("tvCode", code).putString("tvIp", ip).apply(); }
+    void saveTv(String code, String ip) { p.edit().putString("tvCode8", code).putString("tvIp", ip).apply(); }
 }

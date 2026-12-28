@@ -9,20 +9,32 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.9' }
-      - run: gradle --no-daemon testReleaseUnitTest assembleRelease
-      - run: cp app/build/outputs/apk/release/app-release.apk otojimaku.apk
+      - uses: actions/cache@v4
+        with:
+          path: .model-cache
+          key: speech-${{ hashFiles('tools/fetch_speech_model.sh') }}
+      - run: sudo apt-get update -q && sudo apt-get install -yq ffmpeg
+      - run: bash tools/fetch_speech_model.sh && bash tools/fetch_test_sounds.sh
+      - run: gradle --no-daemon testTvReleaseUnitTest assembleTvRelease assembleSumahoRelease assembleSumahoDebug assembleSumahoDebugAndroidTest
+      - run: |
+          mkdir -p dist testapk
+          O=app/build/outputs/apk
+          cp $O/tv/release/app-tv-release.apk dist/otojimaku-tv.apk
+          cp $O/sumaho/release/app-sumaho-release.apk dist/otojimaku-sumaho.apk
+          cp $O/sumaho/debug/app-sumaho-debug.apk testapk/app.apk
+          cp $O/androidTest/sumaho/debug/app-sumaho-debug-androidTest.apk testapk/test.apk
+          ls -l dist testapk
       - uses: actions/upload-artifact@v4
-        with: { name: apk, path: otojimaku.apk }
-      - run: sudo apt-get update -q && sudo apt-get install -yq ffmpeg && bash tools/fetch_test_sounds.sh
-      - run: gradle --no-daemon assembleDebug assembleDebugAndroidTest
+        with: { name: dist, path: dist, compression-level: 0, retention-days: 3 }
       - uses: actions/upload-artifact@v4
-        with: { name: test-apks, path: 'app/build/outputs/apk/**/*debug*.apk', retention-days: 1 }
+        with: { name: testapk, path: testapk, compression-level: 0, retention-days: 1 }
 
   tv-test:
     needs: build
@@ -31,9 +43,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { name: apk }
+        with: { name: dist, path: dist }
       - uses: actions/download-artifact@v4
-        with: { name: test-apks, path: app/build/outputs/apk }
+        with: { name: testapk, path: testapk }
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
@@ -44,15 +56,14 @@ jobs:
           target: android-tv
           arch: x86
           profile: tv_1080p
+          ram-size: 3072M
+          disk-size: 6G
           disable-animations: true
-          script: timeout 400 bash tools/tv_test.sh
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: tv-screenshots, path: shots }
-      - name: Save screenshots to the test-results branch
+          script: timeout 600 bash tools/tv_test.sh
+      - name: Save results to the test-results branch
         if: always()
         run: |
-          cd shots
+          mkdir -p shots && cd shots
           git init -q -b test-results
           git config user.name github-actions
           git config user.email github-actions@users.noreply.github.com
@@ -64,8 +75,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
-        with: { name: apk }
+        with: { name: dist, path: dist }
       - env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          gh release create "v1.0.${{ github.run_number }}" otojimaku.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "おとじまく v1.0.${{ github.run_number }}" --notes "otojimaku.apk をTV（とスマホ）に入れてください。手順は README にあります。"
+          printf '%s\n' '- **TVに入れる**：otojimaku-tv.apk' '- **Androidスマホに入れる**：otojimaku-sumaho.apk（日本語セリフの認識入り。約200MB）' '' 'TVとスマホは同じ版をそろえてください。手順は README にあります。' > notes.md
+          gh release create "v1.1.${{ github.run_number }}" dist/otojimaku-tv.apk dist/otojimaku-sumaho.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "おとじまく v1.1.${{ github.run_number }}" --notes-file notes.md

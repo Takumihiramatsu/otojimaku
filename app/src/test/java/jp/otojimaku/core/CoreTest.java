@@ -67,12 +67,81 @@ public class CoreTest {
     }
 
     @Test
-    public void wireRoundTripAndRejectsWrongCode() {
+    public void soundsSurviveTheTripAndBrokenOnesAreRejected() {
         step(-25f, KNOCK, 0.9f);
-        String msg = Wire.encode("1234", step(-25f, KNOCK, 0.9f));
-        assertEquals("knock", Wire.decode(msg, "1234", dict).get(0).entry.id);
-        assertNull(Wire.decode(msg, "9999", dict));
-        assertNull(Wire.decode("OTO1|1234|knock,7,0", "1234", dict));
-        assertNull(Wire.decode("garbage", "1234", dict));
+        String msg = Wire.sounds(step(-25f, KNOCK, 0.9f));
+        assertEquals("knock", Wire.readSounds(msg, dict).get(0).entry.id);
+        assertNull(Wire.readSpeech(msg));
+        assertNull(Wire.readSounds("S|knock,7,0", dict));
+        assertNull(Wire.readSounds("garbage", dict));
+    }
+
+    @Test
+    public void speechSurvivesTheTrip() {
+        SpeechLine l = Wire.readSpeech(Wire.speech(new SpeechLine(42, true, 1, "右|左、どっち？\n")));
+        assertEquals("右|左、どっち？", l.text);
+        assertEquals("B", l.speakerName());
+        assertEquals(42, l.id);
+        assertTrue(l.fin);
+        assertNull(Wire.readSpeech("T|x|1|0|a"));
+        assertNull(Wire.readSpeech("T|1|1|99|a"));
+    }
+
+    @Test
+    public void longestSpeechFitsInOnePacket() throws Exception {
+        char[] c = new char[500];
+        java.util.Arrays.fill(c, '漢');
+        String msg = Wire.speech(new SpeechLine(Long.MAX_VALUE, true, 7, new String(c)));
+        assertTrue(new Seal("12345678").seal(msg).length <= Wire.MAX_PACKET);
+    }
+
+    @Test
+    public void onlyTheSameCodeCanRead() throws Exception {
+        byte[] data = new Seal("12345678").seal("S|rain,1,0");
+        assertEquals("S|rain,1,0", new Seal("12345678").open(data, data.length));
+        assertNull(new Seal("12345679").open(data, data.length));
+        data[20] ^= 1;
+        assertNull(new Seal("12345678").open(data, data.length));
+        assertNull(new Seal("12345678").open(new byte[5], 5));
+    }
+
+    @Test
+    public void speechGrowsThenStaysLongEnoughToRead() {
+        SpeechScreen s = new SpeechScreen();
+        s.update(new SpeechLine(1, false, -1, "おじい"), 0);
+        s.update(new SpeechLine(1, true, 0, "おじいさんに会った"), 900);
+        assertEquals("おじいさんに会った", s.visible(3900).get(0).text);
+        assertTrue(s.visible(5000).isEmpty());
+        s.update(new SpeechLine(1, true, 0, "おじいさんに会った"), 5001); // 念押しの2通目
+        assertTrue(s.visible(5002).isEmpty());
+    }
+
+    @Test
+    public void onlyTwoSpeechLinesAndNoiseIsRemoved() {
+        SpeechScreen s = new SpeechScreen();
+        for (int i = 1; i <= 3; i++) s.update(new SpeechLine(i, true, 0, "発話" + i), 0);
+        assertEquals(2, s.visible(1).size());
+        assertEquals("発話2", s.visible(1).get(0).text);
+        s.update(new SpeechLine(9, false, -1, "うん"), 1);
+        s.update(new SpeechLine(9, true, -1, ""), 2);
+        for (SpeechLine l : s.visible(3)) assertTrue(l.id != 9);
+    }
+
+    @Test
+    public void similarVoicesGetTheSameSpeaker() {
+        SpeakerTracker t = new SpeakerTracker();
+        assertEquals(0, t.assign(new float[] {1, 0.1f, 0}, 2f));
+        assertEquals(1, t.assign(new float[] {0, 1, 0.2f}, 2f));
+        assertEquals(0, t.assign(new float[] {3, 0.5f, 0.1f}, 1.2f));
+        assertEquals(-1, t.assign(new float[] {0, 0, 1}, 1.2f)); // 短いと新しい話者にしない
+        assertEquals(-1, t.assign(new float[] {1, 0, 0}, 0.5f));
+    }
+
+    @Test
+    public void shortTextNeedsAClearVoice() {
+        assertTrue(!SpeechFilter.accept("うん", 0.3f));
+        assertTrue(SpeechFilter.accept("うん", 0.8f));
+        assertTrue(SpeechFilter.accept("危ないから下がって", 0.3f));
+        assertTrue(!SpeechFilter.accept("", 1f));
     }
 }

@@ -40,6 +40,7 @@ public final class MainActivity extends Activity {
     private Button place;
     private Button sense;
     private int pendingMode;
+    private boolean pendingSpeech;
 
     private final Runnable refresh = new Runnable() {
         @Override
@@ -62,17 +63,27 @@ public final class MainActivity extends Activity {
         setContentView(scroll);
 
         text("おとじまく", 26, Color.WHITE);
-        text("効果音をオノマトペで画面に重ねます。音声は録音・保存・送信しません。", 14, Color.LTGRAY);
+        text("効果音をオノマトペで、字幕のない動画はセリフも表示します。音声は録音・保存・送信しません。", 14, Color.LTGRAY);
         statusView = text("", 16, Color.rgb(255, 201, 74));
 
         text("TVで使う", 14, Color.LTGRAY);
-        button("表示テスト（約20秒）", v -> start(CaptionService.DEMO)).requestFocus();
-        button("スマホで聞き取った音を表示する", v -> start(CaptionService.NET_TO_SCREEN));
-        text("スマホに入れる番号  合言葉 " + settings.myCode() + "   TVのIP " + myIp(), 14, Color.WHITE);
-        button("このTVのUSBマイクで聞き取る", v -> start(CaptionService.MIC_TO_SCREEN));
+        button("表示テスト（約20秒）", v -> start(CaptionService.DEMO, false)).requestFocus();
+        button("スマホで聞き取った字幕を表示する", v -> start(CaptionService.RECEIVE, false));
+        String code = settings.myCode();
+        text("スマホに入れる番号　合言葉 " + code.substring(0, 4) + " " + code.substring(4) + "　TVのIP " + myIp(),
+                16, Color.WHITE);
 
-        text("Androidスマホで使う", 14, Color.LTGRAY);
-        button("このスマホで聞き取り、TVへ送る", v -> askTv());
+        text("聞き取って、TVへ送る（スマホで使う）", 14, Color.LTGRAY);
+        button("効果音だけ（公式字幕がある動画）", v -> askTv(false));
+        if (SpeechCore.AVAILABLE) button("効果音＋セリフ（字幕のない動画）", v -> askTv(true));
+
+        text("聞き取って、この画面に出す（スマホだけで使う・TVにUSBマイクを挿して使う）", 14, Color.LTGRAY);
+        button("効果音だけ", v -> start(CaptionService.HERE, false));
+        if (SpeechCore.AVAILABLE) {
+            button("効果音＋セリフ", v -> start(CaptionService.HERE, true));
+        } else {
+            text("セリフの聞き取りは、スマホ用アプリ（otojimaku-sumaho.apk）で使えます。", 14, Color.LTGRAY);
+        }
 
         text("設定（次に開始した時から反映）", 14, Color.LTGRAY);
         size = button("", v -> { settings.next("size", settings.size(), Settings.SIZES.length); labels(); });
@@ -88,27 +99,29 @@ public final class MainActivity extends Activity {
         sense.setText("音の拾いやすさ： " + Settings.SENSES[settings.sense()]);
     }
 
-    private void start(int mode) {
-        if (mode != CaptionService.MIC_TO_NET && !android.provider.Settings.canDrawOverlays(this)) {
+    private void start(int mode, boolean speech) {
+        if (mode != CaptionService.SEND && !android.provider.Settings.canDrawOverlays(this)) {
             askOverlay();
             return;
         }
-        boolean mic = mode == CaptionService.MIC_TO_SCREEN || mode == CaptionService.MIC_TO_NET;
+        boolean mic = mode == CaptionService.HERE || mode == CaptionService.SEND;
         if (mic && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             pendingMode = mode;
+            pendingSpeech = speech;
             List<String> ask = new ArrayList<>();
             ask.add(Manifest.permission.RECORD_AUDIO);
             if (Build.VERSION.SDK_INT >= 33) ask.add(Manifest.permission.POST_NOTIFICATIONS);
             requestPermissions(ask.toArray(new String[0]), 1);
             return;
         }
-        startForegroundService(new Intent(this, CaptionService.class).putExtra(CaptionService.MODE, mode));
+        startForegroundService(new Intent(this, CaptionService.class)
+                .putExtra(CaptionService.MODE, mode).putExtra(CaptionService.SPEECH, speech));
     }
 
     @Override
     public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-            start(pendingMode);
+            start(pendingMode, pendingSpeech);
         } else {
             dialog("マイクの許可が必要です", "端末の設定 → アプリ → おとじまく → 権限 で、マイクを許可してください。");
         }
@@ -136,24 +149,24 @@ public final class MainActivity extends Activity {
                 .show();
     }
 
-    private void askTv() {
+    private void askTv(boolean speech) {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(20), dp(8), dp(20), 0);
-        EditText code = field(box, "TVに表示された合言葉（4桁）", settings.tvCode(), InputType.TYPE_CLASS_NUMBER);
+        EditText code = field(box, "TVに表示された合言葉（8桁）", settings.tvCode(), InputType.TYPE_CLASS_NUMBER);
         EditText ip = field(box, "TVのIP（届かない時だけ入力）", settings.tvIp(), InputType.TYPE_CLASS_PHONE);
         new AlertDialog.Builder(this)
                 .setTitle("TVにつなぐ")
                 .setView(box)
                 .setPositiveButton("開始", (d, w) -> {
-                    String c = code.getText().toString().trim();
+                    String c = code.getText().toString().replace(" ", "");
                     String i = ip.getText().toString().trim();
-                    if (!c.matches("\\d{4}") || !(i.isEmpty() || i.matches("\\d{1,3}(\\.\\d{1,3}){3}"))) {
-                        dialog("入力を確認してください", "合言葉は4桁の数字、IPは 192.168.1.20 のような形です。");
+                    if (!c.matches("\\d{8}") || !(i.isEmpty() || i.matches("\\d{1,3}(\\.\\d{1,3}){3}"))) {
+                        dialog("入力を確認してください", "合言葉は8桁の数字、IPは 192.168.1.20 のような形です。");
                         return;
                     }
                     settings.saveTv(c, i);
-                    start(CaptionService.MIC_TO_NET);
+                    start(CaptionService.SEND, speech);
                 })
                 .setNegativeButton("やめる", null)
                 .show();

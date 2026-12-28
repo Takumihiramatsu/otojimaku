@@ -12,11 +12,14 @@ import java.util.List;
 import jp.otojimaku.core.Caption;
 import jp.otojimaku.core.SoundDictionary;
 import jp.otojimaku.core.SoundTracker;
+import jp.otojimaku.core.SpeechFilter;
 
 /** マイクの音をその場で判定する。音声は約1秒分だけメモリに置き、保存も送信もしない。 */
 final class SoundEngine extends Thread {
     interface Listener {
         void onCaptions(List<Caption> captions, float db);
+        /** セリフの認識用。chunkは次の音で上書きされるので、その場で写すこと。 */
+        void onAudio(short[] chunk, float speechScore);
         void onError(String message);
     }
 
@@ -68,6 +71,7 @@ final class SoundEngine extends Thread {
                 if (!running) break;
                 float[] scores = classifier.add(chunk);
                 float db = classifier.db();
+                listener.onAudio(chunk, SpeechFilter.speechScore(scores));
                 listener.onCaptions(tracker.update(scores, db, SystemClock.elapsedRealtime()), db);
             }
         } catch (Exception e) {

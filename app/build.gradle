@@ -9,7 +9,7 @@ android {
         minSdk 26
         targetSdk 34
         versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int)
-        versionName "1.0.${System.getenv('GITHUB_RUN_NUMBER') ?: '0'}"
+        versionName "1.1.${System.getenv('GITHUB_RUN_NUMBER') ?: '0'}"
     }
     signingConfigs {
         // 個人のTVに入れるための固定鍵。上書き更新できるように毎回同じ鍵で署名する。
@@ -27,15 +27,29 @@ android {
             signingConfig signingConfigs.sideload
         }
     }
+    flavorDimensions = ['device']
+    productFlavors {
+        tv { dimension 'device' }          // TV用：小さい。効果音の認識と表示だけ
+        sumaho { dimension 'device' }      // スマホ用：日本語セリフの認識モデル入り
+    }
+    packaging {
+        jniLibs {
+            useLegacyPackaging true
+            excludes += ['**/libsherpa-onnx-c-api.so', '**/libsherpa-onnx-cxx-api.so']
+        }
+    }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
-    androidResources { noCompress 'tflite' }
+    androidResources { noCompress 'tflite', 'onnx' }
 }
 
 dependencies {
     implementation 'org.tensorflow:tensorflow-lite:2.16.1'
+    // tools/fetch_speech_model.sh が取得する
+    sumahoImplementation files('libs/sherpa-onnx.aar')
+    sumahoImplementation 'org.jetbrains.kotlin:kotlin-stdlib:2.0.21'
     testImplementation 'junit:junit:4.13.2'
     androidTestImplementation 'junit:junit:4.13.2'
     androidTestImplementation 'androidx.test:runner:1.6.2'
