@@ -160,7 +160,7 @@ final class Overlay {
         p.gravity = gravity;
         p.x = x;
         p.y = dp(28);
-        if (context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)) {
+        if (!context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK)) {
             p.alpha = 0.8f; // これより濃いと、Android 12以降のスマホで下のアプリのタッチ操作が無効になる
         }
         return p;

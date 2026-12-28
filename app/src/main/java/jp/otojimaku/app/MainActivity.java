@@ -7,6 +7,7 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -109,8 +110,8 @@ public final class MainActivity extends Activity {
             try (SpeechCore core = new SpeechCore(getApplicationContext())) {
                 double r = core.measure();
                 String speed = String.format(java.util.Locale.JAPAN, "10秒のセリフを約%.1f秒で処理しました。\n\n", r * 10);
-                result = speed + (r < 0.3 ? "この端末だけで、セリフの字幕を快適に使えます。"
-                        : r < 0.7 ? "この端末だけで、セリフの字幕を使えます。文字が出るまで少し待つことがあります。"
+                result = speed + (r < 0.2 ? "この端末だけで、セリフの字幕を快適に使えます。"
+                        : r < 0.5 ? "この端末だけで、セリフの字幕を使えます。動画の再生中は、文字が出るまで待つことがあります。"
                         : "この端末だけでは、セリフの字幕が遅れます。スマホで聞き取る方法か、パソコンのChrome版を使ってください。"
                         + "効果音だけなら使えることがあります。");
             } catch (Exception | OutOfMemoryError | UnsatisfiedLinkError e) {
@@ -234,10 +235,26 @@ public final class MainActivity extends Activity {
         b.setText(s);
         b.setTextSize(18);
         b.setAllCaps(false);
+        // リモコンで選んでいるボタンが離れた所からも分かるように、色をはっきり変える
+        b.setBackground(face(Color.rgb(42, 50, 66)));
+        b.setTextColor(Color.WHITE);
+        b.setOnFocusChangeListener((v, on) -> {
+            v.setBackground(face(on ? Color.rgb(255, 201, 74) : Color.rgb(42, 50, 66)));
+            ((Button) v).setTextColor(on ? Color.rgb(16, 20, 28) : Color.WHITE);
+        });
         b.setOnClickListener(l);
-        root.addView(b, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(6);
+        root.addView(b, lp);
         return b;
+    }
+
+    private GradientDrawable face(int color) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(dp(8));
+        return d;
     }
 
     private static String myIp() {
