@@ -1,0 +1,33 @@
+# 効果音の一覧（Chrome版・Android版で共通）。ここを書き換えると表示が変わります（列はタブ区切り）
+# 選んだ基準：名前を見て場面がすぐ思い浮かび、AIの試験で間違いが少なかった音だけ。
+# 「風」「足音」「キーボード」「工具」「きしみ」などは、当たらないことが多いので載せていません。
+# id	段階(1=主な音 2=標準)	優先	型(loop=続く音/hit=一瞬の音)	しきい値	音の名前	弱	中	強	AudioSetのクラス名(;区切り)
+# 「id>名前」の行は、はっきり区別できた時だけ使う細かい名前（分からない時は、上の大きな名前で出す）
+boom	1	10	hit	0.32	爆発・銃声	ぱん	どん！	どかあん！	Explosion;Gunshot, gunfire;Machine gun;Fusillade;Artillery fire;Cap gun;Eruption;Boom;Fireworks;Firecracker
+boom>gun					銃声	ぱん	ばん！	だあん！	Gunshot, gunfire;Machine gun;Fusillade;Cap gun
+boom>explosion					爆発	ぼん	どおん！	どっかあああん！	Explosion;Artillery fire;Eruption;Boom
+scream	1	10	hit	0.20	悲鳴	ひっ	きゃあ！	きゃああああ！	Screaming
+siren	1	9	loop	0.24	サイレン・警報	うー…	うーうー	ううううー！	Siren;Police car (siren);Emergency vehicle;Fire engine, fire truck (siren);Ambulance (siren);Civil defense siren;Alarm;Fire alarm;Smoke detector, smoke alarm;Alarm clock
+horn	1	9	hit	0.16	クラクション	ぷっ	ぷっぷー	ぶぶーっ！	Vehicle horn, car horn, honking;Air horn, truck horn;Toot
+crash	1	9	hit	0.28	割れる・ぶつかる音	がたん	がしゃん	がっしゃーん！	Shatter;Glass;Breaking;Smash, crash
+crash>glass					ガラス	かちん	ぱりん	がっしゃーん！	Shatter;Glass
+thunder	1	8	hit	0.16	雷	ごろごろ…	ごろごろごろ	どがあん！	Thunder;Thunderstorm
+cry	2	8	loop	0.20	泣き声	しくしく	うっうっ	わあわあ	Crying, sobbing;Baby cry, infant cry;Whimper;Wail, moan
+phone	2	8	loop	0.48	電話の着信	ぷるる	ぷるるるる	りりりりん！	Telephone;Telephone bell ringing;Ringtone
+laugh	2	7	loop	0.16	笑い声	くすくす	あはは	げらげら！	Laughter;Giggle;Chuckle, chortle;Belly laugh;Snicker
+dog	2	7	hit	0.24	犬	くぅん	わんわん	わんわん！	Dog;Bark;Bow-wow;Yip
+cat	2	7	hit	0.24	猫	みゃ	にゃー	ぎゃおう！	Cat;Meow
+air	1	6	loop	0.32	飛行機・ヘリ	ごー…	ごおお	ごおおおお！	Aircraft;Aircraft engine;Jet engine;Fixed-wing aircraft, airplane;Propeller, airscrew;Helicopter
+air>heli					ヘリコプター	ぱたぱた	ばらばら	ばばばばば！	Helicopter
+train	1	6	loop	0.28	電車	ことん…ことん	がたんごとん	ごおーっ がたたん	Train;Rail transport;Railroad car, train wagon;Train whistle;Train horn;Subway, metro, underground
+bell	2	6	loop	0.40	鐘	こーん	からんからん	ごーん！	Church bell;Bell;Jingle bell
+car	1	5	loop	0.20	車	すー	ぶろろろ	ぶおおん！	Motor vehicle (road);Car;Car passing by;Race car, auto racing;Truck;Bus;Motorcycle;Skidding;Tire squeal;Engine starting;Accelerating, revving, vroom;Idling;Engine
+car>skid					急ブレーキ	きゅっ	ききーっ	きききいーっ！	Skidding;Tire squeal
+applause	2	4	loop	0.60	拍手・歓声	ぱちぱち	ぱちぱちぱち	わああ ぱちぱち！	Applause;Clapping;Cheering
+water	1	4	loop	0.28	水の音	ちょろちょろ	ざあざあ	ごうごう	Water;Rain;Raindrop;Rain on surface;Stream;Waterfall;Ocean;Waves, surf;Splash, splatter;Pour;Gush;Trickle, dribble;Water tap, faucet;Fill (with liquid)
+water>rain					雨	しとしと	ざあざあ	どしゃあああ	Rain;Raindrop;Rain on surface
+water>waves					波	ちゃぷちゃぷ	ざざあ…ざざあ	ざっぱあん	Ocean;Waves, surf
+bird	2	3	loop	0.32	鳥	ちち	ちゅんちゅん	ぴいぴい	Bird;Bird vocalization, bird call, bird song;Chirp, tweet;Squawk;Crow;Caw
+music	1	1	loop	0.45	♪音楽	静か		大きい	Music
+# 次の行は表示しない。上の音との取り違えを見分けるためだけに使う
+other	9	0	loop	9					Tools;Power tool;Drill;Sawing;Chainsaw;Vacuum cleaner;Livestock, farm animals, working animals;Pig;Sheep;Goat;Moo;Cattle, bovinae;Chicken, rooster;Crowing, cock-a-doodle-doo;Cluck;Fowl;Frog;Croak;Insect;Cricket;Typing;Snoring;Breathing;Cough;Sneeze;Tick-tock;Clock;Clicking;Toilet flush

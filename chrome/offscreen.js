@@ -3,7 +3,6 @@ import { HOP, loudness } from './lib/core.js';
 import { Clock, Envelope, agree, lag, pickScenes, soundCaptions, speechCaptions } from './lib/captions.js';
 
 const RATE = 16000;
-const SENSES = [0.7, 1, 1.5];
 const MAX_WAITING = 20;            // すぐ見る時：約10秒分
 const HOLD = 120, GO = 30;         // 先に字幕化する時：約1分たまったら映像を待たせる
 const CHECK = 5, REACH = 200;      // 時刻合わせに使う長さ（秒）と、調べるズレの範囲（0.01秒単位）
@@ -45,7 +44,7 @@ function workers(speech, sense, whole, onFail) {
     };
   }));
   words?.postMessage({ init: true, whole });
-  sound.postMessage({ init: true, sensitivity: SENSES[sense] });
+  sound.postMessage({ init: true, amount: sense });
   return { sound, words, handlers, ready: Promise.all(ready) };
 }
 
@@ -104,7 +103,7 @@ async function prepare({ send, keep, listen }, { streamId, sense, rate }) {
   });
 
   handlers.sound = (d) => {
-    frames.push({ pos: d.pos, sounds: d.sounds });
+    if (d.sounds) frames.push({ pos: d.pos, sounds: d.sounds });
     words.postMessage({ chunk: d.chunk, score: d.score, behind: true }, [d.chunk.buffer]);
   };
   let flushed;
@@ -167,7 +166,8 @@ async function prepare({ send, keep, listen }, { streamId, sense, rate }) {
     const shift = await measure(new Clock(points), stops);
     tab.getTracks().forEach((t) => t.stop());
     const clock = new Clock(points, shift ?? 0);
-    send({ captions: { speech: speechCaptions(turns, clock), sounds: soundCaptions(frames, clock) }, shift });
+    const speech = speechCaptions(turns, clock);
+    send({ captions: { speech, sounds: soundCaptions(frames, clock, loud.values, speech) }, shift });
   }
 
   /**
@@ -214,7 +214,7 @@ async function live({ send, keep }, { mode, streamId, sense, input }) {
   const { sound, words, handlers, ready } = workers(speech, sense, false, fail);
   let waiting = 0, running = false, silent = 0, lastSilent = 0;
   handlers.sound = (data) => {
-    send({ sounds: data.sounds });
+    if (data.sounds) send({ sounds: data.sounds });
     if (!words) return;
     if (waiting >= MAX_WAITING) {
       send({ state: 'パソコンの処理が追いつかず、セリフが一部抜けています' });

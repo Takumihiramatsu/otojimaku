@@ -22,7 +22,7 @@ import android.widget.TextView;
 import java.util.List;
 
 import jp.otojimaku.core.Caption;
-import jp.otojimaku.core.SoundTracker;
+import jp.otojimaku.core.SoundPicker;
 import jp.otojimaku.core.SpeechLine;
 import jp.otojimaku.core.SpeechScreen;
 
@@ -45,7 +45,7 @@ final class Overlay {
     private final LinearLayout top;
     private final LinearLayout bottom;
     private final TextView state;
-    private final TextView[] sounds = new TextView[SoundTracker.MAX_LINES];
+    private final TextView[] sounds = new TextView[SoundPicker.MAX_LINES];
     private final TextView[] speech = new TextView[SpeechScreen.MAX_LINES];
 
     Overlay(Context context, Settings s) {

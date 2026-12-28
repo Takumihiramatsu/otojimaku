@@ -18,7 +18,6 @@ import android.os.PowerManager;
 import android.os.SystemClock;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.InetAddress;
@@ -32,6 +31,7 @@ import java.util.List;
 import jp.otojimaku.core.Caption;
 import jp.otojimaku.core.Seal;
 import jp.otojimaku.core.SoundDictionary;
+import jp.otojimaku.core.SoundPicker;
 import jp.otojimaku.core.SpeechLine;
 import jp.otojimaku.core.SpeechScreen;
 import jp.otojimaku.core.Wire;
@@ -82,8 +82,8 @@ public final class CaptionService extends Service {
     public void onCreate() {
         super.onCreate();
         settings = new Settings(this);
-        try (InputStream a = getAssets().open("onomatopoeia.tsv"); InputStream b = getAssets().open("yamnet_labels.txt")) {
-            dict = SoundDictionary.load(a, b);
+        try {
+            dict = SoundJudge.dictionary(this);
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }
@@ -116,7 +116,7 @@ public final class CaptionService extends Service {
             if (!speech) ui.postDelayed(() -> onUi(id, () -> {
                 if (status.startsWith("聞き取り中")) overlay.state("");
             }), 4000);
-            startEngines(id, c -> onUi(id, () -> overlay.showSounds(c)),
+            startEngines(id, c -> onUi(id, () -> showSounds(c)),
                     speech ? l -> onUi(id, () -> showSpeech(l)) : null);
         } else if (mode == RECEIVE) {
             status = "スマホからの受信待ち";
@@ -151,7 +151,7 @@ public final class CaptionService extends Service {
             speechEngine.start();
         }
         final SpeechEngine se = speechEngine;
-        engine = new SoundEngine(this, dict, Settings.SENSE_VALUES[settings.sense()], new SoundEngine.Listener() {
+        engine = new SoundEngine(this, dict, settings.sense(), new SoundEngine.Listener() {
             @Override
             public void onCaptions(List<Caption> captions, float db) {
                 if (id == session) {
@@ -270,7 +270,7 @@ public final class CaptionService extends Service {
                     overlay.state("");
                     if (line != null) showSpeech(line);
                     if (captions != null) {
-                        overlay.showSounds(captions);
+                        showSounds(captions);
                         // 通信が途切れた時に、古い字幕を残さない
                         ui.removeCallbacks(clear);
                         ui.postDelayed(clear, NET_TIMEOUT_MS);
@@ -278,6 +278,11 @@ public final class CaptionService extends Service {
                 });
             }
         }, "Receiver").start();
+    }
+
+    private void showSounds(List<Caption> captions) {
+        boolean talking = !speechScreen.visible(SystemClock.elapsedRealtime()).isEmpty();
+        if (overlay != null) overlay.showSounds(SoundPicker.forScreen(captions, talking));
     }
 
     private void showSpeech(SpeechLine line) {
@@ -295,8 +300,8 @@ public final class CaptionService extends Service {
 
     private void demo(int id, int step) {
         if (id != session) return;
-        String[] sounds = {"rain,0,0", "rain,1,1;footsteps,1,0", "thunder,2,0;rain,2,0;m_scary,1,0",
-                "knock,1,0;rain,1,-1", "dog,1,0;laugh,0,0", "explosion,2,0;scream,2,0"};
+        String[] sounds = {"water>rain,0,0", "car,1,1", "thunder,2,0;water>rain,2,0",
+                "phone,1,0", "dog,1,0;laugh,0,0", "boom>explosion,2,0;scream,2,0"};
         SpeechLine[] speech = {new SpeechLine(1, true, 0, "雨が降ってきたね"), new SpeechLine(2, false, -1, "急いで"),
                 new SpeechLine(2, true, 1, "急いで帰ろう"), new SpeechLine(3, true, 0, "誰か来たみたいだ"),
                 new SpeechLine(4, true, 2, "こんばんは、道に迷ってしまって"), new SpeechLine(5, true, 1, "危ない、伏せて")};

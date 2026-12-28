@@ -6,7 +6,6 @@ const JUMP = 0.3;                 // これ以上ずれたら、読み込み待�
 const LEAD = 0.05;                // 話し始めの少し前に出す
 const READ = 7;                   // 1秒に読める文字数
 const LONG = 24;                  // 1つの字幕の文字数の目安
-const LOOP_SHOW = 8;              // 雨や音楽など、続く音を出しておく秒数
 const SAME = 0.48, NEAR = 0.48;   // 同じ話者とみなす声の近さ
 
 /** 取り込んだ音の位置（サンプル）を、映像の時刻（秒）に直す。anchors: [{pos, media, fresh}]、freshは止まった後の最初 */
@@ -258,41 +257,63 @@ export function speechCaptions(turns, clock) {
   return out.map(({ start, end, text, speaker }) => ({ start, end, text, speaker }));
 }
 
-/** frames: [{pos, sounds}]（0.49秒ごと） → [{start, end, sound}] */
-export function soundCaptions(frames, clock) {
-  // 音の種類ごとに、鳴り続けた区間へまとめる
-  const open = new Map(), groups = [];
+/** 判定した範囲の中で、音量がいちばん急に上がった所を、音の始まりとみなす。 */
+function onset(values, pos, back) {
+  const at = Math.round(pos / (RATE / 100)), mean = (a, b) => {
+    let s = 0;
+    for (let i = a; i < b; i++) s += values[i];
+    return s / (b - a);
+  };
+  let best = 0.7, found = at; // 3デシベル以上の変化だけを使う
+  for (let i = Math.max(20, at - back); i < Math.min(values.length - 10, at + 100); i++) {
+    const rise = mean(i, i + 10) - mean(i - 20, i);
+    if (rise > best) { best = rise; found = i; }
+  }
+  return found * (RATE / 100);
+}
+
+/**
+ * 約1秒ごとの判定を、映像に合った効果音の字幕にまとめる。
+ * frames: [{pos, sounds}] values: 0.01秒ごとの音量 speech: セリフの字幕 → [{start, end, sound}]
+ */
+export function soundCaptions(frames, clock, values = [], speech = []) {
+  const open = new Map(), events = [];
   frames.forEach(({ pos, sounds }, i) => {
     for (const s of sounds) {
+      if (s.held) continue;
       let g = open.get(s.id);
-      if (!g || i - g.last > 3) open.set(s.id, (g = { list: [] })), groups.push(g);
+      if (!g || i - g.last > 2) open.set(s.id, (g = { list: [] })), events.push(g);
       g.last = i;
-      g.list.push({ t: clock.at(pos), s });
+      g.pos = pos;
+      g.list.push(s);
     }
   });
-  const out = [];
-  for (const { list } of groups) {
-    const until = list.at(-1).t + 0.5;
-    if (!list[0].s.loop) {
-      const loudest = list.reduce((a, b) => (b.s.level > a.s.level ? b : a)).s;
-      out.push({ start: list[0].t, end: Math.max(until, list[0].t + 1.2), sound: loudest });
+  const out = [], before = new Map();
+  for (const { list, pos } of events) {
+    const sure = list.reduce((a, b) => (b.score > a.score ? b : a));          // 名前は、いちばん確かな時のもの
+    const loud = list.slice(0, 3).reduce((a, b) => (b.level > a.level ? b : a)); // 強さは、鳴り始めの大きさ
+    const same = list.filter((s) => s.name === sure.name);
+    const word = (same.find((s) => s.level === loud.level) ?? sure).word;
+    const trends = list.map((s) => s.trend).filter(Boolean);
+    const sound = { ...sure, level: loud.level, word, trend: trends.length > list.length / 2 ? trends.at(-1) : '' };
+    const start = clock.at(values.length ? onset(values, list[0].from, sure.loop ? 120 : 30) : list[0].from);
+    let end = sure.loop ? Math.min(Math.max(clock.at(pos + HOP) - 0.8, start + 1.5), start + 5) : start + 2;
+    // 同じ続く音を、何度も知らせない
+    const last = before.get(sure.id);
+    const quiet = sure.music ? 30 : 8;
+    if (sure.loop && last && start - last.end < quiet && !(sound.level === 2 && last.level < 2 && !sure.music)) {
+      last.end = Math.max(last.end, clock.at(pos + HOP));
       continue;
     }
-    // 続く音は、1.5秒に満たない変化を無視して、文字がちらつかないようにする
-    const runs = [];
-    for (const x of list) {
-      const r = runs.at(-1);
-      if (r && r.s.word === x.s.word && r.s.trend === x.s.trend) r.n++;
-      else runs.push({ ...x, n: 1 });
+    before.set(sure.id, { end: Math.max(end, clock.at(pos + HOP)), level: sound.level });
+    // 大事でない音は、セリフの合間にだけ出す
+    if (sure.priority < 5) {
+      if (speech.some((c) => c.start <= start && start < c.end)) continue;
+      const next = speech.find((c) => c.start > start);
+      if (next && next.start - start < 1.2) continue;
+      if (next) end = Math.min(end, next.start);
     }
-    const steady = runs.filter((r) => r.n >= 3);
-    if (!steady.length) steady.push(runs.reduce((a, b) => (b.n > a.n ? b : a)));
-    steady[0].t = list[0].t - 0.7; // 続く音は、確かめてから判定した分だけ始まりを戻す
-    const kept = steady.filter((r, i) => !i || r.s.word !== steady[i - 1].s.word || r.s.trend !== steady[i - 1].s.trend);
-    kept.forEach((r, i) => {
-      const start = Math.max(0, r.t), end = Math.min(kept[i + 1]?.t ?? Math.max(until, start + 1.2), start + LOOP_SHOW);
-      out.push({ start, end, sound: r.s });
-    });
+    out.push({ start, end, sound });
   }
   return out.sort((a, b) => a.start - b.start);
 }

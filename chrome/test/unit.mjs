@@ -1,7 +1,9 @@
 // 字幕を整える部分の試験。使い方: node --test chrome/test/unit.mjs
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { test } from 'node:test';
 import { Clock, agree, gather, lag, soundCaptions, speechCaptions, splitTurns } from '../lib/captions.js';
+import { SoundPicker, parseSounds } from '../lib/sounds.js';
 
 const R = 16000;
 /** 'か@1 んだのは@8' のように、語と始まりの秒から文字の列を作る（1文字0.12秒）。 */
@@ -49,10 +51,39 @@ test('映像を待たせた後も時刻が合う', () => {
   const c = new Clock(a);
   assert.ok(Math.abs(c.at(20 * 4800) - 6) < 0.05 && Math.abs(c.at(80 * 4800) - 23.8) < 0.05);
 });
-test('短い変化で効果音の文字がちらつかない', () => {
-  const s = (word) => [{ id: 'rain', name: '雨', word, trend: '', loop: true, level: 1 }];
-  const f = [...'aaaaabaaaaa'].map((x, i) => ({ pos: i * 7800, sounds: s(x) }));
-  assert.equal(soundCaptions(f, new Clock([])).length, 1);
+const sound = (id, over = {}) => ({ id, name: id, word: 'ざあざあ', level: 1, loop: true, priority: 6, score: 0.5, trend: '', ...over });
+const every = (list) => list.map((s, i) => ({ pos: (i * 2 + 1) * 7800, sounds: s ? [{ ...s, from: i * 15600 }] : [] }));
+test('続く音は1回だけ、最長5秒で知らせる', () => {
+  const out = soundCaptions(every(Array(20).fill(sound('car'))), new Clock([]));
+  assert.equal(out.length, 1);
+  assert.ok(out[0].end - out[0].start <= 5);
+});
+test('大事でない音は、セリフの間は出さない', () => {
+  const speech = [{ start: 0, end: 30 }];
+  assert.equal(soundCaptions(every([sound('bird', { priority: 3 })]), new Clock([]), [], speech).length, 0);
+  assert.equal(soundCaptions(every([sound('siren', { priority: 9 })]), new Clock([]), [], speech).length, 1);
+});
+const A = new URL('../../app/src/main/assets/', import.meta.url);
+const lines = (f) => fs.readFileSync(new URL(f, A), 'utf8').trimEnd().split('\n');
+const [ced, yam] = [lines('ced_labels.txt'), lines('yamnet_labels.txt')];
+const picker = (amount) => new SoundPicker(parseSounds(fs.readFileSync(new URL('sounds.tsv', A), 'utf8'), ced, yam), amount);
+const scores = (labels, o) => labels.map((l) => o[l] ?? 0);
+const names = (p, a, b = a, n = 2) => {
+  let out;
+  for (let i = 0; i < n; i++) out = p.update(scores(ced, a), scores(yam, b), -20, 0, i * 1000);
+  return out.map((s) => s.name).join(' ');
+};
+test('2つのAIが同意し、2回続いた時だけ出す', () => {
+  assert.equal(names(picker(1), { Rain: 0.8 }), '雨');
+  assert.equal(names(picker(1), { Rain: 0.8 }, undefined, 1), '');
+  assert.equal(names(picker(1), { Car: 0.9 }, { Speech: 0.9 }), '');
+});
+test('はっきりしない時は大きな名前、間違えやすい音は出さない', () => {
+  assert.equal(names(picker(1), { Explosion: 0.5, 'Gunshot, gunfire': 0.45 }), '爆発・銃声');
+  assert.equal(names(picker(1), { Explosion: 0.8, 'Gunshot, gunfire': 0.2 }), '爆発');
+  assert.equal(names(picker(1), { Typing: 0.9, Wind: 0.9, 'Vacuum cleaner': 0.9 }), '');
+  assert.equal(names(picker(1), { 'Vacuum cleaner': 0.9, Aircraft: 0.4 }), '');
+  assert.equal(names(picker(0), { Dog: 0.9 }), '');
 });
 test('等速と早送りの音量の動きから、ズレを求める', () => {
   const a = Array.from({ length: 900 }, (_, i) => Math.sin(i / 7) + Math.sin(i / 31) * 2 + ((i * 7919) % 13) / 13);

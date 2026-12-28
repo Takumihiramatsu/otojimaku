@@ -193,7 +193,7 @@ public final class MainActivity extends Activity {
     private void labels() {
         size.setText("文字の大きさ： " + Settings.SIZES[settings.size()]);
         place.setText("表示する場所： " + Settings.PLACES[settings.place()]);
-        sense.setText("音の拾いやすさ： " + Settings.SENSES[settings.sense()]);
+        sense.setText("効果音の量： " + Settings.SENSES[settings.sense()]);
     }
 
     private void start(int mode, boolean speech) {

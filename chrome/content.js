@@ -165,18 +165,24 @@
       const t = video.currentTime - nudge; // 手で合わせた分
       if (!video.paused) hello = '';
       const on = (list) => (same ? list.filter((c) => c.start <= t && t < c.end) : []);
-      const lines = on(speech).slice(-2), tops = on(sounds).slice(-3);
+      const lines = on(speech).slice(-2), tops = forScreen(on(sounds).map((c) => c.sound), lines.length);
       const text = !same ? '' : hello || (!video.paused && (t > to + 1 || t < from - 1) ? 'ここは字幕の準備ができていません' : '');
-      const key = text + '|' + [...lines, ...tops].map((c) => c.start + (c.text ?? c.sound.word)).join('|');
+      const key = text + '|' + lines.map((c) => c.start + c.text).join('|') + '|' + tops.map((s) => s.from + s.name + s.word).join('|');
       if (key === shown) return;
       shown = key;
       notice(text);
       ui.speech.replaceChildren(...lines.map((c) => speechRow({ ...c, fin: true })));
-      ui.sounds.replaceChildren(...tops.map((c) => soundRow(c.sound)));
+      ui.sounds.replaceChildren(...tops.map(soundRow));
     };
     timer = setInterval(draw, 40);
     draw();
   }
+
+  /** セリフを読む邪魔をしないように、話している間は大事な音を1つだけにする。 */
+  const forScreen = (list, talking) => {
+    const s = [...list].sort((a, b) => b.priority - a.priority);
+    return talking ? s.filter((x) => x.priority >= 5).slice(0, 1) : s.slice(0, 2);
+  };
 
   const clock = (s) => `${Math.floor(s / 60)}分${String(Math.floor(s % 60)).padStart(2, '0')}秒`;
 
@@ -215,7 +221,7 @@
         state = s;
         draw();
       }
-      if (sounds && !stoppedAt) ui.sounds.replaceChildren(...sounds.map(soundRow));
+      if (sounds && !stoppedAt) ui.sounds.replaceChildren(...forScreen(sounds, items.length).map(soundRow));
       // 止める直前のセリフは、認識が終わるまで少し待って出す
       const late = stoppedAt && performance.now() - stoppedAt > 3000;
       if (line && !late && line.id > closed) {

@@ -79,8 +79,8 @@ try {
   }
   console.log('状態', [...states], '\n効果音', [...sounds], '\nセリフ（確定）', [...speech].filter((s) => !s.endsWith('…')));
   const all = [...speech].join('');
-  check('効果音: ノック', [...sounds].some((s) => s.startsWith('ノック')));
-  check('効果音: 雨', [...sounds].some((s) => s.startsWith('雨')));
+  check('効果音: 犬', [...sounds].some((s) => s.startsWith('犬')));
+  check('効果音: 雨', [...sounds].some((s) => /^(雨|水の音)/.test(s)));
   for (const w of ['ヤンバルクイナ', '十八歳', '打ち上げ', '看板']) check('セリフ: ' + w, all.includes(w));
   check('話している途中の表示', [...speech].some((s) => s.endsWith('…')));
   check('話者の表示', /話者A/.test(all));

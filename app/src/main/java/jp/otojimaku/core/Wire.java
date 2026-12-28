@@ -8,6 +8,8 @@ public final class Wire {
     public static final int PORT = 48710;
     public static final int MAX_PACKET = 1024;
 
+    private static final int MAX_SOUNDS = 4;
+
     private Wire() {}
 
     public static String sounds(List<Caption> captions) {
@@ -43,7 +45,7 @@ public final class Wire {
             } catch (NumberFormatException ex) {
                 return null;
             }
-            if (out.size() == SoundTracker.MAX_LINES) break;
+            if (out.size() == MAX_SOUNDS) break;
         }
         return out;
     }

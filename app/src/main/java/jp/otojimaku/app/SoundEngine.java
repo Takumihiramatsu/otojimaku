@@ -12,10 +12,9 @@ import java.util.List;
 
 import jp.otojimaku.core.Caption;
 import jp.otojimaku.core.SoundDictionary;
-import jp.otojimaku.core.SoundTracker;
 import jp.otojimaku.core.SpeechFilter;
 
-/** マイクの音をその場で判定する。音声は約1秒分だけメモリに置き、保存も送信もしない。 */
+/** マイクの音をその場で判定する。音声は約2秒分だけメモリに置き、保存も送信もしない。 */
 final class SoundEngine extends Thread {
     interface Listener {
         void onCaptions(List<Caption> captions, float db);
@@ -29,15 +28,15 @@ final class SoundEngine extends Thread {
 
     private final Context context;
     private final SoundDictionary dict;
-    private final float sensitivity;
+    private final int amount;
     private final Listener listener;
     private volatile boolean running = true;
 
-    SoundEngine(Context context, SoundDictionary dict, float sensitivity, Listener listener) {
+    SoundEngine(Context context, SoundDictionary dict, int amount, Listener listener) {
         super("SoundEngine");
         this.context = context;
         this.dict = dict;
-        this.sensitivity = sensitivity;
+        this.amount = amount;
         this.listener = listener;
     }
 
@@ -48,16 +47,15 @@ final class SoundEngine extends Thread {
     @Override
     public void run() {
         AudioRecord rec = null;
-        Classifier classifier = null;
+        SoundJudge judge = null;
         try {
-            classifier = new Classifier(context);
+            judge = new SoundJudge(context, dict, amount);
             rec = openMic();
             if (rec == null) {
                 listener.onError("マイクが見つかりません。USBマイクの接続と、マイクの許可を確認してください。");
                 return;
             }
             rec.startRecording();
-            SoundTracker tracker = new SoundTracker(dict, sensitivity);
             short[] chunk = new short[HOP];
             while (running) {
                 int got = 0;
@@ -70,16 +68,15 @@ final class SoundEngine extends Thread {
                     got += n;
                 }
                 if (!running) break;
-                float[] scores = classifier.add(chunk);
-                float db = classifier.db();
-                listener.onAudio(chunk, SpeechFilter.speechScore(scores));
-                listener.onCaptions(tracker.update(scores, db, SystemClock.elapsedRealtime()), db);
+                List<Caption> captions = judge.add(chunk, SystemClock.elapsedRealtime());
+                listener.onAudio(chunk, SpeechFilter.speechScore(judge.scores()));
+                if (captions != null) listener.onCaptions(captions, judge.db());
             }
         } catch (Exception e) {
             listener.onError("音の認識を開始できませんでした: " + e.getMessage());
         } finally {
             if (rec != null) rec.release();
-            if (classifier != null) classifier.close();
+            if (judge != null) judge.close();
         }
     }
 

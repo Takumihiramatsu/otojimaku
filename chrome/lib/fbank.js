@@ -49,6 +49,42 @@ function fft(re, im) {
   }
 }
 
+const HANN = Float64Array.from({ length: FFT }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / FFT));
+const wide = (() => { // 0〜8kHzを64に分けるメル（HTK式）
+  const hz = (m) => 700 * (10 ** (m / 2595) - 1), top = 2595 * Math.log10(1 + RATE / 2 / 700);
+  const p = Array.from({ length: 66 }, (_, i) => hz((top * i) / 65));
+  return Array.from({ length: 64 }, (_, b) => Float64Array.from({ length: FFT / 2 + 1 }, (_, i) => {
+    const f = (RATE / FFT) * i;
+    return Math.max(0, Math.min((f - p[b]) / (p[b + 1] - p[b]), (p[b + 2] - f) / (p[b + 2] - p[b + 1])));
+  }));
+})();
+
+/** 音の種類を判定するモデル（CED）の特徴量。64×コマ数のデシベル値を返す。 */
+export function tagFeatures(x) {
+  const n = x.length, frames = 1 + Math.floor(n / SHIFT);
+  const data = new Float32Array(64 * frames), re = new Float64Array(FFT), im = new Float64Array(FFT);
+  let max = -Infinity;
+  for (let t = 0; t < frames; t++) {
+    im.fill(0);
+    for (let i = 0; i < FFT; i++) {
+      let p = t * SHIFT - FFT / 2 + bitrev[i];
+      if (p < 0) p = -p;
+      if (p >= n) p = 2 * n - 2 - p;
+      re[i] = x[p] * HANN[bitrev[i]];
+    }
+    fft(re, im);
+    for (let b = 0; b < 64; b++) {
+      let e = 0;
+      for (let i = 0; i <= FFT / 2; i++) if (wide[b][i]) e += wide[b][i] * (re[i] * re[i] + im[i] * im[i]);
+      const db = 10 * Math.log10(Math.max(e, 1e-10));
+      data[b * frames + t] = db;
+      if (db > max) max = db;
+    }
+  }
+  for (let i = 0; i < data.length; i++) data[i] = Math.max(data[i], max - 120);
+  return { data, frames };
+}
+
 /** @param {Float32Array} x 16kHz・-1〜1の音  @returns {{data: Float32Array, frames: number}} */
 export function fbank(x) {
   const n = x.length, frames = Math.floor((n + SHIFT / 2) / SHIFT);

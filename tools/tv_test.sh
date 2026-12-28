@@ -22,7 +22,7 @@ adb install -r testapk/app.apk
 adb install -r testapk/test.apk
 adb shell am instrument -w $PKG.test/androidx.test.runner.AndroidJUnitRunner | tee shots/recognition.txt
 adb logcat -d -s RealSoundTest RealSpeechTest | tee -a shots/recognition.txt
-grep -q "^OK (5 tests)" shots/recognition.txt
+grep -q "^OK (4 tests)" shots/recognition.txt
 adb uninstall $PKG
 
 # 2) TV単体（otojimaku-android.apk）
@@ -64,7 +64,7 @@ key HOME; sleep 1
 send 00000000 'T|1|1|0|合言葉が違う字幕（出てはいけない）'
 send "$CODE" 'T|2|1|0|字幕のない動画でも、セリフが読めるようになりました'
 send "$CODE" 'T|3|0|-1|えっ、本当に'
-send "$CODE" 'S|thunder,2,0;rain,1,1;m_scary,1,0'
+send "$CODE" 'S|thunder,2,0;water>rain,1,0'
 shot 6_received
 sleep 9
 shot 7_cleared

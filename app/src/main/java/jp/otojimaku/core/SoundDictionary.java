@@ -6,70 +6,85 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** onomatopoeia.tsv を読み込む「音 → オノマトペ」の辞書。 */
+/** 表示する音の一覧（sounds.tsv）。Chrome版と同じファイルを使う。 */
 public final class SoundDictionary {
     public static final class Entry {
         public final String id;
+        /** 1=主な音 2=標準 9=表示しない（取り違えを見分けるためだけ） */
+        final int level;
         public final int priority;
-        public final float threshold;
-        public final boolean loop;
+        final float threshold;
+        final boolean loop;
         public final String name;
         /** 弱い・ふつう・強い */
         public final String[] words;
-        final int[] classes;
+        final int[] classes;   // CEDの番号
+        final int[] classes2;  // YAMNetの番号
+        final List<Entry> kinds = new ArrayList<>();
 
-        Entry(String id, int priority, float threshold, boolean loop, String name, String[] words, int[] classes) {
+        private Entry(String id, int level, int priority, float threshold, boolean loop, String name, String[] words,
+                      int[] classes, int[] classes2) {
             this.id = id;
+            this.level = level;
             this.priority = priority;
             this.threshold = threshold;
             this.loop = loop;
             this.name = name;
             this.words = words;
             this.classes = classes;
+            this.classes2 = classes2;
         }
 
         public boolean isMusic() {
-            return name.startsWith("♪");
+            return id.equals("music");
         }
     }
 
-    public final List<Entry> entries;
+    public final List<Entry> entries = new ArrayList<>();
     private final Map<String, Entry> byId = new HashMap<>();
 
-    private SoundDictionary(List<Entry> entries) {
-        this.entries = entries;
-        for (Entry e : entries) byId.put(e.id, e);
-    }
+    private SoundDictionary() {}
 
     public Entry get(String id) {
         return byId.get(id);
     }
 
-    public static SoundDictionary load(InputStream tsv, InputStream labels) throws IOException {
-        Map<String, Integer> index = new HashMap<>();
-        for (String label : lines(labels)) index.put(label, index.size());
-        List<Entry> out = new ArrayList<>();
-        int lineNo = 0;
+    /** @param labels CEDのクラス名 @param labels2 YAMNetのクラス名（どちらも1行に1つ） */
+    public static SoundDictionary load(InputStream tsv, InputStream labels, InputStream labels2) throws IOException {
+        List<String> ced = lines(labels), yamnet = lines(labels2);
+        SoundDictionary d = new SoundDictionary();
         for (String line : lines(tsv)) {
-            lineNo++;
             if (line.trim().isEmpty() || line.startsWith("#")) continue;
             String[] c = line.split("\t", -1);
-            if (c.length != 9) throw new IOException("onomatopoeia.tsv " + lineNo + "行目: 列は9個必要です");
-            String[] names = c[8].split(";");
-            int[] classes = new int[names.length];
-            for (int i = 0; i < names.length; i++) {
-                Integer idx = index.get(names[i]);
-                if (idx == null) throw new IOException("onomatopoeia.tsv " + lineNo + "行目: 未知のクラス名 " + names[i]);
-                classes[i] = idx;
-            }
-            out.add(new Entry(c[0], Integer.parseInt(c[1]), Float.parseFloat(c[2]), c[3].equals("loop"),
-                    c[4], new String[] {c[5], c[6], c[7]}, classes));
+            if (c.length != 10) throw new IOException("sounds.tsv 列は10個必要です: " + line);
+            String[] names = c[9].split(";");
+            String[] words = Arrays.copyOfRange(c, 6, 9);
+            int at = c[0].indexOf('>');
+            Entry parent = at < 0 ? null : d.get(c[0].substring(0, at));
+            if (at >= 0 && parent == null) throw new IOException("sounds.tsv 大きな名前の行がありません: " + c[0]);
+            Entry e = parent == null
+                    ? new Entry(c[0], Integer.parseInt(c[1]), Integer.parseInt(c[2]), Float.parseFloat(c[4]),
+                            c[3].equals("loop"), c[5], words, index(names, ced), index(names, yamnet))
+                    : new Entry(c[0], parent.level, parent.priority, parent.threshold, parent.loop, c[5], words,
+                            index(names, ced), index(names, yamnet));
+            (parent == null ? d.entries : parent.kinds).add(e);
+            if (!e.name.isEmpty()) d.byId.put(e.id, e);
         }
-        return new SoundDictionary(out);
+        return d;
+    }
+
+    private static int[] index(String[] names, List<String> labels) throws IOException {
+        int[] out = new int[names.length];
+        for (int i = 0; i < names.length; i++) {
+            out[i] = labels.indexOf(names[i]);
+            if (out[i] < 0) throw new IOException("sounds.tsv 未知のクラス名 " + names[i]);
+        }
+        return out;
     }
 
     private static List<String> lines(InputStream in) throws IOException {

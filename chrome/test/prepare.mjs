@@ -138,8 +138,8 @@ try {
     for (const [w, at] of [['ヤンバルクイナ', 7.09], ['打ち上げの', 14.1], ['はぐれた傘', 26.8]]) {
       check(`${kind}: 「${w}」のズレ`, Math.abs(first(w) - at) < 0.5, (first(w) - at).toFixed(2) + '秒');
     }
-    check(kind + ': ノック', Math.abs(first('ノック') - 2) < 1.2, first('ノック').toFixed(2) + '（音は2.0秒から）');
-    check(kind + ': 雨', Math.abs(first('雨') - 41.9) < 1.5, first('雨').toFixed(2) + '（音は41.9秒から）');
+    check(kind + ': 犬', Math.abs(first('犬') - 4.25) < 0.6, first('犬').toFixed(2) + '（音は4.25秒から）');
+    check(kind + ': 雨', Math.abs((first('雨') || first('水の音')) - 41.9) < 1.5, (first('雨') || first('水の音')).toFixed(2) + '（音は41.9秒から）');
     // 巻き戻しても、その場面の字幕が出るか
     await page.evaluate(() => { const v = document.getElementById('v'); v.pause(); v.currentTime = 15; });
     await page.waitForTimeout(600);

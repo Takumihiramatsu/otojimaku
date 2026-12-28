@@ -8,71 +8,119 @@ import org.junit.Before;
 import org.junit.Test;
 
 import java.io.FileInputStream;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 import java.util.List;
 
 public class CoreTest {
-    private static final int RAIN = 283, KNOCK = 353, MUSIC = 132, SCARY = 276;
     private SoundDictionary dict;
-    private SoundTracker tracker;
+    private SoundPicker picker;
+    private List<String> ced;
+    private List<String> yamnet;
     private long now;
 
     @Before
     public void setUp() throws Exception {
-        dict = SoundDictionary.load(new FileInputStream("src/main/assets/onomatopoeia.tsv"),
-                new FileInputStream("src/main/assets/yamnet_labels.txt"));
-        tracker = new SoundTracker(dict, 1f);
+        String dir = "src/main/assets/";
+        dict = SoundDictionary.load(new FileInputStream(dir + "sounds.tsv"), new FileInputStream(dir + "ced_labels.txt"),
+                new FileInputStream(dir + "yamnet_labels.txt"));
+        ced = Files.readAllLines(Paths.get(dir + "ced_labels.txt"));
+        yamnet = Files.readAllLines(Paths.get(dir + "yamnet_labels.txt"));
+        picker = new SoundPicker(dict, 1);
     }
 
-    private List<Caption> step(float db, Object... classAndScore) {
-        float[] s = new float[521];
-        for (int i = 0; i < classAndScore.length; i += 2) s[(Integer) classAndScore[i]] = (Float) classAndScore[i + 1];
-        now += 488;
-        return tracker.update(s, db, now);
+    private static float[] scores(List<String> labels, Object... nameAndScore) {
+        float[] s = new float[labels.size()];
+        for (int i = 0; i < nameAndScore.length; i += 2) s[labels.indexOf(nameAndScore[i])] = (Float) nameAndScore[i + 1];
+        return s;
+    }
+
+    /** 2つのAIが同じ答えを出した1回分。 */
+    private List<Caption> step(float db, Object... nameAndScore) {
+        now += 976;
+        return picker.update(scores(ced, nameAndScore), scores(yamnet, nameAndScore), db, now);
+    }
+
+    private static String names(List<Caption> c) {
+        StringBuilder sb = new StringBuilder();
+        for (Caption x : c) sb.append(x.entry.name).append(' ');
+        return sb.toString().trim();
     }
 
     @Test
-    public void loudRainAndQuietRainUseDifferentWords() {
-        for (int i = 0; i < 4; i++) step(-20f, RAIN, 0.8f);
-        assertEquals("どしゃあああ", step(-20f, RAIN, 0.8f).get(0).word());
-        List<Caption> c = null;
-        for (int i = 0; i < 12; i++) c = step(-45f, RAIN, 0.8f);
-        assertEquals("しとしと", c.get(0).word());
+    public void onlyRepeatedSoundsAreShown() {
+        assertTrue(step(-20f, "Rain", 0.8f).isEmpty());
+        assertEquals("雨 どしゃあああ", names(step(-20f, "Rain", 0.8f)) + " " + picker.update(scores(ced, "Rain", 0.8f),
+                scores(yamnet, "Rain", 0.8f), -20f, now + 976).get(0).word());
     }
 
     @Test
-    public void shortSoundStaysLongEnoughToRead() {
-        assertEquals("knock", step(-25f, KNOCK, 0.9f).get(0).entry.id);
-        for (int i = 0; i < 4; i++) assertEquals(1, step(-50f).size());
-        assertTrue(step(-50f).isEmpty());
+    public void bothModelsMustAgree() {
+        for (int i = 0; i < 4; i++) {
+            now += 976;
+            assertTrue(picker.update(scores(ced, "Car", 0.9f), scores(yamnet, "Speech", 0.9f), -20f, now).isEmpty());
+        }
+    }
+
+    @Test
+    public void unclearKindUsesTheBroadName() {
+        step(-20f, "Explosion", 0.5f, "Gunshot, gunfire", 0.45f);
+        assertEquals("爆発・銃声", names(step(-20f, "Explosion", 0.5f, "Gunshot, gunfire", 0.45f)));
+        for (int i = 0; i < 4; i++) step(-20f);
+        step(-20f, "Explosion", 0.8f, "Gunshot, gunfire", 0.2f);
+        assertEquals("爆発", names(step(-20f, "Explosion", 0.8f, "Gunshot, gunfire", 0.2f)));
+    }
+
+    @Test
+    public void soundsThatAreEasilyMistakenAreNeverShown() {
+        for (int i = 0; i < 4; i++) assertTrue(step(-20f, "Typing", 0.9f, "Vacuum cleaner", 0.9f, "Wind", 0.9f).isEmpty());
+        // 掃除機のほうが強い時に、飛行機と間違えて出さない
+        for (int i = 0; i < 4; i++) assertTrue(step(-20f, "Vacuum cleaner", 0.9f, "Aircraft", 0.4f).isEmpty());
     }
 
     @Test
     public void silenceShowsNothing() {
-        for (int i = 0; i < 5; i++) assertTrue(step(-80f, RAIN, 0.9f).isEmpty());
+        for (int i = 0; i < 5; i++) assertTrue(step(-80f, "Rain", 0.9f).isEmpty());
     }
 
     @Test
-    public void musicTakesOneLineAndPrefersMood() {
-        List<Caption> c = null;
-        for (int i = 0; i < 4; i++) c = step(-25f, MUSIC, 0.9f, SCARY, 0.4f);
-        assertEquals(1, c.size());
-        assertEquals("m_scary", c.get(0).entry.id);
+    public void onlyMainSoundsWhenAsked() {
+        picker = new SoundPicker(dict, 0);
+        for (int i = 0; i < 3; i++) assertTrue(step(-20f, "Dog", 0.9f).isEmpty());
+        for (int i = 0; i < 3; i++) step(-20f, "Car", 0.9f);
+        assertEquals("車", names(step(-20f, "Car", 0.9f)));
     }
 
     @Test
-    public void growingSoundIsMarked() {
+    public void worksWithOneModelButMoreStrictly() {
+        now = 0;
+        for (int i = 0; i < 3; i++) assertTrue(picker.update(null, scores(yamnet, "Car", 0.3f), -20f, now += 976).isEmpty());
+        for (int i = 0; i < 3; i++) picker.update(null, scores(yamnet, "Car", 0.7f), -20f, now += 976);
+        assertEquals("車", names(picker.update(null, scores(yamnet, "Car", 0.7f), -20f, now + 976)));
+    }
+
+    @Test
+    public void speechComesFirst() {
         List<Caption> c = null;
-        for (int i = 0; i < 10; i++) c = step(-55f + i * 4f, RAIN, 0.8f);
+        for (int i = 0; i < 3; i++) c = step(-20f, "Rain", 0.8f, "Music", 0.9f, "Dog", 0.8f);
+        assertEquals("犬 雨", names(SoundPicker.forScreen(c, false)));
+        assertEquals("犬", names(SoundPicker.forScreen(c, true)));
+    }
+
+    @Test
+    public void approachingCarIsMarked() {
+        List<Caption> c = null;
+        for (int i = 0; i < 8; i++) c = step(-55f + i * 5f, "Car", 0.8f);
         assertEquals(1, c.get(0).trend);
     }
 
     @Test
     public void soundsSurviveTheTripAndBrokenOnesAreRejected() {
-        step(-25f, KNOCK, 0.9f);
-        String msg = Wire.sounds(step(-25f, KNOCK, 0.9f));
-        assertEquals("knock", Wire.readSounds(msg, dict).get(0).entry.id);
+        step(-25f, "Rain", 0.9f);
+        String msg = Wire.sounds(step(-25f, "Rain", 0.9f));
+        assertEquals("water>rain", Wire.readSounds(msg, dict).get(0).entry.id);
         assertNull(Wire.readSpeech(msg));
-        assertNull(Wire.readSounds("S|knock,7,0", dict));
+        assertNull(Wire.readSounds("S|dog,7,0", dict));
         assertNull(Wire.readSounds("garbage", dict));
     }
 
