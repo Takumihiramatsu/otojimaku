@@ -1,7 +1,7 @@
 // 効果音の種類を決める（Android版の SoundPicker.java と同じ決まり）。
 // 間違った音は出ないより悪いので、確かな時だけ出す。
 //  ・2種類のAI（CEDとYAMNet）が、どちらも「ある」と答えた
-//  ・約1秒ごとの判定で、2回続いた
+//  ・約1秒ごとの判定で、2回続いた（一瞬の音は、特にはっきりしていれば1回でもよい）
 //  ・ほかの種類の音より、はっきり強い
 const SILENCE_DB = -62;
 const HOLD_MS = 1500;                                  // 読み終わるまで残す時間
@@ -33,7 +33,8 @@ export class SoundPicker {
   constructor(list, amount = 1) {
     this.list = list;
     this.amount = AMOUNTS[amount] ?? AMOUNTS[1];
-    this.states = list.map(() => ({ run: 0, max: 0, from: null, until: 0, shown: null }));
+    this.states = list.map(() => ({ run: 0, max: 0, wait: 0, from: null, until: 0, shown: null, found: null }));
+    this.before = [];
     this.refDb = -30;
     this.history = [];
   }
@@ -48,27 +49,41 @@ export class SoundPicker {
     const loud = db > this.refDb - 7 ? 2 : db > this.refDb - 18 ? 1 : 0;
     const trend = this.trend(db, now);
     const s = this.list.map((e) => peak(a, e.classes));
-    const top = Math.max(...s.filter((_, i) => this.list[i].id !== 'music')); // 音楽はほかの音と同時に鳴るので、比べない
+    const others = s.map((v, i) => (this.list[i].id === 'music' ? 0 : v)); // 音楽はほかの音と同時に鳴るので、比べない
+    const top = Math.max(...others), before = this.before;
+    this.before = others;
     const out = [];
     this.list.forEach((e, i) => {
       if (e.level > this.amount.level) return;
       const st = this.states[i], music = e.id === 'music', need = e.threshold * (music ? 1 : this.amount.k);
-      const again = e.loop ? need : 0.6 * need; // 一瞬の音は2回しか調べられないので、片方は弱くてもよい
-      const sure = db > SILENCE_DB && s[i] >= again && (music || s[i] >= 0.8 * top)
-        && peak(b, e.classes2) >= (music ? 0.3 : this.amount.second);
+      // 一瞬の音は2回しか調べられないので、片方は弱くてもよい。直前に別の強い音があれば、その余韻とみなす
+      const rival = music ? 0 : e.loop ? top : Math.max(top, ...before.filter((_, j) => j !== i));
+      const heard = db > SILENCE_DB && s[i] >= (e.loop ? need : 0.6 * need) && s[i] >= 0.8 * rival;
+      const second = peak(b, e.classes2);
       // 確かになる前の弱い手がかりが続いていれば、そこを始まりとみなす（最大3秒前まで）
-      const hint = db > SILENCE_DB && s[i] >= 0.5 * need && s[i] >= 0.6 * top;
-      if (!hint) st.from = null;
-      else st.from = Math.max(st.from ?? at, at - 48000);
-      st.run = sure ? st.run + 1 : 0;
-      st.max = sure ? Math.max(st.max, s[i]) : 0;
-      if (st.run >= 2 && st.max >= need) {
+      const hint = heard || (db > SILENCE_DB && s[i] >= 0.5 * need && s[i] >= 0.6 * top);
+      if (hint) st.from = Math.max(st.from ?? at, at - 48000);
+      st.run = heard ? st.run + 1 : 0;
+      st.max = heard ? Math.max(st.max, s[i]) : 0;
+      if (heard && st.max >= need && (st.run >= 2 || (!e.loop && s[i] >= 1.5 * need && second >= 0.3))) {
         const use = this.kind(e, a, need);
-        st.shown = { id: e.id, name: use.name, word: use.words[loud], level: loud, loop: e.loop, music, priority: e.priority, score: s[i],
+        st.wait = 2; // もう1つのAIは反応が遅れることがあるので、次の回まで同意を待つ
+        st.found = { id: e.id, name: use.name, word: use.words[loud], level: loud, loop: e.loop, music, priority: e.priority, score: s[i],
           from: st.from, trend: !TREND.has(e.id) || !trend ? '' : trend > 0 ? 'だんだん大きく' : 'だんだん小さく' };
-        st.until = now + HOLD_MS;
       }
-      if (st.shown && now < st.until) out.push(st.run >= 2 ? st.shown : { ...st.shown, held: true });
+      let fresh = false;
+      if (st.wait > 0) {
+        st.wait--;
+        // 銃声・爆発・悲鳴は、間違えると物語を誤解させるので、もう1つのAIにも倍の確かさを求める
+        if (second >= (music ? 0.3 : this.amount.second * (e.priority >= 10 ? 2 : 1))) {
+          fresh = true;
+          st.wait = 0;
+          st.shown = st.found;
+          st.until = now + HOLD_MS;
+        }
+      }
+      if (!hint) st.from = null;
+      if (st.shown && now < st.until) out.push(fresh ? st.shown : { ...st.shown, held: true });
     });
     return out.sort((x, y) => y.priority - x.priority || y.score - x.score);
   }

@@ -78,6 +78,12 @@ test('2つのAIが同意し、2回続いた時だけ出す', () => {
   assert.equal(names(picker(1), { Rain: 0.8 }, undefined, 1), '');
   assert.equal(names(picker(1), { Car: 0.9 }, { Speech: 0.9 }), '');
 });
+test('もう1つのAIの反応が1回遅れても出す。直後の別の音とは取り違えない', () => {
+  const p = picker(1), go = (a, b, i) => p.update(scores(ced, a), scores(yam, b), -20, 0, i * 1000).filter((s) => !s.held).map((s) => s.name).join(' ');
+  const got = [go({ Breaking: 0.54 }, {}, 1), go({ Breaking: 0.75, Glass: 0.6 }, {}, 2),
+    go({ 'Machine gun': 0.4 }, { Breaking: 0.33, 'Gunshot, gunfire': 0.15 }, 3)];
+  assert.deepEqual(got, ['', '', '割れる・ぶつかる音']);
+});
 test('はっきりしない時は大きな名前、間違えやすい音は出さない', () => {
   assert.equal(names(picker(1), { Explosion: 0.5, 'Gunshot, gunfire': 0.45 }), '爆発・銃声');
   assert.equal(names(picker(1), { Explosion: 0.8, 'Gunshot, gunfire': 0.2 }), '爆発');

@@ -25,6 +25,8 @@ public final class SoundPicker {
     private static final class State {
         int run;
         float max;
+        int wait;
+        Caption found;
         long until;
         Caption shown;
         float score;
@@ -34,6 +36,7 @@ public final class SoundPicker {
     private final int amount;
     private final State[] states;
     private float refDb = -30f;
+    private float[] before;
     private final List<float[]> history = new ArrayList<>();
 
     /** @param amount 0=主な音だけ 1=標準 2=多め */
@@ -42,6 +45,7 @@ public final class SoundPicker {
         this.amount = amount;
         states = new State[dict.entries.size()];
         for (int i = 0; i < states.length; i++) states[i] = new State();
+        before = new float[states.length];
     }
 
     /**
@@ -67,18 +71,30 @@ public final class SoundPicker {
             State st = states[i];
             if (e.level > LEVEL[amount]) continue;
             float need = ced == null ? ALONE : e.threshold * (e.isMusic() ? 1f : FACTOR[amount]);
-            float again = e.loop ? need : 0.6f * need; // 一瞬の音は2回しか調べられないので、片方は弱くてもよい
-            boolean sure = db > SILENCE_DB && s[i] >= again && (e.isMusic() || s[i] >= 0.8f * top)
-                    && (ced == null || peak(yamnet, e.classes2) >= (e.isMusic() ? 0.3f : SECOND[amount]));
-            st.run = sure ? st.run + 1 : 0;
-            st.max = sure ? Math.max(st.max, s[i]) : 0f;
-            if (st.run >= 2 && st.max >= need) {
-                st.shown = new Caption(kind(e, main, ced == null, need), loud, TREND.contains(e.id) ? trend : 0);
+            // 一瞬の音は2回しか調べられないので、片方は弱くてもよい。直前に別の強い音があれば、その余韻とみなす
+            float rival = e.isMusic() ? 0f : top;
+            if (!e.loop) for (int j = 0; j < s.length; j++) if (j != i && !dict.entries.get(j).isMusic()) rival = Math.max(rival, before[j]);
+            boolean heard = db > SILENCE_DB && s[i] >= (e.loop ? need : 0.6f * need) && s[i] >= 0.8f * rival;
+            float second = peak(yamnet, e.classes2);
+            st.run = heard ? st.run + 1 : 0;
+            st.max = heard ? Math.max(st.max, s[i]) : 0f;
+            if (heard && st.max >= need && (st.run >= 2 || (!e.loop && s[i] >= 1.5f * need && second >= 0.3f))) {
+                st.wait = 2; // もう1つのAIは反応が遅れることがあるので、次の回まで同意を待つ
+                st.found = new Caption(kind(e, main, ced == null, need), loud, TREND.contains(e.id) ? trend : 0);
                 st.score = s[i];
-                st.until = now + HOLD_MS;
+            }
+            if (st.wait > 0) {
+                st.wait--;
+                // 銃声・爆発・悲鳴は、間違えると物語を誤解させるので、もう1つのAIにも倍の確かさを求める
+                if (ced == null || second >= (e.isMusic() ? 0.3f : SECOND[amount] * (e.priority >= 10 ? 2 : 1))) {
+                    st.wait = 0;
+                    st.shown = st.found;
+                    st.until = now + HOLD_MS;
+                }
             }
             if (st.shown != null && now < st.until) shown.add(i);
         }
+        before = s;
         shown.sort((a, b) -> {
             int p = dict.entries.get(b).priority - dict.entries.get(a).priority;
             return p != 0 ? p : Float.compare(states[b].score, states[a].score);
