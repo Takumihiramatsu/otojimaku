@@ -7,7 +7,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
 });
 
 async function start({ tabId, speech }) {
-  const { size = 1, place = 0, sense = 1 } = await chrome.storage.local.get(['size', 'place', 'sense']);
+  const { size, place, sense, mic } = await chrome.storage.local.get({ size: 1, place: 0, sense: 1, mic: 'auto' });
   // 先に表示部分を入れる。Chromeの設定画面などでは、ここで失敗する
   await chrome.scripting.executeScript({ target: { tabId }, files: ['content.js'] });
   await stop();
@@ -16,7 +16,7 @@ async function start({ tabId, speech }) {
     reasons: ['USER_MEDIA'],
     justification: 'マイクで動画の音を聞き取り、字幕にするため',
   });
-  await chrome.tabs.sendMessage(tabId, { cmd: 'start', speech, size, place, sense });
+  await chrome.tabs.sendMessage(tabId, { cmd: 'start', speech, size, place, sense, mic });
 }
 
 async function stop() {

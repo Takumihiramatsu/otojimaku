@@ -46,7 +46,7 @@
     });
     timer = setInterval(draw, 300);
     document.addEventListener('fullscreenchange', raise);
-    port.postMessage({ speech: m.speech, sense: m.sense });
+    port.postMessage({ speech: m.speech, sense: m.sense, mic: m.mic });
   }
 
   function stop() {

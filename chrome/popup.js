@@ -11,6 +11,19 @@ chrome.storage.local.get({ size: 1, place: 0, sense: 1 }).then((s) => {
   }
 });
 
+// 許可の後は、使うマイクを選べる
+Promise.all([navigator.mediaDevices.enumerateDevices(), chrome.storage.local.get({ mic: 'auto' })]).then(([devices, { mic }]) => {
+  for (const d of devices) {
+    if (d.kind === 'audioinput' && d.label && d.deviceId !== 'default') $('mic').add(new Option(d.label, d.deviceId));
+  }
+  $('mic').value = mic;
+  if (!$('mic').value) $('mic').value = 'auto';
+  $('mic').addEventListener('change', () => {
+    chrome.storage.local.set({ mic: $('mic').value });
+    $('note').textContent = '次に開始した時から変わります。';
+  });
+});
+
 async function start(speech) {
   const mic = await navigator.permissions.query({ name: 'microphone' });
   if (mic.state !== 'granted') {

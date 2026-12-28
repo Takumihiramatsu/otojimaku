@@ -14,6 +14,17 @@ fs.cpSync('dist/otojimaku-chrome', ext, { recursive: true });
 const manifest = JSON.parse(fs.readFileSync(ext + '/manifest.json'));
 manifest.host_permissions = ['http://localhost/*'];
 fs.writeFileSync(ext + '/manifest.json', JSON.stringify(manifest));
+// マイクが切れた状況を、テストから起こせるようにする
+const off = fs.readFileSync(ext + '/offscreen.js', 'utf8');
+const hook = '    attach();\n    await audio.resume();';
+if (!off.includes(hook)) throw new Error('テスト用の差し込み位置が見つかりません');
+fs.writeFileSync(ext + '/offscreen.js', off.replace(hook, `${hook}
+    chrome.runtime.onMessage.addListener((m) => {
+      if (m.cmd !== 'test-mic-end') return;
+      const [t] = stream.getAudioTracks();
+      t.stop();
+      t.dispatchEvent(new Event('ended'));
+    });`));
 
 const page_ = `<!DOCTYPE html><meta charset=utf-8><title>テスト動画</title><style>body{margin:0;background:#000}
 #v{width:100vw;height:100vh;background:linear-gradient(#5b87a8,#c9a66b)}</style><div id=v></div>`;
@@ -82,6 +93,17 @@ try {
   }, null, { timeout: 60000 });
   await page.screenshot({ path: shots + '/2_fullscreen.png' });
   check('全画面での表示', true);
+
+  // マイクが切れても、自動でつなぎ直して字幕が続くか
+  await sw.evaluate(() => chrome.runtime.sendMessage({ cmd: 'test-mic-end' }).catch(() => {}));
+  let cut = false, back = false;
+  for (let i = 0; i < 400 && !back; i++) {
+    const r = await read();
+    if (r?.state.includes('つなぎ直し')) cut = true;
+    if (cut && !r?.state && r?.sounds.length) back = true;
+    await page.waitForTimeout(100);
+  }
+  check('マイクが切れても自動で復帰', cut && back);
 
   // 停止すると、字幕もマイクも消えるか
   await sw.evaluate(() => stop());
