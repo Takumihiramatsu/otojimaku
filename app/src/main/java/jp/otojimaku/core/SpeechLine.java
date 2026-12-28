@@ -15,7 +15,7 @@ public final class SpeechLine {
         this.id = id;
         this.fin = fin;
         this.speaker = speaker;
-        String t = text.replace('\n', ' ').trim();
+        String t = text.trim();
         this.text = t.length() > MAX_CHARS ? t.substring(t.length() - MAX_CHARS) : t;
     }
 

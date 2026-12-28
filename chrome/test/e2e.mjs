@@ -94,6 +94,35 @@ try {
   await page.screenshot({ path: shots + '/2_fullscreen.png' });
   check('全画面での表示', true);
 
+  // 動画の一時停止中は、部屋の物音を字幕にしないか
+  await page.evaluate(async () => {
+    const c = Object.assign(document.createElement('canvas'), { width: 400, height: 200 });
+    const g = c.getContext('2d');
+    setInterval(() => g.fillRect(Math.random() * 400, 0, 9, 200), 100);
+    const v = Object.assign(document.createElement('video'), { srcObject: c.captureStream(10), id: 'mv' });
+    v.style.cssText = 'position:absolute;left:0;top:0;width:400px';
+    document.getElementById('v').append(v);
+    await v.play();
+  });
+  const count = async (sec) => {
+    let n = 0;
+    for (let i = 0; i < sec * 5; i++) {
+      const r = await read();
+      n += r.sounds.length + r.speech.length;
+      await page.waitForTimeout(200);
+    }
+    return n;
+  };
+  await page.evaluate(() => document.getElementById('mv').pause());
+  await page.waitForTimeout(9000);
+  check('一時停止中は字幕を出さない', (await count(20)) === 0);
+  await page.evaluate(() => document.getElementById('mv').play());
+  check('再生すると字幕が戻る', (await count(25)) > 0);
+  await page.evaluate(() => { document.getElementById('mv').muted = true; });
+  await page.waitForTimeout(700);
+  check('消音を知らせる', (await read()).state.includes('消音'));
+  await page.evaluate(() => document.getElementById('mv').remove());
+
   // マイクが切れても、自動でつなぎ直して字幕が続くか
   await sw.evaluate(() => chrome.runtime.sendMessage({ cmd: 'test-mic-end' }).catch(() => {}));
   let cut = false, back = false;

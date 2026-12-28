@@ -1,10 +1,11 @@
 import { fbank } from './fbank.js';
-import { HOP, SpeakerTracker, acceptSpeech } from './core.js';
+import { HOP, SpeakerTracker, acceptSpeech, tidy } from './core.js';
 
 const RATE = 16000, VAD = 512, KEEP = RATE * 20;
 const BEFORE = RATE / 2, AFTER = 2400;           // 発話の前後に足す余白
 const MIN_SPEECH = 4000, MIN_SILENCE = 8000, MAX_SPEECH = RATE * 12;
 const LONG = RATE * 5, SHORT_PAUSE = 2400;       // 長いセリフは、短い息継ぎでも区切る
+const FASTEST = RATE * 0.45;                      // 途中の文字を更新する最短の間隔
 const VAD_ON = 0.35, VAD_OFF = 0.2;
 
 /** 日本語のセリフを文字にする。音は直近20秒だけメモリに置く。 */
@@ -35,7 +36,7 @@ export class Speech {
     this.start = 0;
     this.quiet = 0;
     this.lastPartial = 0;
-    this.partialEvery = RATE * 0.9;
+    this.partialEvery = FASTEST;
     this.nextId = 1;
     this.speakers = new SpeakerTracker();
     this.h = new Float32Array(128);
@@ -72,9 +73,9 @@ export class Speech {
       const began = performance.now();
       const text = await this.recognize(this.cut(from, this.total));
       // 遅いパソコンでは途中表示の間隔を自動で延ばし、処理が溜まらないようにする
-      this.partialEvery = Math.max(RATE * 0.9, ((performance.now() - began) / 1000) * RATE * 2);
+      this.partialEvery = Math.max(FASTEST, ((performance.now() - began) / 1000) * RATE * 2);
       this.lastPartial = this.total;
-      if (acceptSpeech(text, this.score(from, this.total))) out.push({ id: this.nextId, fin: false, speaker: -1, text });
+      if (acceptSpeech(text, this.score(from, this.total))) out.push({ id: this.nextId, fin: false, speaker: -1, text: tidy(text).text });
     }
     return out;
   }
@@ -86,8 +87,10 @@ export class Speech {
     const text = await this.recognize(audio);
     const ok = acceptSpeech(text, this.score(from, to));
     const seconds = (end - start) / RATE;
-    const speaker = ok && seconds >= 1 ? this.speakers.assign(await this.voice(audio), seconds) : -1;
-    return { id: this.nextId++, fin: true, speaker, text: ok ? text : '' };
+    const { text: shown, many } = tidy(text);
+    // 2人の声が混ざった発話は、話者の判定に使わない
+    const speaker = ok && !many && seconds >= 1 ? this.speakers.assign(await this.voice(audio), seconds) : -1;
+    return { id: this.nextId++, fin: true, speaker, text: ok ? shown : '' };
   }
 
   async voiceProb(x) {

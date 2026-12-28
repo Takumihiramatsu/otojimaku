@@ -15,23 +15,32 @@
   function start(m) {
     stop();
     ui = build(m);
-    let items = [], closed = 0;
+    let items = [], closed = 0, notice = '', stoppedAt = 0;
     const draw = () => {
       const now = performance.now();
+      const video = playing();
+      stoppedAt = video.stopped ? stoppedAt || now : 0;
+      if (stoppedAt) ui.sounds.replaceChildren(); // 停止中は部屋の物音しか聞こえないので出さない
+      const text = video.muted ? '動画が消音になっています。音を出すと字幕が出ます'
+        : stoppedAt && notice.includes('音が入っていません') ? '' : notice;
+      ui.state.textContent = text && 'おとじまく：' + text;
+      ui.state.hidden = !text;
       items = items.filter((i) => i.until > now || (closed = Math.max(closed, i.line.id), false));
       ui.speech.replaceChildren(...items.map(({ line }) => speechRow(line)));
     };
-    const state = (text) => {
-      ui.state.textContent = text;
-      ui.state.hidden = !text;
-    };
-    state('おとじまく：開始しています');
+    notice = '開始しています';
+    draw();
     const mine = (port = chrome.runtime.connect({ name: 'otojimaku' }));
     mine.onDisconnect.addListener(() => mine === port && stop()); // 停止ボタンで聞き取り側が閉じた時
     port.onMessage.addListener(({ sounds, line, state: s }) => {
-      if (s !== undefined) state(s && 'おとじまく：' + s);
-      if (sounds) ui.sounds.replaceChildren(...sounds.map(soundRow));
-      if (line && line.id > closed) {
+      if (s !== undefined) {
+        notice = s;
+        draw();
+      }
+      if (sounds && !stoppedAt) ui.sounds.replaceChildren(...sounds.map(soundRow));
+      // 止める直前のセリフは、認識が終わるまで少し待って出す
+      const late = stoppedAt && performance.now() - stoppedAt > 3000;
+      if (line && !late && line.id > closed) {
         const old = items.find((i) => i.line.id === line.id);
         if (!line.text) {
           items = items.filter((i) => i !== old);
@@ -57,6 +66,13 @@
     port = host = null;
   }
 
+  /** ページ内の動画の状態。動画が見つからないページでは、常に再生中とみなす。 */
+  function playing() {
+    const videos = [...document.querySelectorAll('video')].filter((v) => v.readyState > 0 && v.offsetWidth > 200);
+    const active = videos.filter((v) => !v.paused && !v.ended);
+    return { stopped: videos.length > 0 && !active.length, muted: active.length > 0 && active.every((v) => v.muted || v.volume === 0) };
+  }
+
   /** 全画面にした後も、動画より手前に出す。 */
   function raise() {
     if (!host) return;
@@ -77,7 +93,7 @@
       .top { top: 4vh; ${['left: 3vw; align-items: flex-start', 'right: 3vw; align-items: flex-end',
         'left: 0; right: 0; margin: auto; align-items: center'][place]}; }
       .bottom { bottom: 6vh; left: 0; right: 0; margin: auto; align-items: center; }
-      .row { background: rgba(0,0,0,.76); border-radius: .3em; padding: .12em .5em .18em; overflow-wrap: anywhere; }
+      .row { background: rgba(0,0,0,.76); border-radius: .3em; padding: .12em .5em .18em; overflow-wrap: anywhere; white-space: pre-line; }
       .name { font-size: .72em; margin-right: .6em; color: #ffc94a; } .music .name { color: #8cd2ff; }
       .trend { font-size: .6em; margin-left: .7em; color: #ccc; }
       .who { font-size: .62em; margin-right: .7em; }

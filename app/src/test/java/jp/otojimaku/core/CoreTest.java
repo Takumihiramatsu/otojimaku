@@ -144,4 +144,12 @@ public class CoreTest {
         assertTrue(SpeechFilter.accept("危ないから下がって", 0.3f));
         assertTrue(!SpeechFilter.accept("", 1f));
     }
+
+    @Test
+    public void twoSpeakersAreSplitButNamesAreKept() {
+        assertEquals("－消えてもらおう\n－簡単に消せるかな", SpeechFilter.tidy("・消えてもらおう・簡単に消せるかな"));
+        assertEquals("それまでだ", SpeechFilter.tidy("・それまでだ"));
+        assertEquals("レオナルド・ダ・ヴィンチの絵", SpeechFilter.tidy("レオナルド・ダ・ヴィンチの絵"));
+        assertEquals("－a\n－b", Wire.readSpeech(Wire.speech(new SpeechLine(1, true, -1, "－a\n－b"))).text);
+    }
 }

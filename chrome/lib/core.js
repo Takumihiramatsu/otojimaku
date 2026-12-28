@@ -96,6 +96,15 @@ export function acceptSpeech(text, score) {
   return n > 0 && score >= (n <= 4 ? 0.5 : 0.15);
 }
 
+/**
+ * 認識モデルは、話す人が替わる所に「・」を入れる。そこで改行し、字幕の慣習に合わせて「－」を付ける。
+ * 「レオナルド・ダ・ヴィンチ」のような、カタカナに挟まれた「・」はそのまま残す。
+ */
+export function tidy(text) {
+  const parts = text.split(/(?<![ァ-ヶー])・|・(?![ァ-ヶー])/).map((t) => t.trim()).filter(Boolean);
+  return { text: parts.length > 1 ? parts.map((t) => '－' + t).join('\n') : parts[0] ?? '', many: parts.length > 1 };
+}
+
 /** 声の特徴が近い発話を同じ話者にまとめる。 */
 export class SpeakerTracker {
   constructor() { this.sums = []; }

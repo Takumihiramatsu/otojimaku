@@ -113,7 +113,7 @@ final class SpeechCore implements AutoCloseable {
             // 遅い端末では途中表示の間隔を自動で延ばし、処理が溜まらないようにする
             partialEvery = Math.max(PARTIAL_EVERY, (System.nanoTime() - began) * 2 / (1_000_000_000 / RATE));
             lastPartial = total;
-            if (SpeechFilter.accept(text, score(from, total))) out.add(new SpeechLine(nextId, false, -1, text));
+            if (SpeechFilter.accept(text, score(from, total))) out.add(new SpeechLine(nextId, false, -1, SpeechFilter.tidy(text)));
         }
         return out;
     }
@@ -144,9 +144,10 @@ final class SpeechCore implements AutoCloseable {
         float[] audio = cut(from, to);
         String text = recognize(audio);
         boolean ok = SpeechFilter.accept(text, score(from, to));
+        String shown = SpeechFilter.tidy(text);
         float seconds = (end - begin) / (float) RATE;
-        int who = ok && SpeakerTracker.longEnough(seconds) ? speakers.assign(voiceOf(audio), seconds) : -1;
-        return new SpeechLine(nextId++, true, who, ok ? text : "");
+        int who = ok && !SpeechFilter.manySpeakers(shown) && SpeakerTracker.longEnough(seconds) ? speakers.assign(voiceOf(audio), seconds) : -1;
+        return new SpeechLine(nextId++, true, who, ok ? shown : "");
     }
 
     /** この端末で、音の長さに対して認識に何倍の時間がかかるか（0.5なら5秒の音を2.5秒で処理）。 */

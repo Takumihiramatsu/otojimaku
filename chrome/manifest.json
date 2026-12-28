@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "おとじまく",
   "description": "動画の音をその場で聞き取り、効果音のオノマトペとセリフの字幕を画面に重ねます。音声も文字も保存・送信しません。",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "minimum_chrome_version": "120",
   "permissions": ["activeTab", "scripting", "offscreen", "storage"],
   "background": { "service_worker": "background.js" },
