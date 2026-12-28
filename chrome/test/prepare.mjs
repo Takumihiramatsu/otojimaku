@@ -20,6 +20,12 @@ if (process.env.SLOW) {
   if (!js.includes(from)) throw new Error('テスト用の差し込み位置が見つかりません');
   fs.writeFileSync(ext + '/offscreen.js', js.replace(from, 'HOLD = 3, GO = 0'));
 }
+// LAG=0.2 のように付けると、音の出力が0.2秒遅れる機器（Bluetoothなど）を再現し、自動の時刻合わせを確かめる
+if (process.env.LAG) {
+  const js = fs.readFileSync(ext + '/content.js', 'utf8'), from = 'media: video.currentTime, wall';
+  if (!js.includes(from)) throw new Error('テスト用の差し込み位置が見つかりません');
+  fs.writeFileSync(ext + '/content.js', js.replace(from, `media: video.currentTime - video.playbackRate * ${+process.env.LAG}, wall`));
+}
 // フォルダの場所から決まる拡張機能のID。ボタンを押す代わりに、タブの音の受け取りを許す
 const id = [...crypto.createHash('sha256').update(fs.realpathSync(ext)).digest('hex').slice(0, 32)].map((c) => 'abcdefghijklmnop'[parseInt(c, 16)]).join('');
 
@@ -138,7 +144,7 @@ try {
     await page.evaluate(() => { const v = document.getElementById('v'); v.pause(); v.currentTime = 15; });
     await page.waitForTimeout(600);
     check(kind + ': 巻き戻し・一時停止でも出る', (await read(page)).speech.join('').includes('打ち上げ'));
-    if (kind === 'plain' && !process.env.SLOW) {
+    if (kind === 'plain' && !process.env.SLOW && !process.env.LAG) {
       const kept = await sw.evaluate(async () => JSON.stringify([await chrome.storage.local.get(null), await caches.keys(), await indexedDB.databases()]));
       const pageKept = await page.evaluate(async () => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, await caches.keys(), await indexedDB.databases()]));
       check('文字も音も保存していない', kept === '[{},[],[]]' && pageKept === '[{},{},[],[]]', kept + pageKept);

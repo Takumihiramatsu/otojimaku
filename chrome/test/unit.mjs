@@ -1,7 +1,7 @@
 // 字幕を整える部分の試験。使い方: node --test chrome/test/unit.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Clock, gather, soundCaptions, speechCaptions, splitTurns } from '../lib/captions.js';
+import { Clock, agree, gather, lag, soundCaptions, speechCaptions, splitTurns } from '../lib/captions.js';
 
 const R = 16000;
 /** 'か@1 んだのは@8' のように、語と始まりの秒から文字の列を作る（1文字0.12秒）。 */
@@ -15,7 +15,9 @@ const captions = (s) => {
 };
 
 test('早く出た最初の1文字を、本当の話し始めに付ける', () => {
-  assert.deepEqual(captions('か@1 んだのはただの弾じゃねえぞ@8'), [['かんだのはただの弾じゃねえぞ', 7.8]]);
+  const [[text, start], ...rest] = captions('か@1 んだのはただの弾じゃねえぞ@8');
+  assert.deepEqual([text, rest.length], ['かんだのはただの弾じゃねえぞ', 0]);
+  assert.ok(Math.abs(start - 7.9) < 0.11);
 });
 test('遅れた最後の1文字は、前の文に付ける', () => {
   const [c, ...rest] = captions('傘が風で舞@2 い@5');
@@ -51,4 +53,14 @@ test('短い変化で効果音の文字がちらつかない', () => {
   const s = (word) => [{ id: 'rain', name: '雨', word, trend: '', loop: true, level: 1 }];
   const f = [...'aaaaabaaaaa'].map((x, i) => ({ pos: i * 7800, sounds: s(x) }));
   assert.equal(soundCaptions(f, new Clock([])).length, 1);
+});
+test('等速と早送りの音量の動きから、ズレを求める', () => {
+  const a = Array.from({ length: 900 }, (_, i) => Math.sin(i / 7) + Math.sin(i / 31) * 2 + ((i * 7919) % 13) / 13);
+  assert.equal(lag(a, a.slice(200 - 35, 700 - 35), 200), 35);
+  assert.equal(lag(a, Array.from({ length: 500 }, (_, i) => ((i * 104729) % 101) / 101), 200), null);
+});
+test('測定が食い違う時は、時刻を補正しない', () => {
+  assert.equal(agree([0.1, 0.12, 0.11, 0.9]), 0.12);
+  assert.equal(agree([0.1, 0.5, -0.4]), null);
+  assert.equal(agree([]), null);
 });

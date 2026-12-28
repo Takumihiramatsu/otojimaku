@@ -1,11 +1,12 @@
 // 動画の音 → 効果音の判定 → セリフの認識 → 動画のタブへ。音も文字もメモリ上だけで処理し、保存しない。
 import { HOP, loudness } from './lib/core.js';
-import { Clock, soundCaptions, speechCaptions } from './lib/captions.js';
+import { Clock, Envelope, agree, lag, pickScenes, soundCaptions, speechCaptions } from './lib/captions.js';
 
 const RATE = 16000;
 const SENSES = [0.7, 1, 1.5];
 const MAX_WAITING = 20;            // すぐ見る時：約10秒分
 const HOLD = 120, GO = 30;         // 先に字幕化する時：約1分たまったら映像を待たせる
+const CHECK = 5, REACH = 200;      // 時刻合わせに使う長さ（秒）と、調べるズレの範囲（0.01秒単位）
 const QUIET = -45;                 // 静かとみなす音量（dB）
 
 chrome.runtime.onConnect.addListener((port) => {
@@ -75,6 +76,9 @@ async function prepare({ send, keep, listen }, { streamId, sense, rate }) {
   const anchors = [], turns = [], frames = [], arrivals = [];
   let raw = 0, taken = 0, waiting = 0, holding = false, moving = false, ending = false, heard = false, blank = 0;
 
+  const loud = new Envelope(RATE / 100);
+  let checking = null; // 時刻合わせの間は、等速で流した音の音量の動きだけを記録する
+
   // 音の位置と時計の対応。届く時刻のばらつきは、直近でいちばん早く届いた時を基準にしてならす
   const posAt = (wall) => {
     if (!arrivals.length) return null;
@@ -88,10 +92,15 @@ async function prepare({ send, keep, listen }, { streamId, sense, rate }) {
     if (m.media !== undefined) {
       moving = m.moving;
       const at = posAt(m.wall);
+      if (checking) {
+        if (m.moving && at !== null) checking.points.push({ raw: at, media: m.media });
+        return;
+      }
       if (m.moving && at !== null) anchors.push({ raw: at, media: m.media, fresh: still });
       still = !m.moving;
     }
-    if (m.end && !ending) finish();
+    if (m.end && !ending) finish().catch(fail);
+    if (m.checked) checking?.done();
   });
 
   handlers.sound = (d) => {
@@ -111,6 +120,10 @@ async function prepare({ send, keep, listen }, { streamId, sense, rate }) {
     raw += HOP;
     arrivals.push({ raw, wall: performance.timeOrigin + performance.now() });
     if (arrivals.length > 60) arrivals.shift();
+    if (checking) {
+      checking.start ??= raw - HOP;
+      checking.loud.add(chunk);
+    }
     if (ending) return;
     const empty = chunk.every((v) => v === 0);
     if (!heard && moving) {
@@ -127,6 +140,7 @@ async function prepare({ send, keep, listen }, { streamId, sense, rate }) {
     }
     const pos = taken;
     taken += HOP;
+    loud.add(chunk);
     waiting++;
     const db = loudness(chunk);
     sound.postMessage({ chunk, db, pos, now: (pos / RATE) * 1000 }, [chunk.buffer]);
@@ -139,7 +153,6 @@ async function prepare({ send, keep, listen }, { streamId, sense, rate }) {
   async function finish() {
     ending = true;
     send({ finishing: true });
-    tab.getTracks().forEach((t) => t.stop());
     while (waiting > 0) await new Promise((r) => setTimeout(r, 100));
     words.postMessage({ flush: true });
     await done;
@@ -150,8 +163,40 @@ async function prepare({ send, keep, listen }, { streamId, sense, rate }) {
       if (k < skips.length && a.raw >= skips[k] - HOP) continue; // 捨てた無音の中
       points.push({ pos: a.raw - k * HOP, media: a.media, fresh: a.fresh });
     }
-    const clock = new Clock(points);
-    send({ captions: { speech: speechCaptions(turns, clock), sounds: soundCaptions(frames, clock) } });
+    const stops = points.filter((p) => p.fresh).slice(1).map((p) => p.pos / (RATE / 100));
+    const shift = await measure(new Clock(points), stops);
+    tab.getTracks().forEach((t) => t.stop());
+    const clock = new Clock(points, shift ?? 0);
+    send({ captions: { speech: speechCaptions(turns, clock), sounds: soundCaptions(frames, clock) }, shift });
+  }
+
+  /**
+   * 音の出力の遅れは機器によって違い、早送りの分だけ広がる。同じ場面を等速でも流し、
+   * 早送りの時とのズレを比べて、足すべき秒数を求める。
+   */
+  async function measure(clock, stops) {
+    const found = [];
+    for (const i of pickScenes(loud.values, CHECK, 5, stops)) {
+      const from = clock.at(i * (RATE / 100));
+      checking = { points: [], loud: new Envelope((RATE * rate) / 100) };
+      const played = new Promise((r) => { checking.done = r; });
+      send({ check: { from: Math.max(0, from - 0.5), seconds: CHECK + 1.5 } });
+      await Promise.race([played, new Promise((r) => setTimeout(r, 25000))]);
+      const c = checking;
+      checking = null;
+      if (c.points.length < 20) continue;
+      // 等速の時の、音の位置と映像の時刻の差（中央の値）
+      const offs = c.points.slice(5).map((p) => p.media - (p.raw - c.start) / (RATE * rate)).sort((x, y) => x - y);
+      const base = offs[offs.length >> 1];
+      const first = Math.round((from - base) * 100), n = CHECK * 100;
+      const slow = c.loud.values.slice(first, first + n), quick = loud.values.slice(i - REACH, i + n + REACH);
+      if (first < 0 || slow.length < n || quick.length < n + 2 * REACH) continue;
+      const s = lag(quick, slow, REACH);
+      if (s !== null) found.push(s / 100);
+    }
+    const gap = agree(found);
+    // 等速でも1倍分のズレが残るので、差（rate - 1倍分）からrate倍分を求める
+    return gap === null ? null : (gap * rate) / (rate - 1);
   }
 }
 

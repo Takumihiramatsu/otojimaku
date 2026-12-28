@@ -8,7 +8,9 @@
   const SIZE = [2.0, 2.5, 3.1, 3.9]; // 画面の幅に対する割合（%）
   const SPEAKERS = ['#ffe066', '#7dd3fc', '#ffa0b4', '#96e696', '#ffb464', '#cdb4ff', '#78e6d7', '#e6e6e6'];
   const FAST = 3; // 先に字幕化する時の早送り。3倍までは、音声認識に必要な高さの音がすべて残る
-  let host, port, timer, ui, job;
+  let host, port, timer, ui, job, nudge = 0;
+
+  chrome.storage.onChanged.addListener((c) => { if (c.nudge) nudge = c.nudge.newValue ?? 0; }); // 見ながら合わせられる
 
   chrome.runtime.onMessage.addListener((m, _from, reply) => {
     if (m.cmd === 'start') (m.mode === 'prepare' ? prepare : live)(m);
@@ -31,7 +33,7 @@
     const page = location.href, length = video.duration;
     const before = { time: video.currentTime, rate: video.playbackRate || 1, pitch: video.preservesPitch, muted: video.muted, volume: video.volume };
     const from = m.from === 'here' && length - before.time > 10 ? before.time : 0;
-    let going = false, hold = false, ending = false, began = 0, reached = from, moved = 0, note = '準備しています';
+    let going = false, touched = false, hold = false, ending = false, checking = false, began = 0, reached = from, moved = 0, note = '準備しています';
     ui.panel.hidden = false;
     notice('');
 
@@ -45,7 +47,7 @@
       job = null;
     };
     const giveUp = (text) => {
-      if (going) restore();
+      if (touched) restore();
       job = null;
       clearInterval(timer);
       if (mine === port) port = null;
@@ -60,27 +62,51 @@
       video.pause();
       mine.postMessage({ end: true });
     };
-    job = { finish, cancel: () => going && restore() };
+    job = { finish, cancel: () => touched && restore() };
+
+    let last = -1;
+    const report = () => {
+      const now = video.currentTime;
+      // 読み込み待ちの間、速さを0にするサイトもある。実際に進んでいる時だけ、時計合わせに使う
+      const moving = !video.paused && !video.seeking && video.readyState >= 3 && video.playbackRate > 0 && now !== last;
+      mine.postMessage({ media: video.currentTime, wall: performance.timeOrigin + performance.now(), moving });
+      last = now;
+    };
+    // 時刻合わせ：同じ場面を等速で流す
+    const check = async (at) => {
+      checking = true;
+      Object.assign(video, { playbackRate: 1, currentTime: at.from });
+      const until = performance.now() + 20000;
+      await video.play().catch(() => {});
+      while (job && video.currentTime < at.from + at.seconds && performance.now() < until) await new Promise((ok) => setTimeout(ok, 50));
+      if (!job) return;
+      video.pause();
+      checking = false;
+      mine.postMessage({ checked: true });
+    };
 
     const tick = () => {
       if (location.href !== page || !video.isConnected) return giveUp('別のページに移ったため、準備を中止しました');
       if (going && !ending) {
+        report();
         if (video.playbackRate !== FAST) video.playbackRate = FAST;
         if (video.preservesPitch) video.preservesPitch = false;
         if (video.muted) video.muted = false;
         if (video.volume !== 1) video.volume = 1;
-        const moving = !video.paused && !video.seeking && video.readyState >= 3;
-        mine.postMessage({ media: video.currentTime, moving, wall: performance.timeOrigin + performance.now() });
         if (video.currentTime > reached || hold || !moved) moved = performance.now();
         reached = Math.max(reached, video.currentTime);
         // 最後まで流すと次の作品へ進むサイトがあるので、少し手前で止める
         if (video.ended || video.currentTime >= length - 0.8) finish();
       }
+      if (checking) {
+        report();
+        if (video.playbackRate !== 1) video.playbackRate = 1;
+      }
       const part = (reached - from) / (length - from);
       const spent = (performance.now() - began) / 1000;
       const left = part > 0.01 && spent > 8 ? Math.ceil((spent / part - spent) / 60) : Math.ceil((length - from) / FAST / 60);
       ui.bar.style.width = `${Math.min(100, part * 100)}%`;
-      ui.title.textContent = ending ? '字幕を整えています' : `字幕を準備しています　${Math.floor(part * 100)}%`;
+      ui.title.textContent = checking ? '映像と字幕の時刻を合わせています' : ending ? '字幕を整えています' : `字幕を準備しています　${Math.floor(part * 100)}%`;
       ui.detail.textContent = going && !ending
         ? video.paused && !hold ? '映像が止まっています。再生ボタンを押すと続けます'
           : performance.now() - moved > 30000 ? '映像の読み込みを待っています。続く時は、通信の状態を確かめてください'
@@ -95,11 +121,14 @@
       if (r.failed) return giveUp(r.state);
       if (r.state) note = r.state;
       if (r.go) {
+        const mineJob = job;
+        touched = true;
         video.pause();
         Object.assign(video, { preservesPitch: false, playbackRate: FAST, muted: false, volume: 1 });
         if (Math.abs(video.currentTime - from) > 0.05) {
           video.currentTime = from;
           await new Promise((ok) => video.addEventListener('seeked', ok, { once: true }));
+          if (job !== mineJob) return; // 待つ間に停止された
         }
         going = true;
         began = performance.now();
@@ -109,28 +138,31 @@
         hold = r.hold;
         if (hold) video.pause(); else video.play().catch(() => {});
       }
-      if (r.finishing) note = 'まもなく終わります';
+      if (r.finishing) note = 'まもなく終わります（1分ほど）';
+      if (r.check) check(r.check);
       if (r.captions) {
         restore();
         port = null;
         mine.disconnect(); // 音と認識の部分はここで片付ける。字幕はこのページのメモリにだけ残る
         ui.panel.hidden = true;
-        watch(video, r.captions, { from, to: reached, page, length });
+        watch(video, r.captions, { from, to: reached, page, length, shift: r.shift });
       }
     });
     mine.postMessage({ mode: 'prepare', streamId: m.streamId, sense: m.sense, rate: FAST });
   }
 
   /** 準備した字幕を、映像の時刻に合わせて出す。 */
-  function watch(video, { speech, sounds }, { from, to, page, length }) {
+  function watch(video, { speech, sounds }, { from, to, page, length, shift }) {
+    chrome.storage.local.get({ nudge: 0 }).then((s) => { nudge = s.nudge; });
     const part = to < length - 2 ? `（${clock(from)}〜${clock(to)}）` : '';
-    let hello = `字幕の準備ができました${part}。再生すると、映像に合わせて出ます`;
+    const fixed = shift == null ? '（時刻の補正なし）' : `（時刻の補正 ${shift.toFixed(2)}秒）`;
+    let hello = `字幕の準備ができました${part}。再生すると、映像に合わせて出ます${fixed}`;
     if (!speech.length && !sounds.length) hello = '字幕にできる音が見つかりませんでした';
     let shown = '';
     const draw = () => {
       if (!video.isConnected) video = mainVideo() ?? video;
       const same = location.href === page && Math.abs(video.duration - length) < 1; // 別の作品には出さない
-      const t = video.currentTime;
+      const t = video.currentTime - nudge; // 手で合わせた分
       if (!video.paused) hello = '';
       const on = (list) => (same ? list.filter((c) => c.start <= t && t < c.end) : []);
       const lines = on(speech).slice(-2), tops = on(sounds).slice(-3);

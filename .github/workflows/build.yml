@@ -88,6 +88,7 @@ jobs:
       - run: cd chrome && npx playwright install --with-deps chromium
       - run: bash chrome/test/make_wav.sh /tmp/e2e.wav && bash chrome/test/make_video.sh /tmp/e2e.wav /tmp/video
       - run: node chrome/test/prepare.mjs /tmp/video shots
+      - run: LAG=0.2 node chrome/test/prepare.mjs /tmp/video shots_lag
       - run: SLOW=1 node chrome/test/prepare.mjs /tmp/video shots_slow
       - run: node chrome/test/e2e.mjs /tmp/e2e.wav shots
       - run: cd dist && zip -qr otojimaku-chrome.zip otojimaku-chrome && ls -l

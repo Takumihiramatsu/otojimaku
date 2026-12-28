@@ -2,6 +2,17 @@ const $ = (id) => document.getElementById(id);
 const LATER = '次に開始した時から変わります。';
 const current = chrome.tabs.query({ active: true, currentWindow: true }).then(([t]) => t);
 
+for (let i = 15; i >= -15; i--) {
+  $('nudge').add(new Option(i ? `${Math.abs(i / 10).toFixed(1)}秒 ${i > 0 ? '遅く' : '早く'}` : '自動のまま', i / 10));
+}
+chrome.storage.local.get({ nudge: 0 }).then(({ nudge }) => {
+  $('nudge').value = nudge;
+  $('nudge').addEventListener('change', () => {
+    chrome.storage.local.set({ nudge: +$('nudge').value });
+    $('note').textContent = 'すぐに変わります。「先に字幕化して見る」で使います。';
+  });
+});
+
 chrome.storage.local.get({ size: 1, place: 0, sense: 1, from: 'start' }).then((s) => {
   for (const k of Object.keys(s)) {
     $(k).value = s[k];

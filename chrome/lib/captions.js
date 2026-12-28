@@ -3,7 +3,7 @@ import { HOP, MAX_SPEAKERS } from './core.js';
 
 const RATE = 16000;
 const JUMP = 0.3;                 // これ以上ずれたら、読み込み待ちなどで時刻が飛んだとみなす
-const LEAD = 0.15;                // 話し始めの少し前に出す
+const LEAD = 0.05;                // 話し始めの少し前に出す
 const READ = 7;                   // 1秒に読める文字数
 const LONG = 24;                  // 1つの字幕の文字数の目安
 const LOOP_SHOW = 8;              // 雨や音楽など、続く音を出しておく秒数
@@ -11,11 +11,14 @@ const SAME = 0.48, NEAR = 0.48;   // 同じ話者とみなす声の近さ
 
 /** 取り込んだ音の位置（サンプル）を、映像の時刻（秒）に直す。anchors: [{pos, media, fresh}]、freshは止まった後の最初 */
 export class Clock {
-  constructor(anchors) {
+  /** @param shift すべての時刻に足す秒数 */
+  constructor(anchors, shift = 0) {
+    this.shift = shift;
     this.runs = [];
     let run, last;
     for (const { pos, media, fresh } of anchors) {
       const off = media - pos / RATE;
+      // 止まった所や時刻の飛びで区切る
       if (!run || fresh || Math.abs(off - last) > JUMP) this.runs.push((run = { from: pos, pos: [], off: [] }));
       run.pos.push(pos);
       run.off.push(off);
@@ -36,7 +39,7 @@ export class Clock {
       if (run.pos[mid] < pos) lo = mid + 1; else hi = mid;
     }
     const near = run.off.slice(Math.max(0, lo - 10), lo + 11).sort((a, b) => a - b);
-    return Math.max(0, pos / RATE + near[near.length >> 1]);
+    return Math.max(0, pos / RATE + near[near.length >> 1] + this.shift);
   }
 }
 
@@ -55,6 +58,72 @@ export function splitTurns(chars) {
     while (t.length && !t.at(-1).c.trim()) t = t.slice(0, -1);
     return t;
   }).filter((t) => t.length);
+}
+
+/** 音量の動きを、映像の0.01秒ごとに記録する。step: 1こまのサンプル数 */
+export class Envelope {
+  constructor(step) {
+    this.step = step;
+    this.values = [];
+    this.sum = 0;
+    this.n = 0;
+  }
+
+  add(chunk) {
+    for (const v of chunk) {
+      this.sum += v * v;
+      if (++this.n === this.step) {
+        this.values.push(Math.log(this.sum / this.n + 1e-8));
+        this.sum = this.n = 0;
+      }
+    }
+  }
+}
+
+/** 時刻合わせに向く、音の変化が大きい場面を選ぶ。breaks: 映像が止まった所（こま）。その前後は使わない */
+export function pickScenes(values, seconds, count, breaks = []) {
+  const n = seconds * 100, all = [];
+  for (let i = 300; i + n + 300 < values.length; i += n / 2) {
+    if (breaks.some((b) => b > i - 300 && b < i + n + 300)) continue;
+    const w = values.slice(i, i + n), mean = w.reduce((a, b) => a + b, 0) / n;
+    all.push({ i, spread: w.reduce((a, b) => a + (b - mean) ** 2, 0) });
+  }
+  all.sort((a, b) => b.spread - a.spread);
+  const out = [];
+  for (const s of all) if (out.length < count && out.every((o) => Math.abs(o - s.i) >= n)) out.push(s.i);
+  return out;
+}
+
+/** 測ったズレの中央の値。ばらつきが大きく、信用できない時はnull */
+export function agree(found) {
+  if (!found.length) return null;
+  const s = [...found].sort((a, b) => a - b), mid = s[s.length >> 1];
+  return s.length === 1 || s.filter((x) => Math.abs(x - mid) <= 0.06).length > s.length / 2 ? mid : null;
+}
+
+/**
+ * 同じ場面の音量の動きを比べ、bがaより何こま遅れているかを返す。似ていなければnull。
+ * a, b: 0.01秒ごとの音量。reach: 調べる範囲（こま）。aは前後にreachずつ長い
+ */
+export function lag(a, b, reach) {
+  const n = b.length;
+  const mb = b.reduce((x, y) => x + y, 0) / n;
+  const vb = Math.sqrt(b.reduce((x, y) => x + (y - mb) ** 2, 0));
+  let best = 0, at = null;
+  for (let k = 0; k <= 2 * reach; k++) {
+    let ma = 0;
+    for (let i = 0; i < n; i++) ma += a[k + i];
+    ma /= n;
+    let c = 0, va = 0;
+    for (let i = 0; i < n; i++) {
+      const d = a[k + i] - ma;
+      c += d * (b[i] - mb);
+      va += d * d;
+    }
+    const score = c / (Math.sqrt(va) * vb + 1e-9);
+    if (score > best) { best = score; at = reach - k; }
+  }
+  return best >= 0.75 ? at : null;
 }
 
 // 1〜2文字でも、それだけで言葉になる返事や掛け声
