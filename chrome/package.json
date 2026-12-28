@@ -1,0 +1,7 @@
+{
+  "name": "otojimaku-chrome",
+  "private": true,
+  "type": "module",
+  "dependencies": { "onnxruntime-web": "1.31.1" },
+  "devDependencies": { "playwright": "1.66.1" }
+}

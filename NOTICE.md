@@ -2,6 +2,8 @@
 
 - `app/src/main/assets/yamnet.tflite` / `yamnet_labels.txt`：YAMNet（Google、Apache License 2.0）
   - 入手元: tensorflow/tflite-support、tensorflow/models
+- `chrome/assets/yamnet.onnx`：上のYAMNetをONNX形式に変換したもの（出力が元のモデルと一致することを確認済み）
+- ONNX Runtime Web（MIT License）
 - TensorFlow Lite（Apache License 2.0）
 - sherpa-onnx（Apache License 2.0）と ONNX Runtime（MIT License）
 - 日本語音声認識モデル：ReazonSpeech の Zipformer モデルを sherpa-onnx が配布しているもの（sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01）

@@ -70,14 +70,36 @@ jobs:
           git add -A && git commit -qm "TVエミュレーターの確認結果 ${{ github.run_number }}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" test-results
 
+  chrome:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - uses: actions/cache@v4
+        with:
+          path: .model-cache
+          key: speech-${{ hashFiles('tools/fetch_speech_model.sh') }}
+      - run: sudo apt-get update -q && sudo apt-get install -yq ffmpeg fonts-noto-cjk
+      - run: bash tools/fetch_speech_model.sh && bash tools/fetch_test_sounds.sh
+      - run: bash chrome/build.sh
+      - run: cd chrome && npx playwright install --with-deps chromium
+      - run: bash chrome/test/make_wav.sh /tmp/e2e.wav && node chrome/test/e2e.mjs /tmp/e2e.wav shots
+      - run: cd dist && zip -qr otojimaku-chrome.zip otojimaku-chrome && ls -l
+      - uses: actions/upload-artifact@v4
+        with: { name: chrome, path: dist/otojimaku-chrome.zip, compression-level: 0, retention-days: 3 }
+
   release:
-    needs: tv-test
+    needs: [tv-test, chrome]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with: { name: dist, path: dist }
+      - uses: actions/download-artifact@v4
+        with: { name: chrome, path: dist }
       - env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          printf '%s\n' '- **TVに入れる**：otojimaku-tv.apk' '- **Androidスマホに入れる**：otojimaku-sumaho.apk（日本語セリフの認識入り。約200MB）' '' 'TVとスマホは同じ版をそろえてください。手順は README にあります。' > notes.md
-          gh release create "v1.1.${{ github.run_number }}" dist/otojimaku-tv.apk dist/otojimaku-sumaho.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "おとじまく v1.1.${{ github.run_number }}" --notes-file notes.md
+          printf '%s\n' '- **パソコンのChromeだけで使う（おすすめ）**：otojimaku-chrome.zip' '- **TVに入れる**：otojimaku-tv.apk' '- **Androidスマホに入れる**：otojimaku-sumaho.apk（日本語セリフの認識入り。約200MB）' '' 'TVとスマホを使う場合は同じ版をそろえてください。手順は README にあります。' > notes.md
+          gh release create "v1.2.${{ github.run_number }}" dist/otojimaku-chrome.zip dist/otojimaku-tv.apk dist/otojimaku-sumaho.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "おとじまく v1.2.${{ github.run_number }}" --notes-file notes.md

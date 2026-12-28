@@ -1,0 +1,9 @@
+:root { color-scheme: dark; }
+body { margin: 0; background: #10141c; color: #fff; font: 15px/1.6 system-ui, "Hiragino Sans", sans-serif; }
+button, select { font: inherit; }
+button { display: block; width: 100%; box-sizing: border-box; padding: 10px 12px; margin: 8px 0; border: 2px solid transparent;
+  border-radius: 8px; background: #ffc94a; color: #10141c; font-weight: 700; cursor: pointer; text-align: left; }
+button small { display: block; font-weight: 400; }
+button.sub { background: #2a3242; color: #fff; text-align: center; }
+button:focus-visible, select:focus-visible { outline: 3px solid #8cd2ff; outline-offset: 2px; }
+button:disabled { opacity: .5; cursor: default; }

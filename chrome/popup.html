@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="ja">
+<meta charset="utf-8">
+<title>おとじまく</title>
+<link rel="stylesheet" href="ui.css">
+<style>
+  body { width: 300px; padding: 14px 16px; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  label { display: flex; justify-content: space-between; align-items: center; margin: 8px 0; }
+  select { background: #2a3242; color: #fff; border: 1px solid #55607a; border-radius: 6px; padding: 4px 6px; }
+  #note { color: #ffc94a; min-height: 1.6em; margin: 8px 0 0; }
+</style>
+<h1>おとじまく</h1>
+<button id="speech">効果音＋セリフ<small>字幕のない動画</small></button>
+<button id="sound">効果音だけ<small>公式字幕がある動画</small></button>
+<button id="stop" class="sub">停止する</button>
+<label>文字の大きさ <select id="size"><option value="0">小<option value="1">中<option value="2">大<option value="3">特大</select></label>
+<label>効果音の場所 <select id="place"><option value="0">左上<option value="1">右上<option value="2">中央上</select></label>
+<label>音の拾いやすさ <select id="sense"><option value="0">ひかえめ<option value="1">標準<option value="2">敏感</select></label>
+<p id="note" role="status"></p>
+<script src="popup.js"></script>
+</html>
