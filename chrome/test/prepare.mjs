@@ -1,0 +1,184 @@
+// 「先に字幕化して見る」を、本物のChromiumで動画を再生して確かめる。
+// 使い方: node chrome/test/prepare.mjs <make_video.shの出力フォルダ> <画面写真の保存先>
+// SLOW=1 を付けると、処理が追いつかず映像を何度も待たせる状況で確かめる。暗号化した locked.mp4 があれば、それも確かめる。
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { chromium } from 'playwright';
+
+const [videos, shots] = process.argv.slice(2).map((p) => path.resolve(p));
+fs.mkdirSync(shots, { recursive: true });
+const ext = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'oto-')), 'ext');
+fs.cpSync('dist/otojimaku-chrome', ext, { recursive: true });
+const manifest = JSON.parse(fs.readFileSync(ext + '/manifest.json'));
+manifest.host_permissions = ['http://localhost/*']; // 本番はボタンを押したタブだけ（activeTab）
+fs.writeFileSync(ext + '/manifest.json', JSON.stringify(manifest));
+if (process.env.SLOW) {
+  const js = fs.readFileSync(ext + '/offscreen.js', 'utf8'), from = 'HOLD = 120, GO = 30';
+  if (!js.includes(from)) throw new Error('テスト用の差し込み位置が見つかりません');
+  fs.writeFileSync(ext + '/offscreen.js', js.replace(from, 'HOLD = 3, GO = 0'));
+}
+// フォルダの場所から決まる拡張機能のID。ボタンを押す代わりに、タブの音の受け取りを許す
+const id = [...crypto.createHash('sha256').update(fs.realpathSync(ext)).digest('hex').slice(0, 32)].map((c) => 'abcdefghijklmnop'[parseInt(c, 16)]).join('');
+
+const html = `<!DOCTYPE html><meta charset=utf-8><title>テスト動画</title><style>body{margin:0;background:#000}video{width:100vw;height:100vh}</style>
+<video id=v controls></video><script>
+const v=document.getElementById('v'),b=(h)=>btoa(String.fromCharCode(...h.match(/../g).map((x)=>parseInt(x,16)))).replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=/g,'');
+(async()=>{if(location.search!=='?locked'){v.src='/plain.webm';return}
+const a=await navigator.requestMediaKeySystemAccess('org.w3.clearkey',[{initDataTypes:['cenc','keyids'],audioCapabilities:[{contentType:'audio/mp4; codecs="opus"'}]}]);
+const k=await a.createMediaKeys();await v.setMediaKeys(k);const s=k.createSession();
+s.addEventListener('message',(e)=>s.update(new TextEncoder().encode(JSON.stringify({keys:[{kty:'oct',kid:b('101112131415161718191a1b1c1d1e1f'),k:b('000102030405060708090a0b0c0d0e0f')}]}))));
+await s.generateRequest('keyids',new TextEncoder().encode(JSON.stringify({kids:[b('101112131415161718191a1b1c1d1e1f')]})));
+const ms=new MediaSource();v.src=URL.createObjectURL(ms);await new Promise((r)=>ms.onsourceopen=r);
+const sb=ms.addSourceBuffer('audio/mp4; codecs="opus"');sb.appendBuffer(await(await fetch('/locked.mp4')).arrayBuffer());sb.onupdateend=()=>ms.readyState==='open'&&ms.endOfStream();
+})().catch((e)=>document.title='エラー '+e.message);</script>`;
+const server = http.createServer((q, r) => {
+  const f = path.join(videos, path.basename(q.url.split('?')[0]));
+  if (!/webm|mp4/.test(q.url)) return r.writeHead(200, { 'content-type': 'text/html' }).end(html);
+  const size = fs.statSync(f).size, m = /bytes=(\d+)-(\d*)/.exec(q.headers.range ?? '');
+  const from = m ? +m[1] : 0, to = m?.[2] ? +m[2] : size - 1;
+  r.writeHead(m ? 206 : 200, { 'content-type': f.endsWith('webm') ? 'video/webm' : 'video/mp4', 'accept-ranges': 'bytes', 'content-length': to - from + 1,
+    ...(m && { 'content-range': `bytes ${from}-${to}/${size}` }) });
+  fs.createReadStream(f, { start: from, end: to }).pipe(r);
+}).listen(0);
+const url = `http://localhost:${server.address().port}/`;
+
+const ctx = await chromium.launchPersistentContext('', {
+  ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : { channel: 'chromium' }), headless: true, viewport: { width: 1280, height: 720 },
+  ignoreDefaultArgs: ['--mute-audio'],
+  args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`, `--allowlisted-extension-id=${id}`, '--autoplay-policy=no-user-gesture-required',
+    ...(process.getuid?.() === 0 ? ['--no-sandbox'] : [])],
+});
+const failures = [];
+const check = (name, ok, detail = '') => {
+  console.log(ok ? 'OK ' : 'NG ', name, detail);
+  if (!ok) failures.push(name);
+};
+try {
+  const sw = ctx.serviceWorkers()[0] ?? await ctx.waitForEvent('serviceworker');
+  const read = (page) => page.evaluate(() => {
+    const host = [...document.documentElement.children].find((e) => e.shadowRoot), v = document.getElementById('v');
+    const root = host?.shadowRoot, rows = (q) => [...root.querySelectorAll(q)].map((e) => e.textContent);
+    return { t: v.currentTime, paused: v.paused, rate: v.playbackRate, pitch: v.preservesPitch, muted: v.muted, volume: v.volume,
+      ...(root && { panel: root.querySelector('.panel').hidden ? '' : root.querySelector('.panel').innerText, state: rows('.state').join(''),
+        sounds: rows('.top .row:not(.state)'), speech: rows('.bottom .row') }), on: !!root };
+  });
+  const run = (mode) => sw.evaluate(async ([u, mode]) => {
+    const [tab] = await chrome.tabs.query({ url: u + '*' });
+    await start({ tabId: tab.id, mode });
+  }, [url, mode]);
+  const tell = (cmd) => sw.evaluate(async ([u, cmd]) => {
+    const [tab] = await chrome.tabs.query({ url: u + '*' });
+    return chrome.tabs.sendMessage(tab.id, { cmd });
+  }, [url, cmd]);
+  const alive = () => sw.evaluate(() => chrome.offscreen.hasDocument());
+  const prepared = async (page, limit = 180) => {
+    const states = new Set(), began = Date.now();
+    let shot = 0;
+    for (;;) {
+      const r = await read(page);
+      if (r.panel) states.add(r.panel.split('\n')[0]);
+      if (/ [2-9]\d%|　[2-9]\d%/.test(r.panel ?? '') && !shot++) await page.screenshot({ path: shots + '/4_prepare.png' });
+      if (r.state && !r.panel) return { ...r, sec: (Date.now() - began) / 1000 };
+      if (Date.now() - began > limit * 1000) throw new Error('準備が終わりません: ' + JSON.stringify([r, ...states]));
+      await page.waitForTimeout(200);
+    }
+  };
+
+  for (const kind of ['plain', 'locked'].filter((k) => k === 'plain' || fs.existsSync(videos + '/locked.mp4'))) {
+    const page = await ctx.newPage();
+    await page.goto(url + (kind === 'locked' ? '?locked' : ''));
+    await page.waitForFunction(() => document.getElementById('v').readyState >= 2, null, { timeout: 15000 });
+    await page.evaluate(() => Object.assign(document.getElementById('v'), { volume: 0.4, muted: true }));
+    await run('prepare');
+    const waits = page.evaluate(() => new Promise((done) => {
+      const v = document.getElementById('v');
+      let n = 0;
+      v.addEventListener('pause', () => n++);
+      v.addEventListener('ratechange', () => v.playbackRate === 1 && done(n));
+    }));
+    const other = await ctx.newPage(); // 準備の間、別のタブを前に出しておく
+    await other.goto('about:blank');
+    await other.bringToFront();
+    const r = await prepared(page);
+    console.log('準備中のタブの状態', await page.evaluate(() => document.visibilityState));
+    await other.close();
+    await page.bringToFront();
+    if (process.env.SLOW) check(kind + ': 途中で何度も待たせた', (await waits) >= 3, (await waits) + '回');
+    console.log(kind, '準備', r.sec.toFixed(0), '秒', r.state);
+    check(kind + ': 準備できた', r.state.includes('準備ができました'));
+    check(kind + ': 動画の設定が元に戻る', r.t < 0.1 && r.paused && r.rate === 1 && r.pitch && r.muted && Math.abs(r.volume - 0.4) < 0.01, JSON.stringify(r));
+    check(kind + ': 音の受け取りを終えている', !(await alive()));
+    // 等速で最後まで流し、字幕が出た時刻を記録する
+    await page.evaluate(() => {
+      const v = document.getElementById('v'), log = (window.log = []), root = [...document.documentElement.children].find((e) => e.shadowRoot).shadowRoot;
+      let last = '';
+      setInterval(() => {
+        const s = [...root.querySelectorAll('.bottom .row, .top .row')].filter((e) => !e.hidden).map((e) => e.textContent);
+        if (s.join() !== last) log.push([v.currentTime, ...s]);
+        last = s.join();
+      }, 20);
+      v.play();
+    });
+    await page.waitForFunction(() => document.getElementById('v').currentTime > 9);
+    await page.screenshot({ path: `${shots}/5_watch_${kind}.png` });
+    await page.waitForFunction(() => document.getElementById('v').currentTime > 46, null, { timeout: 90000 });
+    const log = await page.evaluate(() => window.log);
+    for (const l of log) console.log('  ', l[0].toFixed(2), l.slice(1).join(' ／ '));
+    const first = (w) => log.find((l) => l.slice(1).some((s) => s.includes(w)))?.[0] ?? NaN;
+    // 音の実際の始まり（秒）：テスト音声の作り方から決まる
+    for (const [w, at] of [['ヤンバルクイナ', 7.09], ['打ち上げの', 14.1], ['はぐれた傘', 26.8]]) {
+      check(`${kind}: 「${w}」のズレ`, Math.abs(first(w) - at) < 0.5, (first(w) - at).toFixed(2) + '秒');
+    }
+    check(kind + ': ノック', Math.abs(first('ノック') - 2) < 1.2, first('ノック').toFixed(2) + '（音は2.0秒から）');
+    check(kind + ': 雨', Math.abs(first('雨') - 41.9) < 1.5, first('雨').toFixed(2) + '（音は41.9秒から）');
+    // 巻き戻しても、その場面の字幕が出るか
+    await page.evaluate(() => { const v = document.getElementById('v'); v.pause(); v.currentTime = 15; });
+    await page.waitForTimeout(600);
+    check(kind + ': 巻き戻し・一時停止でも出る', (await read(page)).speech.join('').includes('打ち上げ'));
+    if (kind === 'plain' && !process.env.SLOW) {
+      const kept = await sw.evaluate(async () => JSON.stringify([await chrome.storage.local.get(null), await caches.keys(), await indexedDB.databases()]));
+      const pageKept = await page.evaluate(async () => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, await caches.keys(), await indexedDB.databases()]));
+      check('文字も音も保存していない', kept === '[{},[],[]]' && pageKept === '[{},{},[],[]]', kept + pageKept);
+      await tell('stop');
+      check('停止で字幕が消える', !(await read(page)).on);
+      // 途中で切り上げる
+      await run('prepare');
+      await page.waitForFunction(() => { const v = document.getElementById('v'); return v.playbackRate === 3 && v.currentTime > 18 && v.currentTime < 40; }, null, { timeout: 60000, polling: 50 });
+      await tell('finish');
+      const half = await prepared(page);
+      check('途中で切り上げられる', /準備ができました（0分00秒〜0分[12]\d秒）/.test(half.state), half.state);
+      await page.evaluate(() => { const v = document.getElementById('v'); v.currentTime = 40; v.play(); });
+      await page.waitForTimeout(700);
+      check('準備していない所では知らせる', (await read(page)).state.includes('準備ができていません'));
+      // 準備の途中で停止すると、元の状態に戻るか
+      await page.evaluate(() => { const v = document.getElementById('v'); v.pause(); v.currentTime = 30; });
+      await run('prepare');
+      await page.waitForFunction(() => document.getElementById('v').playbackRate === 3, null, { timeout: 60000 });
+      await tell('stop');
+      await page.waitForTimeout(500);
+      const back = await read(page);
+      check('準備中の停止で元に戻る', !back.on && back.rate === 1 && Math.abs(back.t - 30) < 0.5, JSON.stringify(back));
+      // 待たずに見る方法でも、動画の音を直接使う
+      await page.evaluate(() => { const v = document.getElementById('v'); v.muted = false; v.currentTime = 0; });
+      await run('speech');
+      await page.waitForFunction(() => [...document.documentElement.children].find((e) => e.shadowRoot)?.shadowRoot.querySelector('.state').hidden, null, { timeout: 60000 });
+      await page.evaluate(() => { document.getElementById('v').play(); });
+      const seen = new Set();
+      for (let i = 0; i < 90; i++) { (await read(page)).speech.forEach((s) => seen.add(s)); await page.waitForTimeout(200); }
+      check('すぐ見る：動画の音から字幕', [...seen].join('').includes('十八歳'), JSON.stringify([[...seen], await read(page), await alive()]));
+      await tell('stop');
+      await sw.evaluate(() => stop());
+    }
+    await page.close();
+  }
+} finally {
+  await ctx.close();
+  server.close();
+}
+if (failures.length) {
+  console.error('失敗: ' + failures.join(', '));
+  process.exit(1);
+}

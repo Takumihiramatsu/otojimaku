@@ -1,5 +1,6 @@
 import { fbank } from './fbank.js';
 import { HOP, SpeakerTracker, acceptSpeech, tidy } from './core.js';
+import { splitTurns } from './captions.js';
 
 const RATE = 16000, VAD = 512, KEEP = RATE * 20;
 const BEFORE = RATE / 2, AFTER = 2400;           // 発話の前後に足す余白
@@ -7,12 +8,14 @@ const MIN_SPEECH = 4000, MIN_SILENCE = 8000, MAX_SPEECH = RATE * 12;
 const LONG = RATE * 5, SHORT_PAUSE = 2400;       // 長いセリフは、短い息継ぎでも区切る
 const FASTEST = RATE * 0.45;                      // 途中の文字を更新する最短の間隔
 const VAD_ON = 0.35, VAD_OFF = 0.2;
+const STEP = 640;                                 // 認識モデルの1コマ（0.04秒）
 
 /** 日本語のセリフを文字にする。音は直近20秒だけメモリに置く。 */
 export class Speech {
   /** @param load (名前) => Promise<Uint8Array|string> */
-  static async create(ort, load, threads) {
+  static async create(ort, load, threads, whole = false) {
     const s = new Speech();
+    s.whole = whole; // 先に字幕化する時は、途中経過を出さず、文字ごとの時刻と声の特徴を返す
     s.ort = ort;
     const opt = { executionProviders: ['wasm'], graphOptimizationLevel: 'all', intraOpNumThreads: threads };
     for (const m of ['vad', 'decoder', 'joiner', 'speaker', 'encoder']) {
@@ -80,10 +83,18 @@ export class Speech {
     return out;
   }
 
+  /** 音が終わった時に、話している途中のセリフを確定する。 */
+  async flush() {
+    if (!this.speaking || this.vadPos - this.quiet - this.start < MIN_SPEECH) return [];
+    this.speaking = false;
+    return [await this.finish(this.start, this.vadPos - this.quiet)];
+  }
+
   async finish(start, end) {
     const from = Math.max(this.lastEnd, start - BEFORE), to = Math.min(this.total, end + AFTER);
     this.lastEnd = end;
     const audio = this.cut(from, to);
+    if (this.whole) return this.finishWhole(from, to, start, end, audio);
     const text = await this.recognize(audio);
     const ok = acceptSpeech(text, this.score(from, to));
     const seconds = (end - start) / RATE;
@@ -91,6 +102,23 @@ export class Speech {
     // 2人の声が混ざった発話は、話者の判定に使わない
     const speaker = ok && !many && seconds >= 1 ? this.speakers.assign(await this.voice(audio), seconds) : -1;
     return { id: this.nextId++, fin: true, speaker, text: ok ? shown : '' };
+  }
+
+  async finishWhole(from, to, start, end, audio) {
+    const chars = [];
+    const text = await this.recognize(audio, (c, step) => {
+      for (const ch of c) chars.push({ c: ch, pos: Math.min(to, Math.max(start, from + step * STEP)) });
+    });
+    if (!acceptSpeech(text, this.score(from, to))) return { turns: [] };
+    const parts = splitTurns(chars), turns = [];
+    for (let i = 0; i < parts.length; i++) {
+      // 話す人が替わる所で音も分け、それぞれの声の特徴を取る
+      const a = i ? parts[i][0].pos - STEP * 2 : start;
+      const b = i + 1 < parts.length ? parts[i + 1][0].pos - STEP * 2 : end;
+      const seconds = (b - a) / RATE;
+      turns.push({ chars: parts[i], end: b, seconds, voice: seconds >= 0.6 ? await this.voice(this.cut(a, b)) : null });
+    }
+    return { turns };
   }
 
   async voiceProb(x) {
@@ -102,7 +130,7 @@ export class Speech {
     return r.prob.data[0];
   }
 
-  async recognize(audio) {
+  async recognize(audio, onToken) {
     const { Tensor } = this.ort;
     const { data, frames } = fbank(audio);
     if (frames < 20) return '';
@@ -120,6 +148,7 @@ export class Speech {
       for (let i = 1; i < logit.length; i++) if (logit[i] > logit[best]) best = i;
       if (best !== 0 && this.tokens[best] !== '<unk>') {
         hyp.push(best);
+        onToken?.(this.tokens[best].replace(/▁/g, ' '), t);
         dec = await decode();
       }
     }

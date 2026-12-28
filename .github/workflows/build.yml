@@ -85,7 +85,10 @@ jobs:
       - run: bash tools/fetch_speech_model.sh && bash tools/fetch_test_sounds.sh
       - run: bash chrome/build.sh
       - run: cd chrome && npx playwright install --with-deps chromium
-      - run: bash chrome/test/make_wav.sh /tmp/e2e.wav && node chrome/test/e2e.mjs /tmp/e2e.wav shots
+      - run: bash chrome/test/make_wav.sh /tmp/e2e.wav && bash chrome/test/make_video.sh /tmp/e2e.wav /tmp/video
+      - run: node chrome/test/prepare.mjs /tmp/video shots
+      - run: SLOW=1 node chrome/test/prepare.mjs /tmp/video shots_slow
+      - run: node chrome/test/e2e.mjs /tmp/e2e.wav shots
       - run: cd dist && zip -qr otojimaku-chrome.zip otojimaku-chrome && ls -l
       - uses: actions/upload-artifact@v4
         with: { name: chrome, path: dist/otojimaku-chrome.zip, compression-level: 0, retention-days: 3 }
@@ -100,6 +103,6 @@ jobs:
         with: { name: chrome, path: dist }
       - env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          printf '%s\n' '- **パソコンのChromeだけで使う**：otojimaku-chrome.zip' '- **Android TV・Androidスマホで使う**：otojimaku-android.apk（1台で完結。約245MB）' '- TVの空き容量が足りない時だけ：otojimaku-tv-light.apk（約10MB。セリフはスマホで聞き取る）' '' 'TVとスマホを組み合わせる場合は、同じ版をそろえてください。手順は README にあります。' > notes.md
-          gh release create "v1.5.${{ github.run_number }}" dist/otojimaku-chrome.zip dist/otojimaku-tv-light.apk dist/otojimaku-android.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "おとじまく v1.5.${{ github.run_number }}" --notes-file notes.md
+          printf '%s\n' '- **パソコンのChrome・Braveで使う（先に字幕化して、映像にぴったり合わせる）**：otojimaku-chrome.zip' '- **Android TV・Androidスマホで使う**：otojimaku-android.apk（1台で完結。約245MB）' '- TVの空き容量が足りない時だけ：otojimaku-tv-light.apk（約10MB。セリフはスマホで聞き取る）' '' 'TVとスマホを組み合わせる場合は、同じ版をそろえてください。手順は README にあります。' > notes.md
+          gh release create "v1.6.${{ github.run_number }}" dist/otojimaku-chrome.zip dist/otojimaku-tv-light.apk dist/otojimaku-android.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "おとじまく v1.6.${{ github.run_number }}" --notes-file notes.md

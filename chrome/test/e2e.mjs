@@ -16,15 +16,17 @@ manifest.host_permissions = ['http://localhost/*'];
 fs.writeFileSync(ext + '/manifest.json', JSON.stringify(manifest));
 // マイクが切れた状況を、テストから起こせるようにする
 const off = fs.readFileSync(ext + '/offscreen.js', 'utf8');
-const hook = '    attach();\n    await audio.resume();';
+const hook = '  attach();\n}\n';
 if (!off.includes(hook)) throw new Error('テスト用の差し込み位置が見つかりません');
-fs.writeFileSync(ext + '/offscreen.js', off.replace(hook, `${hook}
+fs.writeFileSync(ext + '/offscreen.js', off.replace(hook, `  attach();
     chrome.runtime.onMessage.addListener((m) => {
       if (m.cmd !== 'test-mic-end') return;
       const [t] = stream.getAudioTracks();
       t.stop();
       t.dispatchEvent(new Event('ended'));
-    });`));
+    });
+}
+`));
 
 const page_ = `<!DOCTYPE html><meta charset=utf-8><title>テスト動画</title><style>body{margin:0;background:#000}
 #v{width:100vw;height:100vh;background:linear-gradient(#5b87a8,#c9a66b)}</style><div id=v></div>`;
@@ -57,7 +59,8 @@ try {
   const began = Date.now();
   await sw.evaluate(async (u) => {
     const [tab] = await chrome.tabs.query({ url: u + '*' });
-    await start({ tabId: tab.id, speech: true });
+    await chrome.storage.local.set({ input: 'auto' }); // マイクで聞き取る
+    await start({ tabId: tab.id, mode: 'speech' });
   }, url);
 
   const sounds = new Set(), speech = new Set(), states = new Set();
@@ -143,7 +146,7 @@ try {
   // もう一度開始 → タブを閉じたらマイクも止まるか
   await sw.evaluate(async (u) => {
     const [tab] = await chrome.tabs.query({ url: u + '*' });
-    await start({ tabId: tab.id, speech: false });
+    await start({ tabId: tab.id, mode: 'sound' });
   }, url);
   await page.waitForTimeout(3000);
   check('再開できる', (await read()) !== null);
@@ -152,7 +155,7 @@ try {
   check('タブを閉じるとマイクも止まる', await sw.evaluate(async () => !(await chrome.offscreen.hasDocument())));
 
   const popup = await ctx.newPage();
-  await popup.setViewportSize({ width: 332, height: 420 });
+  await popup.setViewportSize({ width: 332, height: 560 });
   await popup.goto(sw.url().replace('background.js', 'popup.html'));
   await popup.screenshot({ path: shots + '/3_popup.png' });
 } finally {

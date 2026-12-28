@@ -19,10 +19,10 @@ async function init({ sensitivity }) {
   postMessage({ ready: true });
 }
 
-async function step({ chunk, db }) {
+async function step({ chunk, db, pos, now = performance.now() }) {
   window_.copyWithin(0, HOP);
   window_.set(chunk, HOP);
   const out = await model.run({ [model.inputNames[0]]: new ort.Tensor('float32', window_.slice(), [HOP * 2]) });
   const scores = out[model.outputNames[0]].data;
-  postMessage({ sounds: tracker.update(scores, db, performance.now()), chunk, score: speechScore(scores) }, [chunk.buffer]);
+  postMessage({ sounds: tracker.update(scores, db, now), chunk, pos, score: speechScore(scores) }, [chunk.buffer]);
 }

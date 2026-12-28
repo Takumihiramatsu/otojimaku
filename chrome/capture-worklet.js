@@ -1,4 +1,4 @@
-// マイクの音を0.49秒ずつまとめて渡す。
+// 音を7800サンプルずつまとめて渡す。
 class Capture extends AudioWorkletProcessor {
   constructor() {
     super();

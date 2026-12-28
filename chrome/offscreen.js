@@ -1,117 +1,233 @@
-// マイク → 効果音の判定 → セリフの認識 → 動画のタブへ。音はメモリ上だけで処理して捨てる。
-import { loudness } from './lib/core.js';
+// 動画の音 → 効果音の判定 → セリフの認識 → 動画のタブへ。音も文字もメモリ上だけで処理し、保存しない。
+import { HOP, loudness } from './lib/core.js';
+import { Clock, soundCaptions, speechCaptions } from './lib/captions.js';
 
+const RATE = 16000;
 const SENSES = [0.7, 1, 1.5];
-const MAX_WAITING = 20; // 約10秒分
+const MAX_WAITING = 20;            // すぐ見る時：約10秒分
+const HOLD = 120, GO = 30;         // 先に字幕化する時：約1分たまったら映像を待たせる
+const QUIET = -45;                 // 静かとみなす音量（dB）
 
 chrome.runtime.onConnect.addListener((port) => {
-  if (port.name === 'otojimaku') port.onMessage.addListener((m) => run(port, m));
-});
-
-async function run(port, { speech, sense, mic }) {
-  // 動画のタブが閉じたら、マイクも止める
-  let open = true;
-  let stream;
+  if (port.name !== 'otojimaku') return;
+  let open = true, stream;
+  // 動画のタブが閉じたら、聞き取りも止める
   port.onDisconnect.addListener(() => {
     open = false;
     stream?.getTracks().forEach((t) => t.stop());
     window.close();
   });
-  const send = (m) => open && port.postMessage(m);
-  try {
-    stream = await openMic(mic);
-    send({ state: speech ? 'セリフの認識を準備しています（十数秒かかることがあります）' : '準備しています' });
+  const link = {
+    send: (m) => open && port.postMessage(m),
+    keep: (s) => { if (open) stream = s; else s.getTracks().forEach((t) => t.stop()); return s; },
+    listen: (f) => port.onMessage.addListener(f),
+  };
+  let started = false;
+  port.onMessage.addListener((m) => {
+    if (started || !m.mode) return;
+    started = true;
+    (m.mode === 'prepare' ? prepare : live)(link, m).catch((e) => link.send({ failed: true, state:
+      e.name === 'NotAllowedError' && !m.streamId ? 'マイクが許可されていません' : '聞き取りを開始できませんでした: ' + e.message }));
+  });
+});
 
-    const sound = new Worker('sound-worker.js', { type: 'module' });
-    const words = speech ? new Worker('speech-worker.js', { type: 'module' }) : null;
-    let waiting = 0, wordsReady = false, soundReady = false, silent = 0;
+function workers(speech, sense, whole, onFail) {
+  const sound = new Worker('sound-worker.js', { type: 'module' });
+  const words = speech ? new Worker('speech-worker.js', { type: 'module' }) : null;
+  const handlers = {};
+  const ready = [sound, words].filter(Boolean).map((w) => new Promise((resolve) => {
+    w.onerror = onFail;
+    w.onmessage = ({ data }) => {
+      if (data.error) onFail(data.error);
+      else if (data.ready) resolve();
+      else (w === sound ? handlers.sound : handlers.words)?.(data);
+    };
+  }));
+  words?.postMessage({ init: true, whole });
+  sound.postMessage({ init: true, sensitivity: SENSES[sense] });
+  return { sound, words, handlers, ready: Promise.all(ready) };
+}
 
-    const ready = () => {
-      if (soundReady && (!words || wordsReady)) send({ state: '' });
-    };
-    const fail = (e) => send({ state: '認識を開始できませんでした: ' + (e.message || e.error || e) });
-    sound.onerror = fail;
-    sound.onmessage = ({ data }) => {
-      if (data.error) return fail(data.error);
-      if (data.ready) {
-        soundReady = true;
-        return ready();
-      }
-      send({ sounds: data.sounds });
-      if (words && wordsReady) {
-        if (waiting >= MAX_WAITING) {
-          send({ state: 'パソコンの処理が追いつかず、セリフが一部抜けています' });
-          return;
-        }
-        waiting++;
-        words.postMessage({ chunk: data.chunk, score: data.score, behind: waiting > 2 }, [data.chunk.buffer]);
-      }
-    };
-    if (words) {
-      words.onerror = fail;
-      words.onmessage = ({ data }) => {
-        if (data.error) return fail(data.error);
-        if (data.ready) {
-          wordsReady = true;
-          return ready();
-        }
-        waiting--;
-        for (const line of data.lines) send({ line });
-      };
-      words.postMessage({ init: true, threads: threads() });
+/** 音を7800サンプルずつ受け取る。rateは取り込みの速さ。 */
+async function capture(rate, onChunk) {
+  const audio = new AudioContext({ sampleRate: rate });
+  await audio.audioWorklet.addModule('capture-worklet.js');
+  const node = new AudioWorkletNode(audio, 'capture', { channelCount: 1, channelCountMode: 'explicit' }); // 左右を混ぜて1つにする
+  node.connect(audio.destination); // 出力は無音
+  node.port.onmessage = ({ data }) => onChunk(data);
+  await audio.resume();
+  let source;
+  return (stream) => {
+    source?.disconnect();
+    source = audio.createMediaStreamSource(stream);
+    source.connect(node);
+  };
+}
+
+/** 映像を早送りで流して作品全体を字幕にし、整えてから渡す。 */
+async function prepare({ send, keep, listen }, { streamId, sense, rate }) {
+  send({ state: '準備しています（十数秒かかることがあります）' });
+  const tab = keep(await openTab(streamId)); // 取り込んでいる間、早送りの音はスピーカーから出ない
+  const fail = (e) => send({ failed: true, state: '認識できませんでした: ' + (e.message || e.error || e) });
+  const { sound, words, handlers, ready } = workers(true, sense, true, fail);
+  await ready;
+
+  const anchors = [], turns = [], frames = [], arrivals = [];
+  let raw = 0, taken = 0, waiting = 0, holding = false, moving = false, ending = false, heard = false, blank = 0;
+
+  // 音の位置と時計の対応。届く時刻のばらつきは、直近でいちばん早く届いた時を基準にしてならす
+  const posAt = (wall) => {
+    if (!arrivals.length) return null;
+    const base = Math.min(...arrivals.map((a) => a.wall - (a.raw / (RATE * rate)) * 1000));
+    return ((wall - base) / 1000) * RATE * rate;
+  };
+  // 映像が止まっている間の無音は捨てる。その分だけ、後で位置をずらす
+  const skips = [];
+  let still = true;
+  listen((m) => {
+    if (m.media !== undefined) {
+      moving = m.moving;
+      const at = posAt(m.wall);
+      if (m.moving && at !== null) anchors.push({ raw: at, media: m.media, fresh: still });
+      still = !m.moving;
     }
-    sound.postMessage({ init: true, sensitivity: SENSES[sense] });
+    if (m.end && !ending) finish();
+  });
 
-    const audio = new AudioContext({ sampleRate: 16000 });
-    await audio.audioWorklet.addModule('capture-worklet.js');
-    const node = new AudioWorkletNode(audio, 'capture');
-    node.connect(audio.destination); // 出力は無音
-    let source;
-    const attach = () => {
-      source?.disconnect();
-      source = audio.createMediaStreamSource(stream);
-      source.connect(node);
-      stream.getAudioTracks()[0].addEventListener('ended', reconnect, { once: true });
-    };
-    // 機器の切り替えなどでマイクが切れたら、自動でつなぎ直す
-    const reconnect = async () => {
-      send({ state: 'マイクが切れたため、つなぎ直しています' });
-      for (let i = 0; open && i < 20; i++) {
-        const { state } = await navigator.permissions.query({ name: 'microphone' });
-        if (state !== 'granted') {
-          send({ state: 'マイクの許可が切れました。もう一度「おとじまく」を押し、「今回のみ」ではなく「サイトへのアクセス時に許可」を選んでください' });
-          return;
-        }
-        try {
-          stream = await openMic(mic);
-          if (!open) stream.getTracks().forEach((t) => t.stop());
-          attach();
-          send({ state: '' });
-          return;
-        } catch {
-          await new Promise((r) => setTimeout(r, 1500));
-        }
+  handlers.sound = (d) => {
+    frames.push({ pos: d.pos, sounds: d.sounds });
+    words.postMessage({ chunk: d.chunk, score: d.score, behind: true }, [d.chunk.buffer]);
+  };
+  let flushed;
+  const done = new Promise((r) => { flushed = r; });
+  handlers.words = (d) => {
+    for (const l of d.lines) turns.push(...l.turns);
+    if (d.flushed) return flushed();
+    waiting--;
+    if (holding && waiting <= GO) send({ hold: (holding = false) });
+  };
+
+  const attach = await capture(RATE * rate, (chunk) => {
+    raw += HOP;
+    arrivals.push({ raw, wall: performance.timeOrigin + performance.now() });
+    if (arrivals.length > 60) arrivals.shift();
+    if (ending) return;
+    const empty = chunk.every((v) => v === 0);
+    if (!heard && moving) {
+      heard = !empty;
+      blank = empty ? blank + 1 : 0;
+      if ((blank * HOP) / RATE > 90) { // 映像の時間で90秒間、完全な無音
+        ending = true;
+        send({ failed: true, state: 'この動画の音は、ブラウザから受け取れませんでした。「すぐ見る」で音の入力をマイクにすると使えます' });
       }
-      send({ state: 'マイクにつなげません。接続を確認して、もう一度開始してください' });
-    };
-    attach();
-    await audio.resume();
-    let lastSilent = 0;
-    node.port.onmessage = ({ data: chunk }) => {
-      const db = loudness(chunk);
-      silent = db < -62 ? silent + 1 : 0;
-      if (silent === 20) {
-        const name = stream.getAudioTracks()[0]?.label || 'マイク';
-        send({ state: `「${name}」に音が入っていません。スピーカーから音が出ているか確認してください` });
-      }
-      if (silent === 0 && lastSilent >= 20) send({ state: '' });
-      lastSilent = silent;
-      if (soundReady) sound.postMessage({ chunk, db }, [chunk.buffer]);
-    };
-  } catch (e) {
-    send({ state: e.name === 'NotAllowedError' ? 'マイクが許可されていません' : '聞き取りを開始できませんでした: ' + e.message });
+    }
+    if (empty && !moving) {
+      skips.push(raw);
+      return;
+    }
+    const pos = taken;
+    taken += HOP;
+    waiting++;
+    const db = loudness(chunk);
+    sound.postMessage({ chunk, db, pos, now: (pos / RATE) * 1000 }, [chunk.buffer]);
+    // 待たせるのは、できるだけセリフの切れ目にする
+    if (!holding && (waiting >= HOLD * 1.5 || (waiting >= HOLD && db < QUIET))) send({ hold: (holding = true) });
+  });
+  attach(tab);
+  send({ go: true });
+
+  async function finish() {
+    ending = true;
+    send({ finishing: true });
+    tab.getTracks().forEach((t) => t.stop());
+    while (waiting > 0) await new Promise((r) => setTimeout(r, 100));
+    words.postMessage({ flush: true });
+    await done;
+    let k = 0;
+    const points = [];
+    for (const a of anchors) {
+      while (k < skips.length && skips[k] <= a.raw) k++;
+      if (k < skips.length && a.raw >= skips[k] - HOP) continue; // 捨てた無音の中
+      points.push({ pos: a.raw - k * HOP, media: a.media, fresh: a.fresh });
+    }
+    const clock = new Clock(points);
+    send({ captions: { speech: speechCaptions(turns, clock), sounds: soundCaptions(frames, clock) } });
   }
 }
+
+/** 聞き取りながら、その場で字幕を出す。 */
+async function live({ send, keep }, { mode, streamId, sense, input }) {
+  const speech = mode === 'speech';
+  let stream = keep(await (streamId ? openTab(streamId) : openMic(input)));
+  if (streamId) {
+    // 取り込むとタブの音が止まるので、いつもの出力（スピーカーや補聴器）へそのまま流す
+    const out = new AudioContext({ latencyHint: 'interactive' });
+    out.createMediaStreamSource(stream).connect(out.destination);
+  }
+  send({ state: speech ? 'セリフの認識を準備しています（十数秒かかることがあります）' : '準備しています' });
+  const fail = (e) => send({ state: '認識を開始できませんでした: ' + (e.message || e.error || e) });
+  const { sound, words, handlers, ready } = workers(speech, sense, false, fail);
+  let waiting = 0, running = false, silent = 0, lastSilent = 0;
+  handlers.sound = (data) => {
+    send({ sounds: data.sounds });
+    if (!words) return;
+    if (waiting >= MAX_WAITING) {
+      send({ state: 'パソコンの処理が追いつかず、セリフが一部抜けています' });
+      return;
+    }
+    waiting++;
+    words.postMessage({ chunk: data.chunk, score: data.score, behind: waiting > 2 }, [data.chunk.buffer]);
+  };
+  handlers.words = (data) => {
+    waiting--;
+    for (const line of data.lines) send({ line });
+  };
+  ready.then(() => {
+    running = true;
+    send({ state: '' });
+  });
+
+  const connect = await capture(RATE, (chunk) => {
+    const db = loudness(chunk);
+    silent = db < -62 ? silent + 1 : 0;
+    if (silent === 20 && !streamId) {
+      const name = stream.getAudioTracks()[0]?.label || 'マイク';
+      send({ state: `「${name}」に音が入っていません。スピーカーから音が出ているか確認してください` });
+    }
+    if (silent === 0 && lastSilent >= 20 && !streamId) send({ state: '' });
+    lastSilent = silent;
+    if (running) sound.postMessage({ chunk, db }, [chunk.buffer]);
+  });
+  const attach = () => {
+    connect(stream);
+    if (!streamId) stream.getAudioTracks()[0].addEventListener('ended', reconnect, { once: true });
+  };
+  // 機器の切り替えなどでマイクが切れたら、自動でつなぎ直す
+  const reconnect = async () => {
+    send({ state: 'マイクが切れたため、つなぎ直しています' });
+    for (let i = 0; i < 20; i++) {
+      const { state } = await navigator.permissions.query({ name: 'microphone' });
+      if (state !== 'granted') {
+        send({ state: 'マイクの許可が切れました。もう一度「おとじまく」を押し、「今回のみ」ではなく「サイトへのアクセス時に許可」を選んでください' });
+        return;
+      }
+      try {
+        stream = keep(await openMic(input));
+        attach();
+        send({ state: '' });
+        return;
+      } catch {
+        await new Promise((r) => setTimeout(r, 1500));
+      }
+    }
+    send({ state: 'マイクにつなげません。接続を確認して、もう一度開始してください' });
+  };
+  attach();
+}
+
+/** 動画のタブで鳴っている音を受け取る。 */
+const openTab = (id) => navigator.mediaDevices.getUserMedia({
+  audio: { mandatory: { chromeMediaSource: 'tab', chromeMediaSourceId: id } } });
 
 /** 選んだマイクを開く。「自動」は、補聴器などのBluetooth機器ではなくパソコンの内蔵マイクを優先する。 */
 async function openMic(id) {
@@ -122,8 +238,4 @@ async function openMic(id) {
     ?? inputs.find((d) => d.deviceId !== 'default' && /macbook|imac|内蔵|built-?in|internal/i.test(d.label));
   if (chosen) audio.deviceId = { exact: chosen.deviceId };
   return navigator.mediaDevices.getUserMedia({ audio });
-}
-
-function threads() {
-  return self.crossOriginIsolated ? Math.max(1, Math.min(4, Math.floor(navigator.hardwareConcurrency / 2))) : 1;
 }

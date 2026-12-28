@@ -68,7 +68,7 @@ export class SoundTracker {
         music = true;
       }
       const t = e.loop ? trend : 0;
-      out.push({ id: e.id, name: e.name, music: e.music, level: this.states[i].level, word: e.words[this.states[i].level],
+      out.push({ id: e.id, name: e.name, music: e.music, loop: e.loop, level: this.states[i].level, word: e.words[this.states[i].level],
         trend: t > 0 ? 'だんだん大きく' : t < 0 ? 'だんだん小さく' : '' });
       if (out.length === MAX_SOUND_LINES) break;
     }

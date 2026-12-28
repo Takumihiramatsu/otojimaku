@@ -1,0 +1,199 @@
+// 先に字幕化した結果を、映像の時刻に合った読みやすい字幕に整える。計算はすべてメモリ上で行う。
+import { HOP, MAX_SPEAKERS } from './core.js';
+
+const RATE = 16000;
+const JUMP = 0.3;                 // これ以上ずれたら、読み込み待ちなどで時刻が飛んだとみなす
+const LEAD = 0.15;                // 話し始めの少し前に出す
+const READ = 7;                   // 1秒に読める文字数
+const LONG = 24;                  // 1つの字幕の文字数の目安
+const LOOP_SHOW = 8;              // 雨や音楽など、続く音を出しておく秒数
+const SAME = 0.48, NEAR = 0.48;   // 同じ話者とみなす声の近さ
+
+/** 取り込んだ音の位置（サンプル）を、映像の時刻（秒）に直す。anchors: [{pos, media, fresh}]、freshは止まった後の最初 */
+export class Clock {
+  constructor(anchors) {
+    this.runs = [];
+    let run, last;
+    for (const { pos, media, fresh } of anchors) {
+      const off = media - pos / RATE;
+      if (!run || fresh || Math.abs(off - last) > JUMP) this.runs.push((run = { from: pos, pos: [], off: [] }));
+      run.pos.push(pos);
+      run.off.push(off);
+      last = off;
+    }
+    // 1つ前の時刻に紛れた、短すぎる区間は捨てる
+    const solid = this.runs.filter((r) => r.pos.length >= 3);
+    if (solid.length) this.runs = solid;
+  }
+
+  at(pos) {
+    let run = this.runs[0];
+    if (!run) return pos / RATE;
+    for (const r of this.runs) if (r.from <= pos + HOP / 2) run = r;
+    let lo = 0, hi = run.pos.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (run.pos[mid] < pos) lo = mid + 1; else hi = mid;
+    }
+    const near = run.off.slice(Math.max(0, lo - 10), lo + 11).sort((a, b) => a - b);
+    return Math.max(0, pos / RATE + near[near.length >> 1]);
+  }
+}
+
+/** 認識した1発話を、話す人が替わる所（「・」）で分ける。chars: [{c, pos}] */
+export function splitTurns(chars) {
+  const text = chars.map((x) => x.c).join('');
+  const turns = [];
+  let from = 0;
+  for (const m of text.matchAll(/(?<![ァ-ヶー])・|・(?![ァ-ヶー])/g)) {
+    turns.push(chars.slice(from, m.index));
+    from = m.index + 1;
+  }
+  turns.push(chars.slice(from));
+  return turns.map((t) => {
+    while (t.length && !t[0].c.trim()) t = t.slice(1);
+    while (t.length && !t.at(-1).c.trim()) t = t.slice(0, -1);
+    return t;
+  }).filter((t) => t.length);
+}
+
+/** 長いセリフを、間の空いた所で区切る。 */
+export function splitLong(chars) {
+  const gap = (i) => (chars[i].pos - chars[i - 1].pos) / RATE;
+  let cut = -1, best = 0;
+  for (let i = 1; i < chars.length; i++) {
+    const g = gap(i);
+    // 長い間は必ず区切る。文字数が多い時は、中央に近い一番大きな間で区切る
+    const edge = Math.min(i, chars.length - i);
+    const w = g > 0.9 && (edge >= 3 || g > 2.5) ? 10 + g : chars.length > LONG && edge >= 4 ? g + 0.1 * (edge / chars.length) : 0;
+    if (w > best) { best = w; cut = i; }
+  }
+  if (cut < 0) return [chars];
+  return [...splitLong(chars.slice(0, cut)), ...splitLong(chars.slice(cut))];
+}
+
+/** 作品全体の声をまとめて比べ、話者を分ける。voices: [{v, seconds}|null] → 話者番号（多く話す順）の配列 */
+export function groupSpeakers(voices, same = SAME) {
+  const unit = (v) => {
+    const n = Math.hypot(...v) || 1;
+    return Float32Array.from(v, (x) => x / n);
+  };
+  const dot = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; };
+  const vs = voices.map((x) => (x ? { v: unit(x.v), seconds: x.seconds } : null));
+  const sure = vs.flatMap((x, i) => (x && x.seconds >= 1.2 ? [i] : []));
+  // 群平均法：いちばん近い2組を、近さが足りなくなるまでまとめる
+  const n = sure.length;
+  const size = new Float64Array(n).fill(1);
+  const sim = sure.map((a) => Float32Array.from(sure, (b) => dot(vs[a].v, vs[b].v)));
+  const members = sure.map((i) => [i]);
+  const alive = new Uint8Array(n).fill(1);
+  const near = new Int32Array(n).fill(-1);
+  const find = (i) => {
+    let k = -1;
+    for (let j = 0; j < n; j++) if (j !== i && alive[j] && (k < 0 || sim[i][j] > sim[i][k])) k = j;
+    near[i] = k;
+  };
+  for (let i = 0; i < n; i++) find(i);
+  for (;;) {
+    let a = -1;
+    for (let i = 0; i < n; i++) if (alive[i] && near[i] >= 0 && (a < 0 || sim[i][near[i]] > sim[a][near[a]])) a = i;
+    if (a < 0 || sim[a][near[a]] < same) break;
+    const b = near[a];
+    for (let j = 0; j < n; j++) {
+      if (!alive[j] || j === a || j === b) continue;
+      sim[a][j] = sim[j][a] = (sim[a][j] * size[a] + sim[b][j] * size[b]) / (size[a] + size[b]);
+    }
+    size[a] += size[b];
+    members[a].push(...members[b]);
+    alive[b] = 0;
+    find(a);
+    for (let j = 0; j < n; j++) {
+      if (!alive[j] || j === a) continue;
+      if (near[j] === a || near[j] === b) find(j);
+      else if (sim[j][a] > sim[j][near[j]]) near[j] = a;
+    }
+  }
+  const groups = members.filter((_, i) => alive[i]).map((m) => {
+    const sum = new Float32Array(vs[m[0]].v.length);
+    for (const i of m) for (let k = 0; k < sum.length; k++) sum[k] += vs[i].v[k];
+    return { m, center: unit(sum), seconds: m.reduce((s, i) => s + vs[i].seconds, 0) };
+  }).filter((g) => g.m.length > 1 || g.seconds >= 2)
+    .sort((a, b) => b.seconds - a.seconds).slice(0, MAX_SPEAKERS);
+  // 登場した順に A, B… と付ける
+  groups.sort((a, b) => Math.min(...a.m) - Math.min(...b.m));
+  const out = voices.map(() => -1);
+  groups.forEach((g, k) => g.m.forEach((i) => { out[i] = k; }));
+  // 短い声は、はっきり近い話者がいる時だけ付ける
+  vs.forEach((x, i) => {
+    if (!x || out[i] >= 0) return;
+    let best = NEAR;
+    groups.forEach((g, k) => {
+      const s = dot(x.v, g.center);
+      if (s > best) { best = s; out[i] = k; }
+    });
+  });
+  return out;
+}
+
+/** turns: [{chars, end, voice, seconds}]（位置はサンプル） → [{start, end, text, speaker}]（映像の秒） */
+export function speechCaptions(turns, clock) {
+  const who = groupSpeakers(turns.map((t) => (t.voice ? { v: t.voice, seconds: t.seconds } : null)));
+  const out = [];
+  turns.forEach((t, k) => {
+    const pieces = splitLong(t.chars);
+    pieces.forEach((p, i) => {
+      const heard = clock.at(i + 1 < pieces.length ? p.at(-1).pos + RATE * 0.25 : t.end);
+      out.push({ start: Math.max(0, clock.at(p[0].pos) - LEAD), heard, text: p.map((x) => x.c).join('').trim(), speaker: who[k] });
+    });
+  });
+  out.sort((a, b) => a.start - b.start);
+  out.forEach((c, i) => {
+    const need = 0.6 + c.text.length / READ;
+    let end = Math.max(c.heard + 0.25, c.start + Math.max(1.1, need));
+    const [next, after] = [out[i + 1], out[i + 2]];
+    // 同じ人が続けて話す時は、読む時間が取れていれば次の字幕に替える
+    if (next && next.speaker === c.speaker && end > next.start && next.start - c.start >= need * 0.75) end = next.start;
+    if (after) end = Math.min(end, Math.max(after.start, c.start + 0.5)); // 同時に出すのは2つまで
+    c.end = end;
+  });
+  return out.map(({ start, end, text, speaker }) => ({ start, end, text, speaker }));
+}
+
+/** frames: [{pos, sounds}]（0.49秒ごと） → [{start, end, sound}] */
+export function soundCaptions(frames, clock) {
+  // 音の種類ごとに、鳴り続けた区間へまとめる
+  const open = new Map(), groups = [];
+  frames.forEach(({ pos, sounds }, i) => {
+    for (const s of sounds) {
+      let g = open.get(s.id);
+      if (!g || i - g.last > 3) open.set(s.id, (g = { list: [] })), groups.push(g);
+      g.last = i;
+      g.list.push({ t: clock.at(pos), s });
+    }
+  });
+  const out = [];
+  for (const { list } of groups) {
+    const until = list.at(-1).t + 0.5;
+    if (!list[0].s.loop) {
+      const loudest = list.reduce((a, b) => (b.s.level > a.s.level ? b : a)).s;
+      out.push({ start: list[0].t, end: Math.max(until, list[0].t + 1.2), sound: loudest });
+      continue;
+    }
+    // 続く音は、1.5秒に満たない変化を無視して、文字がちらつかないようにする
+    const runs = [];
+    for (const x of list) {
+      const r = runs.at(-1);
+      if (r && r.s.word === x.s.word && r.s.trend === x.s.trend) r.n++;
+      else runs.push({ ...x, n: 1 });
+    }
+    const steady = runs.filter((r) => r.n >= 3);
+    if (!steady.length) steady.push(runs.reduce((a, b) => (b.n > a.n ? b : a)));
+    steady[0].t = list[0].t - 0.7; // 続く音は、確かめてから判定した分だけ始まりを戻す
+    const kept = steady.filter((r, i) => !i || r.s.word !== steady[i - 1].s.word || r.s.trend !== steady[i - 1].s.trend);
+    kept.forEach((r, i) => {
+      const start = Math.max(0, r.t), end = Math.min(kept[i + 1]?.t ?? Math.max(until, start + 1.2), start + LOOP_SHOW);
+      out.push({ start, end, sound: r.s });
+    });
+  }
+  return out.sort((a, b) => a.start - b.start);
+}
