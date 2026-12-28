@@ -57,7 +57,34 @@ export function splitTurns(chars) {
   }).filter((t) => t.length);
 }
 
-/** 長いセリフを、間の空いた所で区切る。 */
+// 1〜2文字でも、それだけで言葉になる返事や掛け声
+const WORDS = new Set(('あ え お ん あっ ああ あれ いや いえ うん うわ えっ ええ おい おっ おお おや くそ こら さあ そう だめ どう なあ なに ねえ はい はっ はあ '
+  + 'ふう ふん へえ ほう ほら まあ やあ よし わあ わっ ハハ フフ ヘヘ 何 誰 嫌 今 早く 誰だ 何だ 行け 来た 来い 待て 逃げ 嘘 うそ').split(' '));
+const text_ = (chars) => chars.map((x) => x.c).join('').trim();
+/** 言葉にならない切れ端か。 */
+export const isScrap = (chars) => {
+  const t = text_(chars);
+  return t.length <= 2 && !WORDS.has(t);
+};
+const SENTENCE_END = /(だよ|だね|だな|だぞ|だろう|でしょう|です|ます|でした|ました|ません|ですか|ますか|よね|のか|のよ|のさ|んだ|った|ない|くれ)$/;
+
+/**
+ * 音楽や騒音の後では、認識モデルが最初の1〜2文字だけを早く出してしまう。本当の話し始めまで時刻を寄せる。
+ * 最後の1〜2文字だけが遅れた時も、直前の文に付ける。
+ */
+export function gather(chars) {
+  const out = chars.map((x) => ({ ...x }));
+  const far = (i) => out[i].pos - out[i - 1].pos > RATE * 0.9;
+  for (const n of [2, 1]) {
+    if (out.length < n + 2) continue;
+    if (far(n) && isScrap(out.slice(0, n))) for (let i = n - 1; i >= 0; i--) out[i].pos = out[i + 1].pos - RATE * 0.1;
+    const k = out.length - n;
+    if (far(k) && isScrap(out.slice(k))) for (let i = k; i < out.length; i++) out[i].pos = out[i - 1].pos + RATE * 0.1;
+  }
+  return out;
+}
+
+/** 長いセリフを、間の空いた所や文の終わりで区切る。 */
 export function splitLong(chars) {
   const gap = (i) => (chars[i].pos - chars[i - 1].pos) / RATE;
   let cut = -1, best = 0;
@@ -65,7 +92,9 @@ export function splitLong(chars) {
     const g = gap(i);
     // 長い間は必ず区切る。文字数が多い時は、中央に近い一番大きな間で区切る
     const edge = Math.min(i, chars.length - i);
-    const w = g > 0.9 && (edge >= 3 || g > 2.5) ? 10 + g : chars.length > LONG && edge >= 4 ? g + 0.1 * (edge / chars.length) : 0;
+    const whole = !isScrap(chars.slice(0, i)) && !isScrap(chars.slice(i));
+    const ended = chars.length > LONG && SENTENCE_END.test(text_(chars.slice(Math.max(0, i - 5), i)));
+    const w = g > 0.9 && whole ? 10 + g : chars.length > LONG && edge >= 4 ? g + 0.1 * (edge / chars.length) + (ended ? 0.3 : 0) : 0;
     if (w > best) { best = w; cut = i; }
   }
   if (cut < 0) return [chars];
@@ -140,7 +169,8 @@ export function speechCaptions(turns, clock) {
   const who = groupSpeakers(turns.map((t) => (t.voice ? { v: t.voice, seconds: t.seconds } : null)));
   const out = [];
   turns.forEach((t, k) => {
-    const pieces = splitLong(t.chars);
+    if (isScrap(t.chars) && (t.chars.length === 1 || /^[ぁ-んー]+$/.test(text_(t.chars)))) return; // 雑音から出た切れ端
+    const pieces = splitLong(gather(t.chars));
     pieces.forEach((p, i) => {
       const heard = clock.at(i + 1 < pieces.length ? p.at(-1).pos + RATE * 0.25 : t.end);
       out.push({ start: Math.max(0, clock.at(p[0].pos) - LEAD), heard, text: p.map((x) => x.c).join('').trim(), speaker: who[k] });

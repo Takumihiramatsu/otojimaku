@@ -83,6 +83,7 @@ jobs:
           key: speech-${{ hashFiles('tools/fetch_speech_model.sh') }}
       - run: sudo apt-get update -q && sudo apt-get install -yq ffmpeg fonts-noto-cjk
       - run: bash tools/fetch_speech_model.sh && bash tools/fetch_test_sounds.sh
+      - run: node --test chrome/test/unit.mjs
       - run: bash chrome/build.sh
       - run: cd chrome && npx playwright install --with-deps chromium
       - run: bash chrome/test/make_wav.sh /tmp/e2e.wav && bash chrome/test/make_video.sh /tmp/e2e.wav /tmp/video

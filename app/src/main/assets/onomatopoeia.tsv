@@ -34,7 +34,7 @@ boil	5	0.25	loop	煮立つ	ことこと	ぐつぐつ	ぼこぼこ	Boiling
 chop	5	0.25	hit	包丁	とん	とんとん	だんだん！	Chopping (food);Chop
 eat	5	0.40	hit	食べる	もぐもぐ	かりかり	ばりばり	Chewing, mastication;Biting;Crunch
 paper	4	0.30	hit	紙・布がすれる	かさ	かさかさ	がさがさ	Rustle;Crumpling, crinkling;Tearing
-typing	5	0.40	loop	キーボード	かた	かたかた	がたがたっ	Typing;Computer keyboard;Typewriter
+typing	5	0.60	loop	キーボード	かた	かたかた	がたがたっ	Typing;Computer keyboard;Typewriter
 click	4	0.40	hit	スイッチ	かち	かちっ	かちゃっ	Clicking
 clock	4	0.25	loop	時計	ちく…たく…	ちっちっちっ	かちこち	Tick-tock;Tick;Clock
 alarmclock	8	0.25	loop	目覚まし	ぴぴ	ぴぴぴぴ	じりりりり！	Alarm clock
@@ -50,8 +50,8 @@ engine	4	0.15	loop	エンジン・機械	うぃーん	ぶるるる	ごおおお�
 train	6	0.15	loop	電車	ことん…ことん	がたんごとん	ごおーっ がたたん	Train;Rail transport;Railroad car, train wagon;Subway, metro, underground
 heli	7	0.15	loop	ヘリコプター	ぱたぱた	ばらばら	ばばばばば！	Helicopter
 plane	6	0.15	loop	飛行機	ごー…	ごおお	きいいいん！	Aircraft;Aircraft engine;Jet engine;Fixed-wing aircraft, airplane;Propeller, airscrew
-tool	5	0.30	loop	工具	ぎこぎこ	がりがり	ぎゅいいん！	Sawing;Chainsaw;Power tool;Drill;Hammer;Jackhammer
-vacuum	4	0.30	loop	掃除機	うぃーん	ぶおー	ぶおおー	Vacuum cleaner
+tool	5	0.40	loop	工具	ぎこぎこ	がりがり	ぎゅいいん！	Sawing;Chainsaw;Power tool;Drill;Hammer;Jackhammer
+vacuum	4	0.55	loop	掃除機	うぃーん	ぶおー	ぶおおー	Vacuum cleaner
 dog	7	0.25	hit	犬	くぅん	わんわん	がうっ わんわん！	Dog;Bark;Bow-wow;Yip
 howl	8	0.25	loop	遠吠え	わお…	わおーん	うおおーん！	Howl
 growl	8	0.25	loop	うなり声	うう…	ぐるるる	がるるるっ！	Growling;Roar;Roaring cats (lions, tigers)
@@ -76,7 +76,7 @@ sigh	7	0.25	hit	ため息	ふう	はあ…	はああ	Sigh
 groan	8	0.25	hit	うめき声	うっ	うう…	ぐああ！	Groan;Grunt
 snore	6	0.25	loop	いびき	すうすう	ぐうぐう	ぐおおお	Snoring
 cough	7	0.25	hit	せき	こほっ	ごほごほ	げほっげほっ！	Cough;Throat clearing
-sneeze	7	0.25	hit	くしゃみ	くしゅ	はくしょん	ぶえっくしょん！	Sneeze
+sneeze	7	0.30	hit	くしゃみ	くしゅ	はくしょん	ぶえっくしょん！	Sneeze
 heartbeat	8	0.25	loop	心臓の音	とくん…	どくんどくん	ばくばく！	Heart sounds, heartbeat
 applause	7	0.25	loop	拍手	ぱちぱち	ぱちぱちぱち	わああ ぱちぱちぱち！	Applause;Clapping
 cheer	7	0.25	loop	歓声	わあ	わああっ	うおおおっ！	Cheering

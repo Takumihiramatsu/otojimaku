@@ -29,7 +29,7 @@
       return;
     }
     const page = location.href, length = video.duration;
-    const before = { time: video.currentTime, rate: video.playbackRate, pitch: video.preservesPitch, muted: video.muted, volume: video.volume };
+    const before = { time: video.currentTime, rate: video.playbackRate || 1, pitch: video.preservesPitch, muted: video.muted, volume: video.volume };
     const from = m.from === 'here' && length - before.time > 10 ? before.time : 0;
     let going = false, hold = false, ending = false, began = 0, reached = from, moved = 0, note = '準備しています';
     ui.panel.hidden = false;
