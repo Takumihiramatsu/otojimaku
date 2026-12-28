@@ -18,11 +18,11 @@ self.onmessage = ({ data }) => {
   chain = chain.then(() => (data.init ? init(data) : step(data))).catch((e) => postMessage({ error: String(e.message || e) }));
 };
 
-async function init({ amount }) {
+async function init({ amount, fast }) {
   const text = async (f) => (await fetch('assets/' + f)).text();
   const model = async (f) => ort.InferenceSession.create(new Uint8Array(await (await fetch('assets/' + f)).arrayBuffer()));
   const lines = (s) => s.trimEnd().split('\n');
-  picker = new SoundPicker(parseSounds(await text('sounds.tsv'), lines(await text('ced_labels.txt')), lines(await text('yamnet_labels.txt'))), amount);
+  picker = new SoundPicker(parseSounds(await text('sounds.tsv'), lines(await text('ced_labels.txt')), lines(await text('yamnet_labels.txt'))), amount, fast);
   yamnet = await model('yamnet.onnx');
   ced = await model('ced.onnx');
   postMessage({ ready: true });

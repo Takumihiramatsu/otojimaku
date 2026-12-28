@@ -44,7 +44,7 @@ function workers(speech, sense, whole, onFail) {
     };
   }));
   words?.postMessage({ init: true, whole });
-  sound.postMessage({ init: true, amount: sense });
+  sound.postMessage({ init: true, amount: sense, fast: whole });
   return { sound, words, handlers, ready: Promise.all(ready) };
 }
 

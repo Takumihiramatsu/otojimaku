@@ -8,7 +8,7 @@ while read -r name file; do
   ffmpeg -loglevel error -y -i /tmp/s.wav -ac 1 -ar 16000 -f s16le "$OUT/$name.pcm" </dev/null
 done <<'L'
 rain 1-17367-A-10.wav
-dog 1-100032-A-0.wav
+dog 1-30344-A-0.wav
 knock 1-101336-A-30.wav
 glass 1-20133-A-39.wav
 L

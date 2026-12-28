@@ -29,8 +29,9 @@ export function parseSounds(tsv, labels, labels2) {
 const peak = (scores, classes) => classes.reduce((m, i) => Math.max(m, scores[i]), 0);
 
 export class SoundPicker {
-  /** @param amount 0=主な音だけ 1=標準 2=多め */
-  constructor(list, amount = 1) {
+  /** @param amount 0=主な音だけ 1=標準 2=多め @param fast 早送りで取り込んだ音か（点数が少し低めに出る分を補う） */
+  constructor(list, amount = 1, fast = false) {
+    this.ease = fast ? 0.9 : 1;
     this.list = list;
     this.amount = AMOUNTS[amount] ?? AMOUNTS[1];
     this.states = list.map(() => ({ run: 0, max: 0, wait: 0, from: null, until: 0, shown: null, found: null }));
@@ -55,7 +56,7 @@ export class SoundPicker {
     const out = [];
     this.list.forEach((e, i) => {
       if (e.level > this.amount.level) return;
-      const st = this.states[i], music = e.id === 'music', need = e.threshold * (music ? 1 : this.amount.k);
+      const st = this.states[i], music = e.id === 'music', need = e.threshold * (music ? 1 : this.amount.k * this.ease);
       // 一瞬の音は2回しか調べられないので、片方は弱くてもよい。直前に別の強い音があれば、その余韻とみなす
       const rival = music ? 0 : e.loop ? top : Math.max(top, ...before.filter((_, j) => j !== i));
       const heard = db > SILENCE_DB && s[i] >= (e.loop ? need : 0.6 * need) && s[i] >= 0.8 * rival;
