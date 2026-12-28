@@ -27,6 +27,7 @@ public class RealSpeechTest {
         try (Classifier classifier = new Classifier(app); SpeechCore core = new SpeechCore(app);
              DataInputStream in = new DataInputStream(test.getAssets().open("speech.pcm"))) {
             load = System.nanoTime() - load;
+            Log.i("RealSpeechTest", String.format("性能テストの値 %.2f", core.measure()));
             began = System.nanoTime();
             byte[] bytes = new byte[Classifier.HOP * 2];
             short[] pcm = new short[Classifier.HOP];
@@ -41,7 +42,7 @@ public class RealSpeechTest {
                     pcm[i] = (short) ((bytes[2 * i] & 0xff) | (bytes[2 * i + 1] << 8));
                     audio[i] = pcm[i] / 32768f;
                 }
-                for (SpeechLine l : core.accept(audio, SpeechFilter.speechScore(classifier.add(pcm)))) {
+                for (SpeechLine l : core.accept(audio, SpeechFilter.speechScore(classifier.add(pcm)), false)) {
                     if (l.fin) {
                         all.append(l.text);
                         Log.i("RealSpeechTest", "確定 話者" + l.speakerName() + " " + l.text);
@@ -57,7 +58,7 @@ public class RealSpeechTest {
         Log.i("RealSpeechTest", String.format("準備%.1f秒 途中表示%d回 音声%.1f秒に対する処理時間の割合%.2f",
                 load / 1e9, partial, seconds, ratio));
         String text = all.toString();
-        for (String word : new String[] {"ヤンバルクイナ", "十八歳", "打ち上げ", "看板"}) {
+        for (String word : new String[] {"ヤンバルクイナ", "十八歳", "打ち上げ", "高額であることが課題", "看板"}) {
             assertTrue(word + " がない: " + text, text.contains(word));
         }
         assertTrue("途中の表示が出ていない", partial > 0);

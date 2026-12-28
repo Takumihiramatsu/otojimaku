@@ -44,6 +44,7 @@ final class Overlay {
     private final DisplayMetrics metrics;
     private final LinearLayout top;
     private final LinearLayout bottom;
+    private final TextView state;
     private final TextView[] sounds = new TextView[SoundTracker.MAX_LINES];
     private final TextView[] speech = new TextView[SpeechScreen.MAX_LINES];
 
@@ -55,12 +56,13 @@ final class Overlay {
         int side = s.place() == 0 ? Gravity.START : s.place() == 1 ? Gravity.END : Gravity.CENTER_HORIZONTAL;
 
         top = column(side);
+        state = line(top, Math.round(sp * 0.7f), 1);
         for (int i = 0; i < sounds.length; i++) sounds[i] = line(top, sp, 1);
         bottom = column(Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM);
         for (int i = 0; i < speech.length; i++) speech[i] = line(bottom, sp, 2);
 
         wm.addView(bottom, params(0.9f, height(sp, 1.45f, 2) * speech.length, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 0));
-        wm.addView(top, params(0.7f, height(sp, 1.9f, 1) * sounds.length, Gravity.TOP | side,
+        wm.addView(top, params(0.7f, height(sp, 1.9f, 1) * (sounds.length + 1), Gravity.TOP | side,
                 side == Gravity.CENTER_HORIZONTAL ? 0 : dp(40))); // TVの端で切れないように余白を取る
     }
 
@@ -94,11 +96,9 @@ final class Overlay {
         }
     }
 
-    void message(String text) {
-        SpannableStringBuilder sb = new SpannableStringBuilder();
-        add(sb, text, Color.WHITE, 0.72f);
-        set(sounds[0], sb);
-        for (int i = 1; i < sounds.length; i++) set(sounds[i], null);
+    /** 準備中や不具合のお知らせ。空文字なら消す。 */
+    void state(String text) {
+        set(state, text.isEmpty() ? null : "おとじまく：" + text);
     }
 
     void remove() {

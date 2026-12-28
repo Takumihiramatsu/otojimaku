@@ -2,6 +2,7 @@ package jp.otojimaku.app;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.media.AudioDeviceInfo;
 import android.media.AudioFormat;
 import android.media.AudioRecord;
 import android.media.MediaRecorder;
@@ -93,7 +94,11 @@ final class SoundEngine extends Thread {
             try {
                 AudioRecord r = new AudioRecord(source, RATE, AudioFormat.CHANNEL_IN_MONO,
                         AudioFormat.ENCODING_PCM_16BIT, size);
-                if (r.getState() == AudioRecord.STATE_INITIALIZED) return r;
+                if (r.getState() == AudioRecord.STATE_INITIALIZED) {
+                    AudioDeviceInfo usb = Mics.usb(context);
+                    if (usb != null) r.setPreferredDevice(usb);
+                    return r;
+                }
                 r.release();
             } catch (IllegalArgumentException | UnsupportedOperationException ignored) {
                 // 次の入力方式を試す

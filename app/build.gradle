@@ -9,7 +9,7 @@ android {
         minSdk 26
         targetSdk 34
         versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int)
-        versionName "1.2.${System.getenv('GITHUB_RUN_NUMBER') ?: '0'}"
+        versionName "1.3.${System.getenv('GITHUB_RUN_NUMBER') ?: '0'}"
     }
     signingConfigs {
         // 個人のTVに入れるための固定鍵。上書き更新できるように毎回同じ鍵で署名する。
@@ -29,8 +29,8 @@ android {
     }
     flavorDimensions = ['device']
     productFlavors {
-        tv { dimension 'device' }          // TV用：小さい。効果音の認識と表示だけ
-        sumaho { dimension 'device' }      // スマホ用：日本語セリフの認識モデル入り
+        tv { dimension 'device' }          // 軽量版：効果音の認識と表示だけ
+        sumaho { dimension 'device' }      // 標準版（TV・スマホ共通）：日本語セリフの認識モデル入り
     }
     packaging {
         jniLibs {

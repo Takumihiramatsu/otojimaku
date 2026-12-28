@@ -6,15 +6,19 @@ import java.util.List;
 
 import jp.otojimaku.core.SpeechLine;
 
-/** TV用の小さいアプリには、セリフの認識を入れていない（スマホ側で認識する）。 */
+/** 軽量版には、セリフの認識を入れていない（スマホ側で認識する）。 */
 final class SpeechCore implements AutoCloseable {
     static final boolean AVAILABLE = false;
 
     SpeechCore(Context context) {
-        throw new UnsupportedOperationException("スマホ用アプリで使えます");
+        throw new UnsupportedOperationException("セリフ対応版で使えます");
     }
 
-    List<SpeechLine> accept(float[] chunk, float speechScore) {
+    List<SpeechLine> accept(float[] chunk, float speechScore, boolean behind) {
+        throw new UnsupportedOperationException();
+    }
+
+    double measure() {
         throw new UnsupportedOperationException();
     }
 

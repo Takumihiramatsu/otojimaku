@@ -10,7 +10,6 @@ import com.k2fsa.sherpa.onnx.OnlineStream;
 import com.k2fsa.sherpa.onnx.SileroVadModelConfig;
 import com.k2fsa.sherpa.onnx.SpeakerEmbeddingExtractor;
 import com.k2fsa.sherpa.onnx.SpeakerEmbeddingExtractorConfig;
-import com.k2fsa.sherpa.onnx.SpeechSegment;
 import com.k2fsa.sherpa.onnx.Vad;
 import com.k2fsa.sherpa.onnx.VadModelConfig;
 
@@ -35,6 +34,13 @@ final class SpeechCore implements AutoCloseable {
     private static final int BEFORE = RATE / 2;      // 発話の出だしが欠けないように足す
     private static final int AFTER = RATE * 15 / 100;
     private static final int PARTIAL_EVERY = RATE * 9 / 10;
+    private static final float VOICE_ON = 0.35f;
+    private static final float VOICE_OFF = 0.2f;
+    private static final int MIN_SPEECH = RATE / 4;
+    private static final int PAUSE = RATE / 2;
+    private static final int LONG = RATE * 5;        // 長いセリフは、短い息継ぎでも区切る
+    private static final int SHORT_PAUSE = RATE * 15 / 100;
+    private static final int MAX_SPEECH = RATE * 12;
 
     private final Vad vad;
     private final OfflineRecognizer recognizer;
@@ -50,7 +56,9 @@ final class SpeechCore implements AutoCloseable {
     private long lastEnd;      // 直前の発話の終わり
     private boolean speaking;
     private long start;
+    private int quiet;         // 発話の後に続いている無音の長さ
     private long lastPartial;
+    private long partialEvery = PARTIAL_EVERY;
     // 再起動しても番号が必ず大きくなるように、時刻から始める
     private long nextId = System.currentTimeMillis();
 
@@ -60,10 +68,7 @@ final class SpeechCore implements AutoCloseable {
 
         SileroVadModelConfig silero = new SileroVadModelConfig();
         silero.setModel("speech/vad.onnx");
-        silero.setThreshold(0.35f);
-        silero.setMinSilenceDuration(0.5f);
-        silero.setMinSpeechDuration(0.25f);
-        silero.setMaxSpeechDuration(8f);
+        silero.setThreshold(VOICE_ON);
         silero.setWindowSize(VAD_WINDOW);
         VadModelConfig vc = new VadModelConfig();
         vc.setSileroVadModelConfig(silero);
@@ -87,8 +92,9 @@ final class SpeechCore implements AutoCloseable {
     /**
      * @param chunk 長さClassifier.HOPの新しい音
      * @param speechScore その音が人の話し声である度合い（0〜1）
+     * @param behind 処理が遅れている時はtrue。途中の表示を省いて追いつく
      */
-    List<SpeechLine> accept(float[] chunk, float speechScore) {
+    List<SpeechLine> accept(float[] chunk, float speechScore, boolean behind) {
         List<SpeechLine> out = new ArrayList<>();
         scores[(int) (total / Classifier.HOP % scores.length)] = speechScore;
         for (float v : chunk) {
@@ -97,44 +103,61 @@ final class SpeechCore implements AutoCloseable {
             window[windowFill++] = v;
             if (windowFill == VAD_WINDOW) {
                 windowFill = 0;
-                vad.acceptWaveform(window.clone());
-                vadPos += VAD_WINDOW;
-                step(out);
+                step(vad.compute(window.clone()), out);
             }
         }
-        if (speaking && total - lastPartial >= PARTIAL_EVERY) {
+        if (speaking && !behind && total - lastPartial >= partialEvery && vadPos - quiet - start >= MIN_SPEECH) {
+            long from = Math.max(lastEnd, start - BEFORE);
+            long began = System.nanoTime();
+            String text = recognize(cut(from, total));
+            // 遅い端末では途中表示の間隔を自動で延ばし、処理が溜まらないようにする
+            partialEvery = Math.max(PARTIAL_EVERY, (System.nanoTime() - began) * 2 / (1_000_000_000 / RATE));
             lastPartial = total;
-            String text = recognize(cut(start, total));
-            if (SpeechFilter.accept(text, score(start, total))) out.add(new SpeechLine(nextId, false, -1, text));
+            if (SpeechFilter.accept(text, score(from, total))) out.add(new SpeechLine(nextId, false, -1, text));
         }
         return out;
     }
 
-    private void step(List<SpeechLine> out) {
-        while (!vad.empty()) {
-            SpeechSegment seg = vad.front();
-            int length = seg.getSamples().length;
-            long from = Math.max(lastEnd, seg.getStart() - BEFORE);
-            lastEnd = seg.getStart() + length;
-            long to = Math.min(total, lastEnd + AFTER);
-            vad.pop();
-            float[] audio = cut(from, to);
-            String text = recognize(audio);
-            boolean ok = SpeechFilter.accept(text, score(from, to));
-            float seconds = length / (float) RATE;
-            int who = ok && SpeakerTracker.longEnough(seconds) ? speakers.assign(voiceOf(audio), seconds) : -1;
-            out.add(new SpeechLine(nextId++, true, who, ok ? text : ""));
-            speaking = false;
-        }
-        if (vad.isSpeechDetected()) {
-            if (!speaking) {
+    private void step(float voiceProbability, List<SpeechLine> out) {
+        vadPos += VAD_WINDOW;
+        if (!speaking) {
+            if (voiceProbability >= VOICE_ON) {
                 speaking = true;
-                start = Math.max(lastEnd, vadPos - BEFORE - RATE / 4);
+                start = vadPos - VAD_WINDOW;
+                quiet = 0;
                 lastPartial = vadPos;
             }
-        } else {
+            return;
+        }
+        quiet = voiceProbability < VOICE_OFF ? quiet + VAD_WINDOW : 0;
+        long length = vadPos - quiet - start;
+        if (quiet >= (length >= LONG ? SHORT_PAUSE : PAUSE) || length >= MAX_SPEECH) {
+            if (length >= MIN_SPEECH) out.add(finish(start, start + length));
             speaking = false;
         }
+    }
+
+    private SpeechLine finish(long begin, long end) {
+        long from = Math.max(lastEnd, begin - BEFORE);
+        long to = Math.min(total, end + AFTER);
+        lastEnd = end;
+        float[] audio = cut(from, to);
+        String text = recognize(audio);
+        boolean ok = SpeechFilter.accept(text, score(from, to));
+        float seconds = (end - begin) / (float) RATE;
+        int who = ok && SpeakerTracker.longEnough(seconds) ? speakers.assign(voiceOf(audio), seconds) : -1;
+        return new SpeechLine(nextId++, true, who, ok ? text : "");
+    }
+
+    /** この端末で、音の長さに対して認識に何倍の時間がかかるか（0.5なら5秒の音を2.5秒で処理）。 */
+    double measure() {
+        float[] noise = new float[RATE * 5];
+        java.util.Random r = new java.util.Random(1);
+        for (int i = 0; i < noise.length; i++) noise[i] = (r.nextFloat() - 0.5f) * 0.1f;
+        recognize(noise); // 1回目は準備の時間が混ざるので捨てる
+        long began = System.nanoTime();
+        for (int i = 0; i < 3; i++) recognize(noise);
+        return (System.nanoTime() - began) / 1e9 / 15;
     }
 
     private String recognize(float[] audio) {

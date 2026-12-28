@@ -26,8 +26,8 @@ jobs:
       - run: |
           mkdir -p dist testapk
           O=app/build/outputs/apk
-          cp $O/tv/release/app-tv-release.apk dist/otojimaku-tv.apk
-          cp $O/sumaho/release/app-sumaho-release.apk dist/otojimaku-sumaho.apk
+          cp $O/tv/release/app-tv-release.apk dist/otojimaku-tv-light.apk
+          cp $O/sumaho/release/app-sumaho-release.apk dist/otojimaku-android.apk
           cp $O/sumaho/debug/app-sumaho-debug.apk testapk/app.apk
           cp $O/androidTest/sumaho/debug/app-sumaho-debug-androidTest.apk testapk/test.apk
           ls -l dist testapk
@@ -59,7 +59,7 @@ jobs:
           ram-size: 3072M
           disk-size: 6G
           disable-animations: true
-          script: timeout 600 bash tools/tv_test.sh
+          script: timeout 700 bash tools/tv_test.sh
       - name: Save results to the test-results branch
         if: always()
         run: |
@@ -100,6 +100,6 @@ jobs:
         with: { name: chrome, path: dist }
       - env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          printf '%s\n' '- **パソコンのChromeだけで使う（おすすめ）**：otojimaku-chrome.zip' '- **TVに入れる**：otojimaku-tv.apk' '- **Androidスマホに入れる**：otojimaku-sumaho.apk（日本語セリフの認識入り。約200MB）' '' 'TVとスマホを使う場合は同じ版をそろえてください。手順は README にあります。' > notes.md
-          gh release create "v1.2.${{ github.run_number }}" dist/otojimaku-chrome.zip dist/otojimaku-tv.apk dist/otojimaku-sumaho.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "おとじまく v1.2.${{ github.run_number }}" --notes-file notes.md
+          printf '%s\n' '- **パソコンのChromeだけで使う**：otojimaku-chrome.zip' '- **Android TV・Androidスマホで使う**：otojimaku-android.apk（1台で完結。約245MB）' '- TVの空き容量が足りない時だけ：otojimaku-tv-light.apk（約10MB。セリフはスマホで聞き取る）' '' 'TVとスマホを組み合わせる場合は、同じ版をそろえてください。手順は README にあります。' > notes.md
+          gh release create "v1.3.${{ github.run_number }}" dist/otojimaku-chrome.zip dist/otojimaku-tv-light.apk dist/otojimaku-android.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "おとじまく v1.3.${{ github.run_number }}" --notes-file notes.md

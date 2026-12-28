@@ -36,6 +36,7 @@ public final class MainActivity extends Activity {
     private Settings settings;
     private LinearLayout root;
     private TextView statusView;
+    private TextView micView;
     private Button size;
     private Button place;
     private Button sense;
@@ -47,6 +48,8 @@ public final class MainActivity extends Activity {
         public void run() {
             String text = "状態： " + CaptionService.status;
             if (!text.contentEquals(statusView.getText())) statusView.setText(text);
+            String mic = "マイク： " + Mics.describe(MainActivity.this);
+            if (!mic.contentEquals(micView.getText())) micView.setText(mic);
             ui.postDelayed(this, 700);
         }
     };
@@ -66,24 +69,26 @@ public final class MainActivity extends Activity {
         text("効果音をオノマトペで、字幕のない動画はセリフも表示します。音声は録音・保存・送信しません。", 14, Color.LTGRAY);
         statusView = text("", 16, Color.rgb(255, 201, 74));
 
-        text("TVで使う", 14, Color.LTGRAY);
+        text("この端末だけで使う（TV・スマホ共通）", 14, Color.LTGRAY);
         button("表示テスト（約20秒）", v -> start(CaptionService.DEMO, false)).requestFocus();
+        if (SpeechCore.AVAILABLE) {
+            button("性能テスト（この端末でセリフの字幕が使えるか）", this::measure);
+            button("効果音＋セリフ（字幕のない動画）", v -> start(CaptionService.HERE, true));
+        }
+        button("効果音だけ（公式字幕がある動画）", v -> start(CaptionService.HERE, false));
+        micView = text("", 16, Color.WHITE);
+        if (!SpeechCore.AVAILABLE) {
+            text("この軽量版では、セリフの聞き取りはできません（otojimaku-android.apk で使えます）。", 14, Color.LTGRAY);
+        }
+
+        text("TVとスマホを組み合わせる ① TV側", 14, Color.LTGRAY);
         button("スマホで聞き取った字幕を表示する", v -> start(CaptionService.RECEIVE, false));
         String code = settings.myCode();
         text("スマホに入れる番号　合言葉 " + code.substring(0, 4) + " " + code.substring(4) + "　TVのIP " + myIp(),
                 16, Color.WHITE);
-
-        text("聞き取って、TVへ送る（スマホで使う）", 14, Color.LTGRAY);
-        button("効果音だけ（公式字幕がある動画）", v -> askTv(false));
-        if (SpeechCore.AVAILABLE) button("効果音＋セリフ（字幕のない動画）", v -> askTv(true));
-
-        text("聞き取って、この画面に出す（スマホだけで使う・TVにUSBマイクを挿して使う）", 14, Color.LTGRAY);
-        button("効果音だけ", v -> start(CaptionService.HERE, false));
-        if (SpeechCore.AVAILABLE) {
-            button("効果音＋セリフ", v -> start(CaptionService.HERE, true));
-        } else {
-            text("セリフの聞き取りは、スマホ用アプリ（otojimaku-sumaho.apk）で使えます。", 14, Color.LTGRAY);
-        }
+        text("TVとスマホを組み合わせる ② スマホ側", 14, Color.LTGRAY);
+        if (SpeechCore.AVAILABLE) button("効果音＋セリフを聞き取って、TVへ送る", v -> askTv(true));
+        button("効果音だけを聞き取って、TVへ送る", v -> askTv(false));
 
         text("設定（次に開始した時から反映）", 14, Color.LTGRAY);
         size = button("", v -> { settings.next("size", settings.size(), Settings.SIZES.length); labels(); });
@@ -91,6 +96,35 @@ public final class MainActivity extends Activity {
         sense = button("", v -> { settings.next("sense", settings.sense(), Settings.SENSES.length); labels(); });
         labels();
         button("停止する", v -> stopService(new Intent(this, CaptionService.class)));
+    }
+
+    /** マイクを用意する前に、処理の速さが足りるかを確かめる。 */
+    private void measure(View v) {
+        Button b = (Button) v;
+        CharSequence label = b.getText();
+        b.setText("測定中…（1分ほどかかることがあります）");
+        b.setClickable(false);
+        new Thread(() -> {
+            String result;
+            try (SpeechCore core = new SpeechCore(getApplicationContext())) {
+                double r = core.measure();
+                String speed = String.format(java.util.Locale.JAPAN, "10秒のセリフを約%.1f秒で処理しました。\n\n", r * 10);
+                result = speed + (r < 0.3 ? "この端末だけで、セリフの字幕を快適に使えます。"
+                        : r < 0.7 ? "この端末だけで、セリフの字幕を使えます。文字が出るまで少し待つことがあります。"
+                        : "この端末だけでは、セリフの字幕が遅れます。スマホで聞き取る方法か、パソコンのChrome版を使ってください。"
+                        + "効果音だけなら使えることがあります。");
+            } catch (Exception | OutOfMemoryError | UnsatisfiedLinkError e) {
+                result = "この端末ではセリフの認識を動かせませんでした。\n" + e.getMessage();
+            }
+            final String text = result;
+            android.util.Log.i("Otojimaku", "性能テスト: " + text.replace('\n', ' '));
+            ui.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                b.setText(label);
+                b.setClickable(true);
+                dialog("性能テストの結果", text);
+            });
+        }, "Measure").start();
     }
 
     private void labels() {

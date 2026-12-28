@@ -30,6 +30,7 @@ final class SpeechEngine extends Thread {
     private final ArrayBlockingQueue<Chunk> queue = new ArrayBlockingQueue<>(20); // 約10秒分
     private volatile boolean running = true;
     private volatile boolean ready;
+    private volatile boolean dropped;
 
     SpeechEngine(Context context, Listener listener) {
         super("SpeechEngine");
@@ -42,6 +43,7 @@ final class SpeechEngine extends Thread {
         float[] audio = new float[pcm.length];
         for (int i = 0; i < pcm.length; i++) audio[i] = pcm[i] / 32768f;
         if (!queue.offer(new Chunk(audio, speechScore))) {
+            dropped = true;
             listener.onState("端末の処理が追いつかず、セリフが一部抜けています");
         }
     }
@@ -59,7 +61,11 @@ final class SpeechEngine extends Thread {
             while (running) {
                 Chunk c = queue.poll(500, TimeUnit.MILLISECONDS);
                 if (c == null) continue;
-                for (SpeechLine line : core.accept(c.audio, c.score)) listener.onSpeech(line);
+                if (dropped && queue.size() <= 1) {
+                    dropped = false;
+                    listener.onState("");
+                }
+                for (SpeechLine line : core.accept(c.audio, c.score, queue.size() > 1)) listener.onSpeech(line);
             }
         } catch (Exception | OutOfMemoryError | UnsatisfiedLinkError e) {
             listener.onState("セリフの認識を開始できませんでした: " + e.getMessage());

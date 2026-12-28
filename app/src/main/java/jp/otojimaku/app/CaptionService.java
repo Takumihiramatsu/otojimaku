@@ -112,12 +112,15 @@ public final class CaptionService extends Service {
         }
         if (mode == HERE) {
             status = "聞き取りを開始しています";
-            overlay.message("おとじまく：聞き取りを開始しました");
+            overlay.state(speech ? "セリフの認識を準備しています" : "聞き取りを開始しました");
+            if (!speech) ui.postDelayed(() -> onUi(id, () -> {
+                if (status.startsWith("聞き取り中")) overlay.state("");
+            }), 4000);
             startEngines(id, c -> onUi(id, () -> overlay.showSounds(c)),
                     speech ? l -> onUi(id, () -> showSpeech(l)) : null);
         } else if (mode == RECEIVE) {
             status = "スマホからの受信待ち";
-            overlay.message("おとじまく：スマホからの受信を待っています");
+            overlay.state("スマホからの受信を待っています");
             startReceiver(id);
         } else if (mode == SEND) {
             status = "聞き取りを開始しています";
@@ -139,7 +142,10 @@ public final class CaptionService extends Service {
 
                 @Override
                 public void onState(String state) {
-                    if (id == session) speechState = state;
+                    onUi(id, () -> {
+                        speechState = state;
+                        if (overlay != null) overlay.state(state);
+                    });
                 }
             });
             speechEngine.start();
@@ -163,7 +169,7 @@ public final class CaptionService extends Service {
             public void onError(String message) {
                 onUi(id, () -> {
                     status = message;
-                    if (overlay != null) overlay.message(message);
+                    if (overlay != null) overlay.state(message);
                 });
             }
         });
@@ -227,7 +233,7 @@ public final class CaptionService extends Service {
             socket.bind(new InetSocketAddress(Wire.PORT));
         } catch (SocketException e) {
             status = "受信を開始できません: " + e.getMessage();
-            overlay.message(status);
+            overlay.state(status);
             return;
         }
         final DatagramSocket in = socket;
@@ -261,6 +267,7 @@ public final class CaptionService extends Service {
                 final SpeechLine line = Wire.readSpeech(msg);
                 onUi(id, () -> {
                     status = "スマホから受信中";
+                    overlay.state("");
                     if (line != null) showSpeech(line);
                     if (captions != null) {
                         overlay.showSounds(captions);
