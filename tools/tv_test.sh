@@ -58,7 +58,7 @@ grep -q "マイク音量" shots/mic_status.txt
 no_crash
 
 # 3) スマホからの受信
-key DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_CENTER; sleep 3
+key DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_CENTER; sleep 3
 CODE=$(ui | grep -oP '合言葉 \K\d{4} \d{4}' | tr -d ' ')
 key HOME; sleep 1
 send 00000000 'T|1|1|0|合言葉が違う字幕（出てはいけない）'
@@ -78,7 +78,7 @@ probe() { # 名前 再生アプリへの指定
   adb shell am force-stop $PKG; adb shell am force-stop jp.otojimaku.testplayer
   adb logcat -c
   open_app
-  key DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_CENTER; sleep 4
+  key DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN; shot "9_probe_$1_button"; key DPAD_CENTER; sleep 4
   adb shell am start -W -n jp.otojimaku.testplayer/.PlayerActivity --ez block "$2"; sleep 15
   shot "9_probe_$1"
   for i in $(seq 1 45); do adb logcat -d -s Otojimaku | grep -q "調査の結果" && break; sleep 2; done

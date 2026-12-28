@@ -84,8 +84,6 @@ public final class MainActivity extends Activity {
         }
         button("効果音だけ（公式字幕がある動画）", v -> start(CaptionService.HERE, false));
         micView = text("", 16, Color.WHITE);
-        button("Mac版と同じ方式が使えるか調べる（約1分）", v -> probe(true));
-        probeView = text("", 16, Color.WHITE);
         if (!SpeechCore.AVAILABLE) {
             text("この軽量版では、セリフの聞き取りはできません（otojimaku-android.apk で使えます）。", 14, Color.LTGRAY);
         }
@@ -98,6 +96,10 @@ public final class MainActivity extends Activity {
         text("TVとスマホを組み合わせる ② スマホ側", 14, Color.LTGRAY);
         if (SpeechCore.AVAILABLE) button("効果音＋セリフを聞き取って、TVへ送る", v -> askTv(true));
         button("効果音だけを聞き取って、TVへ送る", v -> askTv(false));
+
+        text("マイクなしで、先に字幕化する方式（準備中）", 14, Color.LTGRAY);
+        button("Mac版と同じ方式が使えるか調べる（約1分）", v -> probe(true));
+        probeView = text("", 16, Color.WHITE);
 
         text("設定（次に開始した時から反映）", 14, Color.LTGRAY);
         size = button("", v -> { settings.next("size", settings.size(), Settings.SIZES.length); labels(); });
