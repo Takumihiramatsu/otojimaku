@@ -58,7 +58,7 @@ grep -q "マイク音量" shots/mic_status.txt
 no_crash
 
 # 3) スマホからの受信
-key DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_CENTER; sleep 3
+key DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_CENTER; sleep 3
 CODE=$(ui | grep -oP '合言葉 \K\d{4} \d{4}' | tr -d ' ')
 key HOME; sleep 1
 send 00000000 'T|1|1|0|合言葉が違う字幕（出てはいけない）'
@@ -68,6 +68,27 @@ send "$CODE" 'S|thunder,2,0;rain,1,1;m_scary,1,0'
 shot 6_received
 sleep 9
 shot 7_cleared
+no_crash
+
+# 3.5) 動画アプリの音と再生位置を受け取れるかの調査（受け取りを許すアプリと、禁じるアプリ）
+adb install -r testapk/player.apk
+adb shell appops set $PKG PROJECT_MEDIA allow
+adb shell cmd notification allow_listener $PKG/$PKG.MediaAccess
+probe() { # 名前 再生アプリへの指定
+  adb shell am force-stop $PKG; adb shell am force-stop jp.otojimaku.testplayer
+  adb logcat -c
+  open_app
+  key DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_CENTER; sleep 4
+  adb shell am start -W -n jp.otojimaku.testplayer/.PlayerActivity --ez block "$2"; sleep 15
+  shot "9_probe_$1"
+  for i in $(seq 1 45); do adb logcat -d -s Otojimaku | grep -q "調査の結果" && break; sleep 2; done
+  adb logcat -d -s Otojimaku | grep "調査の結果" | tee "shots/probe_$1.txt"
+  shot "9_probe_$1_result"
+}
+probe allow false
+grep -q "音の受け取り：受け取れる 再生位置：分かる（1分.*位置の移動：できる 早送り：できる アプリ：jp.otojimaku.testplayer" shots/probe_allow.txt
+probe block true
+grep -q "音の受け取り：受け取れない（再生中なのに無音） 再生位置：分かる" shots/probe_block.txt
 no_crash
 adb uninstall $PKG
 

@@ -31,6 +31,9 @@ import java.util.List;
 
 /** リモコンの上下と決定だけで操作できる設定画面。 */
 public final class MainActivity extends Activity {
+    private static final int PROBE = 2;
+    private static final String ADB_ACCESS =
+            "adb shell cmd notification allow_listener jp.otojimaku.app/jp.otojimaku.app.MediaAccess";
     private static final String ADB = "adb shell appops set jp.otojimaku.app SYSTEM_ALERT_WINDOW allow";
 
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -38,6 +41,7 @@ public final class MainActivity extends Activity {
     private LinearLayout root;
     private TextView statusView;
     private TextView micView;
+    private TextView probeView;
     private Button size;
     private Button place;
     private Button sense;
@@ -51,6 +55,8 @@ public final class MainActivity extends Activity {
             if (!text.contentEquals(statusView.getText())) statusView.setText(text);
             String mic = "マイク： " + Mics.describe(MainActivity.this);
             if (!mic.contentEquals(micView.getText())) micView.setText(mic);
+            String probe = settings.probe().isEmpty() ? "" : "前回の調査の結果\n" + settings.probe();
+            if (!probe.contentEquals(probeView.getText())) probeView.setText(probe);
             ui.postDelayed(this, 700);
         }
     };
@@ -78,6 +84,8 @@ public final class MainActivity extends Activity {
         }
         button("効果音だけ（公式字幕がある動画）", v -> start(CaptionService.HERE, false));
         micView = text("", 16, Color.WHITE);
+        button("Mac版と同じ方式が使えるか調べる（約1分）", v -> probe(true));
+        probeView = text("", 16, Color.WHITE);
         if (!SpeechCore.AVAILABLE) {
             text("この軽量版では、セリフの聞き取りはできません（otojimaku-android.apk で使えます）。", 14, Color.LTGRAY);
         }
@@ -128,6 +136,58 @@ public final class MainActivity extends Activity {
         }, "Measure").start();
     }
 
+    /** 動画アプリの音と再生位置を、マイクを使わずに受け取れるかを調べる。 */
+    private void probe(boolean askAccess) {
+        if (Build.VERSION.SDK_INT < 29) {
+            dialog("この端末では使えません", "Android 10以上が必要です（この端末は Android " + Build.VERSION.RELEASE + "）。");
+            return;
+        }
+        if (!android.provider.Settings.canDrawOverlays(this)) {
+            askOverlay();
+            return;
+        }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, PROBE);
+            return;
+        }
+        if (askAccess && !ProbeService.allowed(this)) {
+            new AlertDialog.Builder(this)
+                    .setTitle("「通知へのアクセス」を許可してください")
+                    .setMessage("動画の再生位置を知るために使います。通知の中身は読みません。\n"
+                            + "次の画面で「おとじまく」をオンにして戻り、もう一度このボタンを押してください。\n\n"
+                            + "設定画面が開かない場合は、パソコンから次のコマンドを実行してください。\n" + ADB_ACCESS)
+                    .setPositiveButton("設定を開く", (d, w) -> {
+                        try {
+                            startActivity(new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
+                        } catch (ActivityNotFoundException e) {
+                            dialog("この機種には設定画面がありません", "「許可せずに調べる」を選ぶか、パソコンから次のコマンドを実行してください。\n" + ADB_ACCESS);
+                        }
+                    })
+                    .setNegativeButton("許可せずに調べる", (d, w) -> probe(false))
+                    .show();
+            return;
+        }
+        try {
+            startActivityForResult(getSystemService(android.media.projection.MediaProjectionManager.class)
+                    .createScreenCaptureIntent(), PROBE);
+        } catch (ActivityNotFoundException e) {
+            settings.saveProbe("音の受け取り：受け取れない（この機種には許可の画面がない）");
+            dialog("この機種では使えません", "音を受け取るための許可の画面が、この機種にはありません。");
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        if (request != PROBE) return;
+        if (result != RESULT_OK || data == null) {
+            dialog("許可されませんでした", "調べるには、画面の共有（録画・キャスト）の許可が必要です。音の大きさを見るだけで、録画はしません。");
+            return;
+        }
+        startForegroundService(new Intent(this, ProbeService.class)
+                .putExtra(ProbeService.CODE, result).putExtra(ProbeService.DATA, data));
+        dialog("調べています", "ホームに戻り、U-NEXTでセリフのある場面を再生してください。画面の左上に結果が出ます。");
+    }
+
     private void labels() {
         size.setText("文字の大きさ： " + Settings.SIZES[settings.size()]);
         place.setText("表示する場所： " + Settings.PLACES[settings.place()]);
@@ -156,7 +216,8 @@ public final class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-            start(pendingMode, pendingSpeech);
+            if (code == PROBE) probe(true);
+            else start(pendingMode, pendingSpeech);
         } else {
             dialog("マイクの許可が必要です", "端末の設定 → アプリ → おとじまく → 権限 で、マイクを許可してください。");
         }

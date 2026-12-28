@@ -35,6 +35,10 @@ final class Settings {
         return code;
     }
 
+    /** 動画アプリの音と再生位置を調べた結果。 */
+    String probe() { return p.getString("probe", ""); }
+    void saveProbe(String text) { p.edit().putString("probe", text).apply(); }
+
     /** スマホ側で入力した送信先。 */
     String tvCode() { return p.getString("tvCode8", ""); }
     String tvIp() { return p.getString("tvIp", ""); }

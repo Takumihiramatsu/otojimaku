@@ -22,7 +22,7 @@ jobs:
           key: speech-${{ hashFiles('tools/fetch_speech_model.sh') }}
       - run: sudo apt-get update -q && sudo apt-get install -yq ffmpeg
       - run: bash tools/fetch_speech_model.sh && bash tools/fetch_test_sounds.sh
-      - run: gradle --no-daemon testTvReleaseUnitTest assembleTvRelease assembleSumahoRelease assembleSumahoDebug assembleSumahoDebugAndroidTest
+      - run: gradle --no-daemon testTvReleaseUnitTest assembleTvRelease assembleSumahoRelease assembleSumahoDebug assembleSumahoDebugAndroidTest :testplayer:assembleDebug
       - run: |
           mkdir -p dist testapk
           O=app/build/outputs/apk
@@ -30,6 +30,7 @@ jobs:
           cp $O/sumaho/release/app-sumaho-release.apk dist/otojimaku-android.apk
           cp $O/sumaho/debug/app-sumaho-debug.apk testapk/app.apk
           cp $O/androidTest/sumaho/debug/app-sumaho-debug-androidTest.apk testapk/test.apk
+          cp testplayer/build/outputs/apk/debug/testplayer-debug.apk testapk/player.apk
           ls -l dist testapk
       - uses: actions/upload-artifact@v4
         with: { name: dist, path: dist, compression-level: 0, retention-days: 3 }
