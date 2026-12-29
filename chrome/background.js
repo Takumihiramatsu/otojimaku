@@ -14,9 +14,9 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
 
 /** mode: prepare=先に字幕化 / kept=残した字幕で見る / speech=すぐ見る（セリフ＋効果音） / sound=効果音だけ */
 async function start({ tabId, mode }) {
-  const s = await chrome.storage.local.get({ size: 1, place: 0, sense: 1, input: 'tab', from: 'start', keep: 0 });
+  const s = await chrome.storage.local.get({ size: 1, place: 0, sense: 1, input: 'tab', from: 'start', keep: 0, bandColor: 0, bandClear: 50 });
   // 先に表示部分を入れる。Chromeの設定画面などでは、ここで失敗する
-  await chrome.scripting.executeScript({ target: { tabId }, files: ['content.js'] });
+  await chrome.scripting.executeScript({ target: { tabId }, files: ['band.js', 'content.js'] });
   await stop(tabId);
   if (mode === 'kept') {
     const key = keyOf((await chrome.tabs.get(tabId)).url);

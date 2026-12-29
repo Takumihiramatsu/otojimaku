@@ -215,6 +215,26 @@ try {
       await popup.click('summary');
       await popup.screenshot({ path: shots + '/7_popup_kept.png' });
       check('ボタンの画面に、残した字幕が出る', (await popup.textContent('#shelf')).includes('テスト動画') && (await popup.inputValue('#keep')) === '1', await popup.textContent('#kept'));
+      // 帯の色と透過：再生中の字幕と見本が、すぐに変わる
+      const bandOf = (p, inPage) => p.evaluate((inPage) => {
+        const root = inPage ? [...document.documentElement.children].find((e) => e.shadowRoot).shadowRoot : document.getElementById('look');
+        const row = [...root.querySelectorAll('.row')].find((r) => !r.hidden && r.textContent);
+        return getComputedStyle(row).backgroundColor + ' ' + getComputedStyle(row).webkitTextStrokeColor;
+      }, inPage);
+      await page.evaluate(() => { const v = document.getElementById('v'); v.pause(); v.currentTime = 14.6; });
+      await page.waitForTimeout(400);
+      const usual = await bandOf(page, true);
+      check('帯は、初めは黒・透過50%', usual.startsWith('rgba(0, 0, 0, 0.5)'), usual);
+      await page.screenshot({ path: shots + '/8_band_black50.png' });
+      for (const [name, color, clear, want] of [['white30', '5', '30', 'rgba(255, 255, 255, 0.7) rgb(255, 255, 255)'], ['navy0', '2', '0', 'rgb(11, 35, 80) rgb(0, 0, 0)'], ['none', '0', '100', 'rgba(0, 0, 0, 0) rgb(0, 0, 0)']]) {
+        await popup.selectOption('#bandColor', color);
+        await popup.evaluate((v) => { const e = document.getElementById('bandClear'); e.value = v; e.dispatchEvent(new Event('input')); }, clear);
+        await page.waitForTimeout(300);
+        const got = [await bandOf(page, true), await bandOf(popup, false)];
+        check(`帯を変えると、すぐ変わる（${name}）`, got.every((g) => g === want), JSON.stringify(got));
+        await page.screenshot({ path: `${shots}/8_band_${name}.png` });
+        await popup.screenshot({ path: `${shots}/8_popup_${name}.png` });
+      }
       await popup.click('#forget');
       await popup.waitForSelector('#shelf', { state: 'hidden' });
       check('残した字幕を消せる', (await sw.evaluate(async () => Object.keys(await chrome.storage.local.get(null)))).every((k) => !k.startsWith('kept:')) && await popup.isHidden('#kept'));

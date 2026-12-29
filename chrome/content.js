@@ -6,11 +6,14 @@
 
   const SCALE = [0.9, 1, 1.15];
   const SIZE = [2.0, 2.5, 3.1, 3.9]; // 画面の幅に対する割合（%）
-  const SPEAKERS = ['#ffe066', '#7dd3fc', '#ffa0b4', '#96e696', '#ffb464', '#cdb4ff', '#78e6d7', '#e6e6e6'];
   const FAST = 3; // 先に字幕化する時の早送り。3倍までは、音声認識に必要な高さの音がすべて残る
   let host, port, timer, ui, job, nudge = 0;
 
-  chrome.storage.onChanged.addListener((c) => { if (c.nudge) nudge = c.nudge.newValue ?? 0; }); // 見ながら合わせられる
+  // 字幕を見ながら合わせられる設定
+  chrome.storage.onChanged.addListener((c) => {
+    if (c.nudge) nudge = c.nudge.newValue ?? 0;
+    if (host && (c.bandColor || c.bandClear)) chrome.storage.local.get(otoBand.DEFAULT).then((b) => host && otoBand.paint(host, b));
+  });
 
   chrome.runtime.onMessage.addListener((m, _from, reply) => {
     if (m.cmd === 'start') ({ prepare, kept }[m.mode] ?? live)(m);
@@ -293,11 +296,12 @@
     host.showPopover();
   }
 
-  function build({ size, place }) {
+  function build({ size, place, ...band }) {
     host = document.createElement('div');
     host.popover = 'manual';
     host.style.cssText = 'all:initial;position:fixed;inset:0;width:100vw;height:100vh;margin:0;padding:0;border:0;'
       + 'background:none;overflow:hidden;pointer-events:none;';
+    otoBand.paint(host, { ...otoBand.DEFAULT, ...band });
     const root = host.attachShadow({ mode: 'open' });
     const style = document.createElement('style');
     style.textContent = `
@@ -306,10 +310,7 @@
       .top { top: 4vh; ${['left: 3vw; align-items: flex-start', 'right: 3vw; align-items: flex-end',
         'left: 0; right: 0; margin: auto; align-items: center'][place]}; }
       .bottom { bottom: 6vh; left: 0; right: 0; margin: auto; align-items: center; }
-      .row { background: rgba(0,0,0,.76); border-radius: .3em; padding: .12em .5em .18em; overflow-wrap: anywhere; white-space: pre-line; }
-      .name { font-size: .72em; margin-right: .6em; color: #ffc94a; } .music .name { color: #8cd2ff; }
-      .trend { font-size: .6em; margin-left: .7em; color: #ccc; }
-      .who { font-size: .62em; margin-right: .7em; }
+      ${otoBand.CSS}
       .state { font-size: .6em; } [hidden] { display: none !important; }
       .panel { position: absolute; inset: 0; background: #0b0f16; color: #fff; display: flex; flex-direction: column; gap: 1em;
         align-items: center; justify-content: center; text-align: center; padding: 0 6vw;
@@ -350,7 +351,7 @@
   function speechRow(l) {
     const row = Object.assign(document.createElement('div'), { className: 'row' });
     if (l.speaker >= 0) {
-      row.style.color = SPEAKERS[l.speaker];
+      row.style.color = `var(--who${l.speaker})`;
       row.append(span('話者' + String.fromCharCode(65 + l.speaker), 'who')); // 色だけに頼らない
     }
     row.append(span(l.text + (l.fin ? '' : '…'), 'text'));

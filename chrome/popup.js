@@ -24,6 +24,27 @@ chrome.storage.local.get({ size: 1, place: 0, sense: 1, from: 'start', keep: 0 }
   }
 });
 
+// 帯の色と透過。見本と、再生中の字幕がすぐに変わる
+document.head.append(Object.assign(document.createElement('style'), { textContent: otoBand.CSS }));
+otoBand.COLORS.forEach(([name], i) => $('bandColor').add(new Option(name, i)));
+chrome.storage.local.get(otoBand.DEFAULT).then((s) => {
+  $('bandColor').value = s.bandColor;
+  $('bandClear').value = s.bandClear;
+  const show = () => {
+    const now = { bandColor: +$('bandColor').value, bandClear: +$('bandClear').value };
+    otoBand.paint($('look'), now);
+    $('percent').value = now.bandClear + '%';
+    return now;
+  };
+  show();
+  for (const k of ['bandColor', 'bandClear']) {
+    $(k).addEventListener('input', () => {
+      chrome.storage.local.set(show());
+      $('note').textContent = 'すぐに変わります。0%は透けない、100%は帯なしです。';
+    });
+  }
+});
+
 // 残した字幕があれば、待たずに見るボタンと、消すための一覧を出す
 const day = (t) => new Date(t).toLocaleDateString('ja-JP', { month: 'long', day: 'numeric' });
 async function shelf() {

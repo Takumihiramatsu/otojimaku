@@ -3,6 +3,8 @@ package jp.otojimaku.app;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import jp.otojimaku.core.Band;
+
 import java.security.SecureRandom;
 import java.util.Locale;
 
@@ -33,6 +35,13 @@ final class Settings {
     boolean keep() { return keepChoice() == 1; }
     int nudge() { return p.getInt("nudge", 0); }
     double nudgeSeconds() { return NUDGE_VALUES[nudge()]; }
+    Band band() { return new Band(bandColor(), bandClear()); }
+    int bandColor() { return p.getInt("bandColor", 0); }
+    int bandClear() { return p.getInt("bandClear", Band.USUAL); }
+    void saveBand(int color, int clear) { p.edit().putInt("bandColor", color).putInt("bandClear", clear).apply(); }
+    /** 帯の設定が変わった時に知らせる。 */
+    void watch(SharedPreferences.OnSharedPreferenceChangeListener l) { p.registerOnSharedPreferenceChangeListener(l); }
+    void unwatch(SharedPreferences.OnSharedPreferenceChangeListener l) { p.unregisterOnSharedPreferenceChangeListener(l); }
     void next(String key, int current, int count) { p.edit().putInt(key, (current + 1) % count).apply(); }
 
     /** TV側の合言葉（初回に自動生成）。 */

@@ -127,3 +127,12 @@ test('測定が食い違う時は、時刻を補正しない', () => {
   assert.equal(agree([0.1, 0.5, -0.4]), null);
   assert.equal(agree([]), null);
 });
+
+test('字幕の帯の色は、Android版と同じ', async () => {
+  await import('../band.js');
+  const java = fs.readFileSync(new URL('../../app/src/main/java/jp/otojimaku/core/Band.java', import.meta.url), 'utf8');
+  const names = [...java.match(/NAMES = \{(.*?)\}/)[1].matchAll(/"(.+?)"/g)].map((m) => m[1]);
+  const colors = [...java.match(/ COLORS = \{(.*?)\}/)[1].matchAll(/0x(\w{6})/g)].map((m) => [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16)).join(','));
+  assert.deepEqual(otoBand.COLORS, names.map((n, i) => [n, colors[i]]));
+  assert.equal(otoBand.DEFAULT.bandClear, +java.match(/USUAL = (\d+)/)[1]);
+});

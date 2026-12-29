@@ -156,4 +156,11 @@ prepare dist/otojimaku-tv-light.apk
 adb logcat -c
 open_app
 shot 8_light_home
+# 帯の色と透過を、リモコンだけで変えられるか
+tap '字幕の帯： 黒・透過50%'; sleep 1; shot 23_band
+key DPAD_RIGHT DPAD_RIGHT DPAD_CENTER; sleep 1            # 紺
+key DPAD_DOWN DPAD_DOWN DPAD_CENTER DPAD_CENTER; sleep 1  # 濃くする
+shot 24_band_navy
+ui | grep -o '紺・透過30%' | head -1
+open_app; key DPAD_CENTER; sleep 1; key HOME; sleep 6; shot 25_navy_demo
 no_crash

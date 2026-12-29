@@ -1,15 +1,18 @@
 package jp.otojimaku.app;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
-import android.graphics.Color;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.PixelFormat;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.TextUtils;
-import android.text.style.ForegroundColorSpan;
+import android.text.TextPaint;
+import android.text.style.CharacterStyle;
 import android.text.style.RelativeSizeSpan;
 import android.util.DisplayMetrics;
 import android.util.TypedValue;
@@ -19,8 +22,10 @@ import android.view.WindowManager;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import java.util.ArrayList;
 import java.util.List;
 
+import jp.otojimaku.core.Band;
 import jp.otojimaku.core.Caption;
 import jp.otojimaku.core.SoundPicker;
 import jp.otojimaku.core.SpeechLine;
@@ -31,25 +36,26 @@ import jp.otojimaku.core.SpeechScreen;
  * 枠の大きさは固定する（中身に合わせると、字幕が0行の時に前の字幕が画面に残ることがある）。
  */
 final class Overlay {
-    private static final int NAME = Color.rgb(255, 201, 74);
-    private static final int MUSIC = Color.rgb(140, 210, 255);
     private static final float[] SCALE = {0.9f, 1f, 1.15f};
-    /** 話者の色。色だけに頼らないように、A・B…の文字も付ける。 */
-    private static final int[] SPEAKERS = {
-            Color.rgb(255, 224, 102), Color.rgb(125, 211, 252), Color.rgb(255, 160, 180), Color.rgb(150, 230, 150),
-            Color.rgb(255, 180, 100), Color.rgb(205, 180, 255), Color.rgb(120, 230, 215), Color.rgb(230, 230, 230)};
-
     private final Context context;
     private final WindowManager wm;
     private final DisplayMetrics metrics;
     private final LinearLayout top;
     private final LinearLayout bottom;
-    private final TextView state;
-    private final TextView[] sounds = new TextView[SoundPicker.MAX_LINES];
-    private final TextView[] speech = new TextView[SpeechScreen.MAX_BURST];
+    private final Line state;
+    private final Line[] sounds = new Line[SoundPicker.MAX_LINES];
+    private final Line[] speech = new Line[SpeechScreen.MAX_BURST];
+    private final Settings settings;
+    private final SharedPreferences.OnSharedPreferenceChangeListener changed;
+    private Band band;
+    private String lastState = "";
+    private List<Caption> lastSounds = new ArrayList<>();
+    private List<SpeechLine> lastSpeech = new ArrayList<>();
 
     Overlay(Context context, Settings s) {
         this.context = context;
+        settings = s;
+        band = s.band();
         wm = (WindowManager) context.getSystemService(Context.WINDOW_SERVICE);
         metrics = context.getResources().getDisplayMetrics();
         int sp = Settings.SIZE_SP[s.size()];
@@ -64,54 +70,84 @@ final class Overlay {
         wm.addView(bottom, params(0.9f, height(sp, 1.45f, 2) * speech.length, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 0));
         wm.addView(top, params(0.7f, height(sp, 1.9f, 1) * (sounds.length + 1), Gravity.TOP | side,
                 side == Gravity.CENTER_HORIZONTAL ? 0 : dp(40))); // TVの端で切れないように余白を取る
+        // 帯の色と透過は、字幕を見ながら変えられる
+        changed = (p, key) -> {
+            if (key == null || !key.startsWith("band")) return;
+            band = settings.band();
+            state.band(band);
+            for (Line l : sounds) l.band(band);
+            for (Line l : speech) l.band(band);
+            state(lastState);
+            showSounds(lastSounds);
+            showSpeech(lastSpeech);
+        };
+        s.watch(changed);
+    }
+
+    /** 画面に重ねる窓の濃さ。スマホでは、これより濃いと、Android 12以降で下のアプリのタッチ操作が無効になる。 */
+    static float window(Context c) {
+        return c.getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK) ? 1f : 0.8f;
     }
 
     void showSounds(List<Caption> captions) {
+        lastSounds = captions;
         for (int i = 0; i < sounds.length; i++) {
             if (i >= captions.size()) {
                 set(sounds[i], null);
                 continue;
             }
             Caption c = captions.get(i);
-            SpannableStringBuilder sb = new SpannableStringBuilder();
-            add(sb, c.entry.name + "  ", c.entry.isMusic() ? MUSIC : NAME, 0.72f);
-            add(sb, c.word(), Color.WHITE, SCALE[c.level]);
-            if (!c.trendText().isEmpty()) add(sb, "  " + c.trendText(), Color.LTGRAY, 0.6f);
-            set(sounds[i], sb);
+            set(sounds[i], sound(band, c.entry.name, c.entry.isMusic(), c.word(), SCALE[c.level], c.trendText()));
         }
     }
 
     void showSpeech(List<SpeechLine> lines) {
+        lastSpeech = lines;
         for (int i = 0; i < speech.length; i++) {
             if (i >= lines.size()) {
                 set(speech[i], null);
                 continue;
             }
             SpeechLine l = lines.get(i);
-            int color = l.speaker < 0 ? Color.WHITE : SPEAKERS[l.speaker];
-            SpannableStringBuilder sb = new SpannableStringBuilder();
-            if (l.speaker >= 0) add(sb, "話者" + l.speakerName() + "  ", color, 0.62f);
-            add(sb, l.text + (l.fin ? "" : "…"), color, 1f);
-            set(speech[i], sb);
+            set(speech[i], speech(band, l.speaker, l.speaker < 0 ? "" : l.speakerName(), l.text + (l.fin ? "" : "…")));
         }
+    }
+
+    static CharSequence sound(Band band, String name, boolean music, String word, float scale, String trend) {
+        SpannableStringBuilder sb = new SpannableStringBuilder();
+        add(sb, band, name + "  ", music ? band.music() : band.name(), 0.72f);
+        add(sb, band, word, band.text(), scale);
+        if (!trend.isEmpty()) add(sb, band, "  " + trend, band.trend(), 0.6f);
+        return sb;
+    }
+
+    static CharSequence speech(Band band, int speaker, String name, String text) {
+        SpannableStringBuilder sb = new SpannableStringBuilder();
+        int color = band.speaker(speaker);
+        if (speaker >= 0) add(sb, band, "話者" + name + "  ", color, 0.62f);
+        add(sb, band, text, color, 1f);
+        return sb;
     }
 
     /** 準備中や不具合のお知らせ。空文字なら消す。 */
     void state(String text) {
-        set(state, text.isEmpty() ? null : "おとじまく：" + text);
+        lastState = text;
+        set(state, text.isEmpty() ? null : speech(band, -1, "", "おとじまく：" + text));
     }
 
     void remove() {
+        settings.unwatch(changed);
         wm.removeView(top);
         wm.removeView(bottom);
     }
 
-    private static void set(TextView t, CharSequence text) {
+    private static void set(Line t, CharSequence text) {
         if (text == null) {
             t.setVisibility(View.GONE);
             return;
         }
-        if (!TextUtils.equals(text, t.getText())) t.setText(text);
+        if (t.fresh || !TextUtils.equals(text, t.getText())) t.setText(text); // 帯の色を変えた後は、文字の色も変える
+        t.fresh = false;
         t.setVisibility(View.VISIBLE);
     }
 
@@ -122,28 +158,74 @@ final class Overlay {
         return l;
     }
 
-    private TextView line(LinearLayout parent, int sp, int maxLines) {
-        TextView t = new TextView(context);
-        t.setTextColor(Color.WHITE);
-        t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
-        t.setPadding(dp(14), dp(4), dp(14), dp(5));
+    private Line line(LinearLayout parent, int sp, int maxLines) {
+        Line t = new Line(context, sp, window(context));
+        t.band(band);
         if (maxLines == 1) {
             t.setSingleLine(true);
         } else {
             t.setMaxLines(maxLines);
             t.setEllipsize(TextUtils.TruncateAt.START);
         }
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Color.argb(190, 0, 0, 0));
-        bg.setCornerRadius(dp(8));
-        t.setBackground(bg);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.bottomMargin = dp(6);
         parent.addView(t, lp);
         t.setVisibility(View.GONE);
         return t;
+    }
+
+    private static boolean edging;
+
+    /** 文字の色と縁取り。縁の太さは、文字の大きさに合わせる。 */
+    private static final class Ink extends CharacterStyle {
+        private final int color;
+        private final int edge;
+
+        Ink(int color, int edge) {
+            this.color = color;
+            this.edge = edge;
+        }
+
+        @Override
+        public void updateDrawState(TextPaint p) {
+            p.setStyle(edging ? Paint.Style.STROKE : Paint.Style.FILL);
+            p.setStrokeWidth(edging ? p.getTextSize() * 0.13f : 0);
+            p.setStrokeJoin(Paint.Join.ROUND);
+            p.setColor(edging ? edge : color);
+        }
+    }
+
+    /** 帯の付いた1行。文字は縁取りして、帯を薄くしても読めるようにする。 */
+    static final class Line extends TextView {
+        private final GradientDrawable face = new GradientDrawable();
+        private final float window;
+        private boolean fresh;
+
+        Line(Context c, int sp, float window) {
+            super(c);
+            this.window = window;
+            float d = c.getResources().getDisplayMetrics().density;
+            setTypeface(Typeface.DEFAULT_BOLD);
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+            setPadding(Math.round(14 * d), Math.round(4 * d), Math.round(14 * d), Math.round(5 * d));
+            face.setCornerRadius(8 * d);
+            setBackground(face);
+        }
+
+        void band(Band b) {
+            face.setColor(b.fill(window));
+            fresh = true;
+            invalidate();
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            edging = true; // 先に縁だけを描き、その上に文字を重ねる
+            super.onDraw(canvas);
+            edging = false;
+            super.onDraw(canvas);
+        }
     }
 
     private int height(int sp, float lineHeight, int lines) {
@@ -160,17 +242,15 @@ final class Overlay {
         p.gravity = gravity;
         p.x = x;
         p.y = dp(28);
-        if (!context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK)) {
-            p.alpha = 0.8f; // これより濃いと、Android 12以降のスマホで下のアプリのタッチ操作が無効になる
-        }
+        p.alpha = window(context);
         return p;
     }
 
-    private static void add(SpannableStringBuilder sb, String s, int color, float scale) {
+    private static void add(SpannableStringBuilder sb, Band band, String s, int color, float scale) {
         int from = sb.length();
         sb.append(s);
         sb.setSpan(new RelativeSizeSpan(scale), from, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        sb.setSpan(new ForegroundColorSpan(color), from, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        sb.setSpan(new Ink(color, band.edge()), from, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
     }
 
     private int dp(int v) {

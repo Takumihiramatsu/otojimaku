@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -17,6 +18,7 @@ import android.text.InputType;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -29,6 +31,8 @@ import java.net.SocketException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+
+import jp.otojimaku.core.Band;
 
 /** リモコンの上下と決定だけで操作できる設定画面。 */
 public final class MainActivity extends Activity {
@@ -52,11 +56,18 @@ public final class MainActivity extends Activity {
     private Button sense;
     private Button rate;
     private Button nudge;
+    private Button band;
     private Button kept;
     private Button keep;
     private String keptFile;
     private int pendingMode;
     private boolean pendingSpeech;
+
+    private static final int OVERLAY = 1;
+    private static final int LISTENER = 2;
+    private int asking;        // 設定画面でオンにしてもらっている許可。0はなし
+    private boolean unlocking; // 「制限付き設定」を解除しに行っている
+    private Runnable next;     // 許可された後に続けること
 
     private final Runnable refresh = new Runnable() {
         @Override
@@ -75,6 +86,10 @@ public final class MainActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         settings = new Settings(this);
+        if (b != null) {
+            asking = b.getInt("asking");
+            unlocking = b.getBoolean("unlocking");
+        }
         scroll = new ScrollView(this);
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -127,6 +142,7 @@ public final class MainActivity extends Activity {
 
         text("設定（次に開始した時から反映）", 14, Color.LTGRAY);
         size = button("", v -> { settings.next("size", settings.size(), Settings.SIZES.length); labels(); });
+        band = button("", v -> band());
         place = button("", v -> { settings.next("place", settings.place(), Settings.PLACES.length); labels(); });
         sense = button("", v -> { settings.next("sense", settings.sense(), Settings.SENSES.length); labels(); });
         if (SpeechCore.AVAILABLE) nudge = button("", v -> { settings.next("nudge", settings.nudge(), Settings.NUDGES.length); labels(); });
@@ -207,7 +223,7 @@ public final class MainActivity extends Activity {
             return;
         }
         if (!android.provider.Settings.canDrawOverlays(this)) {
-            askOverlay();
+            askOverlay(() -> probe(askAccess));
             return;
         }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -215,20 +231,8 @@ public final class MainActivity extends Activity {
             return;
         }
         if (askAccess && !ProbeService.allowed(this)) {
-            new AlertDialog.Builder(this)
-                    .setTitle("「通知へのアクセス」を許可してください")
-                    .setMessage("動画の再生位置を知るために使います。通知の中身は読みません。\n"
-                            + "次の画面で「おとじまく」をオンにして戻り、もう一度このボタンを押してください。\n\n"
-                            + "設定画面が開かない場合は、パソコンから次のコマンドを実行してください。\n" + ADB_ACCESS)
-                    .setPositiveButton("設定を開く", (d, w) -> {
-                        try {
-                            startActivity(new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
-                        } catch (ActivityNotFoundException e) {
-                            dialog("この機種には設定画面がありません", "「許可せずに調べる」を選ぶか、パソコンから次のコマンドを実行してください。\n" + ADB_ACCESS);
-                        }
-                    })
-                    .setNegativeButton("許可せずに調べる", (d, w) -> probe(false))
-                    .show();
+            askListener("「通知へのアクセス」を許可してください", "動画の再生位置を知るために使います。通知の中身は読みません。",
+                    "許可せずに調べる", () -> probe(true), () -> probe(false));
             return;
         }
         try {
@@ -247,7 +251,7 @@ public final class MainActivity extends Activity {
             return;
         }
         if (!android.provider.Settings.canDrawOverlays(this)) {
-            askOverlay();
+            askOverlay(() -> direct(request, askAccess));
             return;
         }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -255,21 +259,10 @@ public final class MainActivity extends Activity {
             return;
         }
         if (request == PREPARE && askAccess && !ProbeService.allowed(this)) {
-            new AlertDialog.Builder(this)
-                    .setTitle("「通知へのアクセス」を許可すると、自動になります")
-                    .setMessage("動画の再生速度と位置を自動で読み取り、終わったら最初に戻します。通知の中身は読みません。\n"
-                            + "次の画面で「おとじまく」をオンにして戻り、もう一度このボタンを押してください。\n\n"
-                            + "許可しない時は、先に動画アプリで再生速度を " + Settings.RATES[settings.rate()] + " にして、最初の場面で一時停止しておいてください。\n\n"
-                            + "設定画面がない機種では、パソコンから次のコマンドで許可できます。\n" + ADB_ACCESS)
-                    .setPositiveButton("設定を開く", (d, w) -> {
-                        try {
-                            startActivity(new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
-                        } catch (ActivityNotFoundException e) {
-                            dialog("この機種には設定画面がありません", "「許可せずに進める」を選ぶか、パソコンから次のコマンドを実行してください。\n" + ADB_ACCESS);
-                        }
-                    })
-                    .setNegativeButton("許可せずに進める", (d, w) -> direct(request, false))
-                    .show();
+            askListener("「通知へのアクセス」を許可すると、自動になります",
+                    "動画の再生速度と位置を自動で読み取り、終わったら最初に戻します。通知の中身は読みません。\n\n"
+                            + "許可しない時は、先に動画アプリで再生速度を " + Settings.RATES[settings.rate()] + " にして、最初の場面で一時停止しておいてください。",
+                    "許可せずに進める", () -> direct(request, true), () -> direct(request, false));
             return;
         }
         android.media.projection.MediaProjectionManager m = getSystemService(android.media.projection.MediaProjectionManager.class);
@@ -318,6 +311,7 @@ public final class MainActivity extends Activity {
 
     private void labels() {
         size.setText("文字の大きさ： " + Settings.SIZES[settings.size()]);
+        band.setText("字幕の帯： " + settings.band().label());
         place.setText("表示する場所： " + Settings.PLACES[settings.place()]);
         sense.setText("効果音の量： " + Settings.SENSES[settings.sense()]);
         if (rate == null) return;
@@ -330,7 +324,7 @@ public final class MainActivity extends Activity {
 
     private void start(int mode, boolean speech) {
         if (mode != CaptionService.SEND && !android.provider.Settings.canDrawOverlays(this)) {
-            askOverlay();
+            askOverlay(() -> start(mode, speech));
             return;
         }
         boolean mic = mode == CaptionService.HERE || mode == CaptionService.SEND;
@@ -359,26 +353,218 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void askOverlay() {
-        Uri pkg = Uri.parse("package:" + getPackageName());
-        String action = android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION;
+    /** 「重ねて表示」を許可してもらう。@param then 許可された後に続けること */
+    private void askOverlay(Runnable then) {
+        next = then;
         new AlertDialog.Builder(this)
                 .setTitle("「他のアプリの上に重ねて表示」を許可してください")
-                .setMessage("次の画面で「おとじまく」をオンにして、戻るボタンで戻ってください。\n\n"
-                        + "設定画面が開かない場合は、パソコンから次のコマンドを実行してください。\n" + ADB)
-                .setPositiveButton("設定を開く", (d, w) -> {
-                    try {
-                        startActivity(new Intent(action, pkg));
-                    } catch (ActivityNotFoundException e) {
-                        try {
-                            startActivity(new Intent(action));
-                        } catch (ActivityNotFoundException e2) {
-                            dialog("この機種には設定画面がありません", "パソコンから次のコマンドを実行してください。\n" + ADB);
-                        }
-                    }
+                .setMessage(howToTurnOn(OVERLAY) + (phone() ? "" : "\n\n設定画面が開かない場合は、パソコンから次のコマンドを実行してください。\n" + ADB))
+                .setPositiveButton("設定を開く", (d, w) -> openSwitch(OVERLAY))
+                .setNegativeButton("閉じる", null)
+                .show();
+    }
+
+    private void askListener(String title, String why, String without, Runnable then, Runnable skip) {
+        next = then;
+        new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setMessage(why + "\n\n" + howToTurnOn(LISTENER) + (phone() ? "" : "\n\n設定画面がない機種では、パソコンから次のコマンドで許可できます。\n" + ADB_ACCESS))
+                .setPositiveButton("設定を開く", (d, w) -> openSwitch(LISTENER))
+                .setNegativeButton(without, (d, w) -> skip.run())
+                .show();
+    }
+
+    private String howToTurnOn(int what) {
+        if (!phone()) return "次の画面で「おとじまく」をオンにして、戻るボタンで戻ってください。";
+        return (what == OVERLAY ? "次の画面の一覧で「おとじまく」を選び、「他のアプリの上に重ねて表示できるようにする」をオンにします。"
+                : "次の画面で「通知へのアクセスを許可」をオンにします。") + "\n終わったら、戻るボタンで、この画面まで戻ってください。"
+                + (guarded() ? "\n\n「アクセスを拒否されました」と出た時は、「閉じる」を押し、この画面まで戻ってください。続けて、解除のしかたを案内します。" : "");
+    }
+
+    /** オン・オフを切り替える設定画面を開く。 */
+    private void openSwitch(int what) {
+        Uri pkg = Uri.parse("package:" + getPackageName());
+        List<Intent> ways = new ArrayList<>();
+        if (what == OVERLAY) {
+            ways.add(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkg));
+            ways.add(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION));
+        } else {
+            if (Build.VERSION.SDK_INT >= 30) {
+                ways.add(new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                        .putExtra(android.provider.Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+                                new ComponentName(this, MediaAccess.class).flattenToString()));
+            }
+            ways.add(new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
+        }
+        if (open(ways)) {
+            asking = what;
+            unlocking = false;
+        } else {
+            dialog("この機種には設定画面がありません", "パソコンから次のコマンドを実行してください。\n" + (what == OVERLAY ? ADB : ADB_ACCESS));
+        }
+    }
+
+    private boolean open(List<Intent> ways) {
+        for (Intent i : ways) {
+            try {
+                startActivity(i);
+                return true;
+            } catch (ActivityNotFoundException | SecurityException e) {
+                // 次の開き方を試す
+            }
+        }
+        return false;
+    }
+
+    /** 設定画面から戻った時に、許可されたかを見て、続きを案内する。 */
+    private void afterSettings() {
+        int what = asking;
+        if (what == 0) return;
+        asking = 0;
+        if (what == OVERLAY ? android.provider.Settings.canDrawOverlays(this) : ProbeService.allowed(this)) {
+            Runnable then = next;
+            next = null;
+            if (then != null) then.run();
+            else Toast.makeText(this, "許可できました。もう一度ボタンを押してください", Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (!guarded()) return;
+        if (unlocking) {
+            unlocking = false;
+            new AlertDialog.Builder(this)
+                    .setTitle("もう一度「おとじまく」をオンにします")
+                    .setMessage(howToTurnOn(what).split("\n\n")[0]
+                            + "\n\n︙ や「制限付き設定を許可」が見つからなかった時も、こちらへ進んでください。「アクセスを拒否されました」を1回出すと、現れます。")
+                    .setPositiveButton("設定を開く", (d, w) -> openSwitch(what))
+                    .setNegativeButton("閉じる", null)
+                    .show();
+            return;
+        }
+        // 1度断られるまでは、アプリ情報の ︙ に「制限付き設定を許可」が出ない。断られたかどうかは、アプリからは分からない
+        new AlertDialog.Builder(this)
+                .setTitle("まだオンになっていません")
+                .setMessage("さきほどの画面で、「アプリはアクセスを拒否されました」と出ましたか？")
+                .setPositiveButton("出た", (d, w) -> unlock(what))
+                .setNegativeButton("出ていない", (d, w) -> new AlertDialog.Builder(this)
+                        .setTitle("もう一度「おとじまく」をオンにします")
+                        .setMessage(howToTurnOn(what))
+                        .setPositiveButton("設定を開く", (d2, w2) -> openSwitch(what))
+                        .setNegativeButton("閉じる", null)
+                        .show())
+                .show();
+    }
+
+    /** Google Playの外から入れたアプリにかかる「制限付き設定」の、解除のしかた。 */
+    private void unlock(int what) {
+        new AlertDialog.Builder(this)
+                .setTitle("「制限付き設定」を解除します")
+                .setMessage("Google Playの外から入れたアプリは、最初は止められています。解除は1回だけです。\n\n"
+                        + "① 下の「アプリ情報を開く」を押す\n"
+                        + "② 画面の右上の ︙ を押す\n"
+                        + "③「制限付き設定を許可」を押す\n"
+                        + "④ 戻るボタンで、ここへ戻る\n\n"
+                        + "③の後に、指紋や暗証番号を聞かれることがあります。")
+                .setPositiveButton("アプリ情報を開く", (d, w) -> {
+                    if (!open(Collections.singletonList(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:" + getPackageName()))))) return;
+                    asking = what;
+                    unlocking = true;
                 })
                 .setNegativeButton("閉じる", null)
                 .show();
+    }
+
+    private boolean phone() {
+        return !getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK);
+    }
+
+    /** 「制限付き設定」があり得る機種か（Android 13以上のスマホ）。 */
+    private boolean guarded() {
+        return phone() && Build.VERSION.SDK_INT >= 33;
+    }
+
+    /** 字幕の帯の色と透過を、見本を見ながら選ぶ。字幕を出している間は、画面の字幕もすぐに変わる。 */
+    private void band() {
+        int least = Overlay.window(this) < 1f ? 20 : 0; // スマホでは、動画アプリのタッチ操作を残すため、少し透ける
+        int[] now = {settings.bandColor(), Math.max(least, settings.bandClear())};
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(20), dp(8), dp(20), 0);
+
+        FrameLayout scene = new FrameLayout(this);
+        scene.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{Color.rgb(214, 236, 247), Color.rgb(120, 150, 150), Color.rgb(16, 20, 32)}));
+        LinearLayout rows = new LinearLayout(this);
+        rows.setOrientation(LinearLayout.VERTICAL);
+        rows.setPadding(dp(10), dp(8), dp(10), dp(8));
+        Overlay.Line[] lines = new Overlay.Line[3];
+        for (int i = 0; i < lines.length; i++) {
+            lines[i] = new Overlay.Line(this, 17, 1f);
+            lines[i].setSingleLine(true);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    i == 0 ? LinearLayout.LayoutParams.WRAP_CONTENT : LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.bottomMargin = dp(5);
+            rows.addView(lines[i], lp);
+        }
+        scene.addView(rows);
+        box.addView(scene);
+        TextView value = new TextView(this);
+        value.setTextSize(16);
+        value.setPadding(0, dp(8), 0, dp(4));
+        box.addView(value);
+
+        Button[] colors = new Button[Band.NAMES.length];
+        Runnable show = () -> {
+            settings.saveBand(now[0], now[1]);
+            Band b = settings.band();
+            for (Overlay.Line l : lines) l.band(b);
+            lines[0].setText(Overlay.sound(b, "車", false, "ぶろろろ", 1f, ""));
+            lines[1].setText(Overlay.speech(b, 0, "A", "雨が降ってきたね"));
+            lines[2].setText(Overlay.speech(b, 1, "B", "急いで帰ろう"));
+            value.setText(b.label());
+            for (int i = 0; i < colors.length; i++) colors[i].setText((i == now[0] ? "✓ " : "") + Band.NAMES[i]);
+            labels();
+        };
+        LinearLayout row = null;
+        for (int i = 0; i < colors.length; i++) {
+            if (i % 3 == 0) box.addView(row = new LinearLayout(this));
+            int n = i;
+            colors[i] = small(row, Band.NAMES[i], v -> {
+                now[0] = n;
+                show.run();
+            });
+        }
+        box.addView(row = new LinearLayout(this));
+        small(row, "薄くする", v -> {
+            now[1] = Math.min(100, now[1] + Band.STEP);
+            show.run();
+        });
+        small(row, "濃くする", v -> {
+            now[1] = Math.max(least, now[1] - Band.STEP);
+            show.run();
+        });
+        TextView note = new TextView(this);
+        note.setText((least > 0 ? "スマホでは、動画アプリのタッチ操作を残すため、透過は20%からです。" : "")
+                + "字幕を出している間に変えると、画面の字幕もすぐに変わります。");
+        note.setTextSize(13);
+        note.setPadding(0, dp(8), 0, 0);
+        box.addView(note);
+        show.run();
+        ScrollView s = new ScrollView(this);
+        s.addView(box);
+        new AlertDialog.Builder(this).setTitle("字幕の帯").setView(s).setPositiveButton("閉じる", null).show();
+        colors[now[0]].requestFocus();
+    }
+
+    /** 横に並べる小さなボタン。 */
+    private Button small(LinearLayout row, String s, View.OnClickListener l) {
+        Button b = new Button(this);
+        paint(b, s, l, 15);
+        b.setPadding(dp(4), 0, dp(4), 0);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(46), 1);
+        lp.setMargins(dp(3), dp(3), dp(3), dp(3));
+        row.addView(b, lp);
+        return b;
     }
 
     private void askTv(boolean speech) {
@@ -429,8 +615,17 @@ public final class MainActivity extends Activity {
 
     private Button button(String s, View.OnClickListener l) {
         Button b = new Button(this);
+        paint(b, s, l, 18);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(6);
+        root.addView(b, lp);
+        return b;
+    }
+
+    private void paint(Button b, String s, View.OnClickListener l, int sp) {
         b.setText(s);
-        b.setTextSize(18);
+        b.setTextSize(sp);
         b.setAllCaps(false);
         // リモコンで選んでいるボタンが離れた所からも分かるように、色をはっきり変える
         b.setBackground(face(Color.rgb(42, 50, 66)));
@@ -440,11 +635,6 @@ public final class MainActivity extends Activity {
             ((Button) v).setTextColor(on ? Color.rgb(16, 20, 28) : Color.WHITE);
         });
         b.setOnClickListener(l);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = dp(6);
-        root.addView(b, lp);
-        return b;
     }
 
     private GradientDrawable face(int color) {
@@ -477,6 +667,14 @@ public final class MainActivity extends Activity {
         super.onResume();
         labels(); // 残した字幕の数が変わっていることがある
         ui.post(refresh);
+        afterSettings();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle b) {
+        super.onSaveInstanceState(b);
+        b.putInt("asking", asking);
+        b.putBoolean("unlocking", unlocking);
     }
 
     @Override

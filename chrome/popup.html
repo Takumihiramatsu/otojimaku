@@ -15,6 +15,12 @@
   li { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin: 4px 0; font-size: 13px; line-height: 1.4; }
   li button { width: auto; flex: none; margin: 0; padding: 4px 10px; }
   [hidden] { display: none !important; }
+  input[type=range] { width: 116px; accent-color: #ffc94a; }
+  output { width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
+  .clear { flex: 1; display: flex; justify-content: flex-end; align-items: center; }
+  #look { border-radius: 8px; padding: 8px 10px; background: linear-gradient(90deg, #d6ecf7, #789696 45%, #101420); display: flex; flex-direction: column; gap: 5px;
+    font: 700 15px/1.35 "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif; }
+  #look .wide { align-self: stretch; } #look .row:first-child { align-self: flex-start; }
 </style>
 <h1>おとじまく</h1>
 <button id="finish" hidden>ここまでで見る<small>できた所までの字幕で、見始める</small></button>
@@ -27,10 +33,16 @@
 <label>作った字幕 <select id="keep"><option value="0">見終わったら消す<option value="1">このパソコンに残す</select></label>
 <label>字幕のタイミング <select id="nudge"></select></label>
 <label>文字の大きさ <select id="size"><option value="0">小<option value="1">中<option value="2">大<option value="3">特大</select></label>
+<label>字幕の帯の色 <select id="bandColor"></select></label>
+<label for="bandClear">帯の透過 <span class="clear"><input id="bandClear" type="range" min="0" max="100" step="5"><output id="percent"></output></span></label>
+<div id="look" aria-label="字幕の見本"><div class="row"><span class="name">車</span>ぶろろろ</div>
+<div class="row wide" style="color: var(--who0)"><span class="who">話者A</span>雨が降ってきたね</div>
+<div class="row wide" style="color: var(--who1)"><span class="who">話者B</span>急いで帰ろう</div></div>
 <label>効果音の場所 <select id="place"><option value="0">左上<option value="1">右上<option value="2">中央上</select></label>
 <label>効果音の量 <select id="sense"><option value="0">主な音だけ<option value="1">標準<option value="2">多め（間違いも増える）</select></label>
 <label>「すぐ見る」の音 <select id="input"><option value="tab">動画の音（おすすめ）<option value="auto">マイク（自動）</select></label>
 <p id="note" role="status"></p>
 <details id="shelf" hidden><summary></summary><ul></ul><button id="forget" class="sub">すべて消す</button></details>
+<script src="band.js"></script>
 <script src="popup.js"></script>
 </html>
