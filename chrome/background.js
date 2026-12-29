@@ -24,5 +24,5 @@ async function start({ tabId, mode }) {
 
 async function stop(tabId) {
   if (tabId) await chrome.tabs.sendMessage(tabId, { cmd: 'stop' }).catch(() => {}); // 準備済みの字幕も消す
-  if (await chrome.offscreen.hasDocument()) await chrome.offscreen.closeDocument();
+  if (await chrome.offscreen.hasDocument()) await chrome.offscreen.closeDocument().catch(() => {}); // 続けて2回押された時は、もう閉じている
 }

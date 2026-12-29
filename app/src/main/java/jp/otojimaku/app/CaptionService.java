@@ -134,7 +134,8 @@ public final class CaptionService extends Service {
             startEngines(id, c -> onUi(id, () -> showSounds(c)),
                     speech ? l -> onUi(id, () -> showSpeech(l)) : null);
         } else if (mode == RECEIVE) {
-            status = "スマホからの受信待ち";
+            String code = settings.myCode();
+            status = "スマホからの受信待ち　合言葉 " + code.substring(0, 4) + " " + code.substring(4);
             overlay.state("スマホからの受信を待っています");
             startReceiver(id);
         } else if (mode == SEND) {
@@ -377,8 +378,8 @@ public final class CaptionService extends Service {
                 }
                 String msg = seal.open(p.getData(), p.getLength());
                 if (msg == null) {
-                    if (id == session && status.startsWith("スマホからの受信待ち")) {
-                        status = "スマホからの受信待ち（合言葉が違うスマホから届いています）";
+                    if (id == session && status.startsWith("スマホからの受信待ち") && !status.endsWith("います")) {
+                        status += "　※合言葉が違うスマホから届いています";
                     }
                     continue;
                 }

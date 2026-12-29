@@ -246,7 +246,7 @@ public final class MainActivity extends Activity {
                     .putExtra(CaptionService.MODE, request == DIRECT ? CaptionService.DIRECT : CaptionService.PREPARE)
                     .putExtra(CaptionService.SPEECH, true)
                     .putExtra(CaptionService.CODE, result).putExtra(CaptionService.DATA, data));
-            showStatus();
+        showStatus();
             Toast.makeText(this, "動画アプリに切り替えて、再生してください", Toast.LENGTH_LONG).show();
             return;
         }
@@ -257,7 +257,7 @@ public final class MainActivity extends Activity {
         }
         startForegroundService(new Intent(this, ProbeService.class)
                 .putExtra(ProbeService.CODE, result).putExtra(ProbeService.DATA, data));
-            showStatus();
+        showStatus();
         dialog("調べています", "ホームに戻り、U-NEXTでセリフのある場面を再生してください。画面の左上に結果が出ます。");
     }
 
@@ -292,7 +292,7 @@ public final class MainActivity extends Activity {
         }
         startForegroundService(new Intent(this, CaptionService.class)
                 .putExtra(CaptionService.MODE, mode).putExtra(CaptionService.SPEECH, speech));
-            showStatus();
+        showStatus();
     }
 
     @Override
