@@ -360,7 +360,7 @@ public final class Script {
             }
             SoundDictionary.Entry e = sure.entry;
             Caption shown = new Caption(e, loud.level, trends > g.list.size() / 2.0 ? trend : 0);
-            double start = onset(values, g.list.get(0).from, e.loop ? 120 : 30), heard = (g.pos + 7800) / (double) RATE;
+            double start = onset(values, g.list.get(0).from, e.isMusic() ? 120 : e.loop ? 300 : 200), heard = (g.pos + 7800) / (double) RATE;
             double end = e.loop ? Math.min(Math.max(heard - 0.8, start + 1.5), start + 5) : start + 2;
             // 同じ続く音を、何度も知らせない
             double[] last = before.get(sure.group());

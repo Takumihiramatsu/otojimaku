@@ -287,7 +287,7 @@ export function soundCaptions(frames, clock, values = [], speech = []) {
     const word = (same.find((s) => s.level === loud.level) ?? sure).word;
     const trends = list.map((s) => s.trend).filter(Boolean);
     const sound = { ...sure, level: loud.level, word, trend: trends.length > list.length / 2 ? trends.at(-1) : '' };
-    const start = clock.at(values.length ? onset(values, list[0].from, sure.loop ? 120 : 30) : list[0].from);
+    const start = clock.at(values.length ? onset(values, list[0].from, sure.music ? 120 : sure.loop ? 300 : 200) : list[0].from);
     let end = sure.loop ? Math.min(Math.max(clock.at(pos + HOP) - 0.8, start + 1.5), start + 5) : start + 2;
     // 同じ続く音を、何度も知らせない
     const last = before.get(sure.id);

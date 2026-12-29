@@ -46,8 +46,8 @@ def first(word, part):
 for word, at in (('ヤンバルクイナ', 7.09), ('打ち上げの', 14.1), ('はぐれた傘', 26.8), ('看板', 33.4)):
     got = first(word, rows[:cut])
     check(f'「{word}」のズレ', got is not None and abs(got - at) < 0.6, '出ていない' if got is None else f'{got - at:+.2f}秒')
-talk = [next((s for at, s in rows[:cut] if at and at > 47 and w in s), '') for w in ('おじいさん', '成功率は高い', '男の話', '打ち上げ費用')]
-who = [re.search(r'([A-H]?):[^: ]*' + w, s) for w, s in zip(('おじいさん', '成功率は高い', '男の話', '打ち上げ費用'), talk)]
+talk = [next((s for at, s in rows[:cut] if at and at > 47 and w in s), '') for w in ('早くおじ', '成功率は高い', '男の話', '打ち上げ費用')]
+who = [re.search(r'([A-H]?):[^: ]*' + w, s) for w, s in zip(('早くおじ', '成功率は高い', '男の話', '打ち上げ費用'), talk)]
 who = [m[1] if m else '?' for m in who]
 check('掛け合いを話す人ごとに分ける', who[0] == who[2] and who[1] == who[3] and who[0] != who[1] and '?' not in who, ' '.join(who))
 check('犬', any(at and at < 6 and '犬' in s for at, s in rows[:cut]))
