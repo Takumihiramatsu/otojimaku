@@ -42,6 +42,7 @@ public final class MainActivity extends Activity {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private Settings settings;
     private LinearLayout root;
+    private ScrollView scroll;
     private TextView statusView;
     private TextView micView;
     private TextView probeView;
@@ -70,7 +71,7 @@ public final class MainActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         settings = new Settings(this);
-        ScrollView scroll = new ScrollView(this);
+        scroll = new ScrollView(this);
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(40), dp(24), dp(40), dp(24));
@@ -245,6 +246,7 @@ public final class MainActivity extends Activity {
                     .putExtra(CaptionService.MODE, request == DIRECT ? CaptionService.DIRECT : CaptionService.PREPARE)
                     .putExtra(CaptionService.SPEECH, true)
                     .putExtra(CaptionService.CODE, result).putExtra(CaptionService.DATA, data));
+            showStatus();
             Toast.makeText(this, "動画アプリに切り替えて、再生してください", Toast.LENGTH_LONG).show();
             return;
         }
@@ -255,7 +257,13 @@ public final class MainActivity extends Activity {
         }
         startForegroundService(new Intent(this, ProbeService.class)
                 .putExtra(ProbeService.CODE, result).putExtra(ProbeService.DATA, data));
+            showStatus();
         dialog("調べています", "ホームに戻り、U-NEXTでセリフのある場面を再生してください。画面の左上に結果が出ます。");
+    }
+
+    /** 始めた後は、上に出る状態（TVの合言葉など）が見えるようにする。 */
+    private void showStatus() {
+        scroll.post(() -> scroll.smoothScrollTo(0, 0));
     }
 
     private void labels() {
@@ -284,6 +292,7 @@ public final class MainActivity extends Activity {
         }
         startForegroundService(new Intent(this, CaptionService.class)
                 .putExtra(CaptionService.MODE, mode).putExtra(CaptionService.SPEECH, speech));
+            showStatus();
     }
 
     @Override
