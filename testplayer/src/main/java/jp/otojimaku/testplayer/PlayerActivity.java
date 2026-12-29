@@ -162,7 +162,7 @@ public final class PlayerActivity extends Activity {
         public void run() {
             long at = position();
             if (playing && at >= talk.length * 1000L / RATE - 50) play(false);
-            Log.i("OtojimakuPlayer", SystemClock.elapsedRealtime() + " " + at + " " + (playing ? speed : 0));
+            Log.i("OtojimakuPlayer", SystemClock.elapsedRealtime() + " " + at + " " + (playing ? speed : 0) + " 途切れ" + track.getUnderrunCount());
             state();
             ui.postDelayed(this, 1000);
         }

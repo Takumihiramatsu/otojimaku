@@ -120,7 +120,7 @@ final class Prepare {
     private volatile boolean paused;
     private int unknown;
     private boolean same = true;  // 準備した作品を見ているか
-    private double lag;           // 動画アプリの時計と、音の時刻の差（秒）
+    private double lag = -0.2;    // 動画アプリの時計と、音の時刻の差（秒）。見始めは、よくある値にしておく
     private double drawn = Double.NaN;
     private String shown = "";
     private String debugShown = "";
@@ -480,7 +480,7 @@ final class Prepare {
         // 動画アプリの時計。音で確かめるまでの間も、これで字幕を出す
         if (blocks % 10 == 0) same = film.isEmpty() || player.film().isEmpty() || film.equals(player.film());
         double clock = same && player.playing() ? remembered(at) - lag : Double.NaN;
-        if (!Double.isNaN(clock) && (jumped || !follower.found() && blocks % 20 == 0)) follower.hint(clock);
+        if (!Double.isNaN(clock) && (jumped || !follower.found() && blocks % 20 == 0)) follower.hint(clock, jumped);
         if (!Double.isNaN(at)) before = at;
         follower.add(y);
         paused = follower.paused();

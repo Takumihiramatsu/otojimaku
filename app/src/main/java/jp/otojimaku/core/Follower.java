@@ -89,10 +89,15 @@ public final class Follower {
 
     /** 動画アプリが教えてくれた、おおよその時刻。見失った時の手がかりにする。 */
     public void hint(double seconds) {
+        hint(seconds, true);
+    }
+
+    /** @param moved 別の場面へ飛んだ時はtrue。falseなら、それまでに聞いた音も手がかりに使う */
+    public void hint(double seconds, boolean moved) {
         if (Double.isNaN(seconds) || found() && Math.abs(seconds - seconds()) < 3) return;
         place = seconds * RATE / STEP - 1 - skip;
         lost = 2; // 音で確かめられなければ、すぐ全体から探し直す
-        since = 0;
+        if (moved) since = 0;
     }
 
     /** 新しく届いた、等速の音。 */
