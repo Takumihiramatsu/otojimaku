@@ -103,7 +103,9 @@ public final class SoundPicker {
             if (st.wait > 0) {
                 st.wait--;
                 // 銃声・爆発・悲鳴は、間違えると物語を誤解させるので、もう1つのAIにも倍の確かさを求める
-                if (ced == null || second >= (e.isMusic() ? 0.3f : SECOND[amount] * (e.priority >= 10 ? 2 : 1))) {
+                // 早送りの音では、風の音などが爆発に聞こえやすい
+                float agree = e.isMusic() ? 0.3f : ease < 1 && e.id.equals("boom") ? 0.5f : SECOND[amount] * (e.priority >= 10 ? 2 : 1);
+                if (ced == null || second >= agree) {
                     st.wait = 0;
                     st.shown = st.found;
                     st.until = now + HOLD_MS;

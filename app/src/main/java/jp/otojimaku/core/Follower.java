@@ -102,9 +102,14 @@ public final class Follower {
 
     /** 新しく届いた、等速の音。 */
     public void add(float[] audio) {
+        add(audio, false);
+    }
+
+    /** @param playing 再生中だと分かっている時はtrue。無音でも、止まったとはみなさない */
+    public void add(float[] audio, boolean playing) {
         fresh.add(audio);
         for (int f = 0; f < fresh.frames; f++) {
-            boolean silent = silent(fresh.values, f);
+            boolean silent = !playing && silent(fresh.values, f);
             // 作品そのものが無音の場面なら、止まったとはみなさない
             int next = found() ? (int) Math.round(place + 1) : length;
             if (silent && next < length && (next < 0 || silent(whole, next))) silent = false;

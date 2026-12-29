@@ -482,7 +482,7 @@ final class Prepare {
         double clock = same && player.playing() ? remembered(at) - lag : Double.NaN;
         if (!Double.isNaN(clock) && (jumped || !follower.found() && blocks % 20 == 0)) follower.hint(clock, jumped);
         if (!Double.isNaN(at)) before = at;
-        follower.add(y);
+        follower.add(y, player.playing());
         paused = follower.paused();
         if (follower.found() && follower.score() >= 0.6 && Math.abs(clock - follower.seconds()) < 1.5) {
             lag += (clock - follower.seconds()) * 0.1;
