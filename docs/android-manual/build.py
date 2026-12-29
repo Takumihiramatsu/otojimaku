@@ -1,6 +1,6 @@
 import re
 QR=open('qr.svg').read()
-VER='v1.9'
+VER='v1.9.32'
 S=[]
 def slide(tag,title,body,cls=''):
     S.append((tag,title,body,cls))
