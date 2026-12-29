@@ -10,7 +10,7 @@ down() { for i in $(seq 1 "$1"); do adb shell input keyevent DPAD_DOWN; done; }
 key() { for k in "$@"; do adb shell input keyevent "$k"; done; }
 open_app() { adb shell am start -W -f 0x10008000 -n $PKG/.MainActivity; sleep 3; } # 毎回、先頭のボタンから始める
 prepare() { adb install -r "$1"; adb shell appops set $PKG SYSTEM_ALERT_WINDOW allow; adb shell pm grant $PKG android.permission.RECORD_AUDIO; }
-no_crash() { adb logcat -d > shots/logcat.txt; ! grep -E "FATAL EXCEPTION|開始できませんでした|Fatal signal" shots/logcat.txt; }
+no_crash() { adb logcat -d > shots/logcat.txt; ! grep -E "FATAL EXCEPTION|開始できませんでした|Fatal signal|W Otojimaku: 音の" shots/logcat.txt; }
 mkdir -p /tmp/send && javac -encoding UTF-8 -d /tmp/send app/src/main/java/jp/otojimaku/core/*.java tools/SendTest.java
 send() { # 合言葉 内容
   local d; d=$(java -Dfile.encoding=UTF-8 -Dsun.jnu.encoding=UTF-8 -cp /tmp/send SendTest "$1" "$2")

@@ -90,6 +90,7 @@ final class Prepare {
     private boolean heard;
     private int silent;
     private int idle;
+    private int errors;
     private int blocks;
     private boolean covered;
     private long peekUntil;
@@ -181,8 +182,13 @@ final class Prepare {
                     zero = false;
                     break;
                 }
-                if (watching) watch(x, zero);
-                else if (lines == null && !done) prepare(x, zero);
+                try {
+                    if (watching) watch(x, zero);
+                    else if (lines == null && !done) prepare(x, zero);
+                } catch (RuntimeException e) { // 0.1秒ぶんの失敗で、長い準備を無駄にしない
+                    Log.w("Otojimaku", "音の処理", e);
+                    if (++errors > 20) throw e;
+                }
             }
         } catch (RuntimeException e) {
             Log.w("Otojimaku", "音の受け取り", e);
@@ -221,10 +227,12 @@ final class Prepare {
             heard = true;
             heardAt = now;
         }
-        if (player.speed() > 0) lastSpeed = player.speed();
+        double told = player.speed(); // 呼ぶたびに変わりうるので、1回だけ読む
+        if (told > 0) lastSpeed = told;
         else if (!player.known()) lastSpeed = setSpeed;
         double speed = lastSpeed;
-        if (blocks % 10 == 0 && !player.film().isEmpty()) film = player.film();
+        String title = blocks % 10 == 0 ? player.film() : "";
+        if (!title.isEmpty()) film = title;
         rewound();
         float[] y = stretch.add(x, speed);
         trace.add(y);
@@ -244,7 +252,8 @@ final class Prepare {
                 offer(speed);
             }
         }
-        if (blocks % 10 == 0 && !Double.isNaN(player.seconds())) marks.add(new double[] {seconds(), player.seconds()});
+        double shownAt = blocks % 10 == 0 ? player.seconds() : Double.NaN;
+        if (!Double.isNaN(shownAt)) marks.add(new double[] {seconds(), shownAt});
         muteCheck(zero);
         cover(now, speed);
         hold();
@@ -312,7 +321,7 @@ final class Prepare {
         double got = seconds() - base / (double) RATE, length = player.length(), at = player.seconds();
         boolean knows = length > 30 && !Double.isNaN(at);
         float part = knows ? (float) Math.min(1, at / length) : -1;
-        double speed = player.speed() > 0 ? player.speed() : setSpeed;
+        double told = player.speed(), speed = told > 0 ? told : setSpeed;
         int waiting = waiting() * HOP / RATE / 60;
         String title = knows ? String.format(Locale.JAPAN, "字幕を準備しています　%d%%", Math.round(part * 100))
                 : String.format(Locale.JAPAN, "字幕を準備しています　%d分%02d秒ぶん", (int) got / 60, (int) got % 60);
@@ -478,7 +487,10 @@ final class Prepare {
         double at = player.seconds();
         boolean jumped = !Double.isNaN(at) && !Double.isNaN(before) && Math.abs(at - before) > 2.5;
         // 動画アプリの時計。音で確かめるまでの間も、これで字幕を出す
-        if (blocks % 10 == 0) same = film.isEmpty() || player.film().isEmpty() || film.equals(player.film());
+        if (blocks % 10 == 0) {
+            String now = player.film();
+            same = film.isEmpty() || now.isEmpty() || film.equals(now);
+        }
         double clock = same && player.playing() ? remembered(at) - lag : Double.NaN;
         if (!Double.isNaN(clock) && (jumped || !follower.found() && blocks % 20 == 0)) follower.hint(clock, jumped);
         if (!Double.isNaN(at)) before = at;

@@ -24,6 +24,7 @@ public final class Stretch {
 
     /** @param speed この音の再生速度（2なら、2倍の長さにして返す） */
     public float[] add(float[] chunk, double speed) {
+        speed = Math.max(0.5, speed);
         if (size + chunk.length > in.length) in = Arrays.copyOf(in, Math.max(in.length * 2, size + chunk.length));
         System.arraycopy(chunk, 0, in, size, chunk.length);
         size += chunk.length;

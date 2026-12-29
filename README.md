@@ -92,7 +92,7 @@
 
 空き容量は約600MB必要です。
 
-1. [Releases](../../releases/latest) から `otojimaku-android.apk`（約255MB）を入れる
+1. [Releases](../../releases/latest) から `otojimaku-android.apk`（約270MB）を入れる
    - **スマホ**：ブラウザでダウンロードして開く
    - **TV・パソコンから**：TVの 設定 → システム → デバイス情報 → 「ビルド」を7回押す → 開発者向けオプション → USBデバッグをオン。その後、
      ```
