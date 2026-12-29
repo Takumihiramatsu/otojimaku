@@ -128,6 +128,7 @@ player --ez talk true --ei at 12 --ez play true; sleep 10; shot 21_kept_watch; s
 adb logcat -d -v epoch -s Otojimaku OtojimakuTest OtojimakuPlayer OtojimakuClock > shots/kept.log
 python3 tools/check_sync.py shots/kept.log kept | tee shots/kept.txt
 no_crash
+adb shell am force-stop $PKG; adb shell am force-stop jp.otojimaku.testplayer # 字幕が変わり続けると、画面の文字を読み取れない
 open_app; down 3; key DPAD_CENTER; sleep 1; tap すべて消す; sleep 1; tap 消す; sleep 1
 [ -z "$(adb shell run-as $PKG ls no_backup/captions)" ]
 # 受け取りを禁じているアプリでは、理由を伝えて終わるか
