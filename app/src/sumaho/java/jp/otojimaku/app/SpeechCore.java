@@ -43,7 +43,11 @@ final class SpeechCore implements AutoCloseable {
     private static final int LONG = RATE * 5;        // 長いセリフは、短い息継ぎでも区切る
     private static final int SHORT_PAUSE = RATE * 15 / 100;
     private static final int MAX_SPEECH = RATE * 12;
-    private static final int PAD = RATE * 3 / 10;    // 話す人が替わる所で切った音に足す無音
+    // 認識AIは、出だしの前に静かな間がないと、最初の言葉を落としたり聞き間違えたりする。音の前に無音を足して聞かせる
+    private static final int LEAD = RATE;
+    private static final int TAIL = RATE * 3 / 10;
+    private static final int MISSED = 5;             // 声が0.5秒以上続いているのに文字がない所は、そこだけ聞き直す
+    private static final int BACK = RATE * 15 / 100; // 聞き直す時に、少し手前から聞かせる
     private static final int SNAP = RATE / 5;        // 切る場所を、この範囲でいちばん静かな所に合わせる
 
     private final Vad vad;
@@ -126,7 +130,7 @@ final class SpeechCore implements AutoCloseable {
         if (scenes == null && speaking && !behind && total - lastPartial >= partialEvery && vadPos - quiet - start >= MIN_SPEECH) {
             long from = Math.max(lastEnd, start - BEFORE);
             long began = System.nanoTime();
-            String text = recognize(cut(from, total));
+            String text = recognize(cut(from, total, LEAD, 0));
             // 遅い端末では途中表示の間隔を自動で延ばし、処理が溜まらないようにする
             partialEvery = Math.max(PARTIAL_EVERY, (System.nanoTime() - began) * 2 / (1_000_000_000 / RATE));
             lastPartial = total;
@@ -169,7 +173,7 @@ final class SpeechCore implements AutoCloseable {
             boolean last = i + 1 >= runs.size();
             long b = last ? to : quietest(begin + runs.get(i).to * (long) Cast.GRID);
             long head = i > 0 ? a : begin, tail = last ? end : b;
-            List<Script.Ch> chars = read(a, b, i > 0 ? PAD : 0, last ? 0 : PAD, head);
+            List<Script.Ch> chars = read(a, b, head);
             String text = Script.text(chars);
             int who = i < runs.size() ? runs.get(i).speaker : -1;
             boolean stray = who < 0 && runs.size() > 1 && text.length() <= 2; // 掛け合いの中の、声が分からない切れ端
@@ -178,7 +182,7 @@ final class SpeechCore implements AutoCloseable {
             boolean any = false;
             // 声は聞こえているのに文字が出ていない所は、そこだけ認識し直す（似た声の2人が続けて話すと、片方が抜けることがある）
             if (ok) for (long[] gap : missed(chars, head, tail, begin, levels)) {
-                List<Script.Ch> more = read(gap[0], gap[1], PAD, PAD, gap[0]);
+                List<Script.Ch> more = read(Math.max(a, gap[0] - BACK), gap[1], gap[0]);
                 String said = Script.text(more);
                 if (said.length() < 3 || !SpeechFilter.accept(said, score(gap[0], gap[1]))) continue;
                 List<Script.Ch> before = new ArrayList<>(), after = new ArrayList<>();
@@ -249,13 +253,13 @@ final class SpeechCore implements AutoCloseable {
     }
 
     /** 音の一部を文字にする。@param first 最初の文字を置ける、いちばん早い位置 */
-    private List<Script.Ch> read(long from, long to, int before, int after, long first) {
-        OfflineRecognizerResult r = result(cut(from, to, before, after));
+    private List<Script.Ch> read(long from, long to, long first) {
+        OfflineRecognizerResult r = result(cut(from, to, LEAD, TAIL));
         List<Script.Ch> out = new ArrayList<>();
         String[] tokens = r.getTokens();
         float[] times = r.getTimestamps();
         for (int i = 0; i < tokens.length; i++) {
-            long pos = Math.min(to, Math.max(first, from - before + Math.round(times[i] * RATE)));
+            long pos = Math.min(to, Math.max(first, from - LEAD + Math.round(times[i] * RATE)));
             String t = tokens[i].replace('▁', ' ');
             for (int k = 0; k < t.length(); k += Character.charCount(t.codePointAt(k))) {
                 out.add(new Script.Ch(new String(Character.toChars(t.codePointAt(k))), pos));
@@ -264,7 +268,7 @@ final class SpeechCore implements AutoCloseable {
         return out;
     }
 
-    /** 声が1.3秒以上続いているのに、文字が出ていない区間。 */
+    /** 声が続いているのに、文字が出ていない区間。 */
     private static List<long[]> missed(List<Script.Ch> chars, long from, long to, long begin, float[] levels) {
         List<long[]> out = new ArrayList<>();
         if (levels.length == 0) return out;
@@ -277,7 +281,7 @@ final class SpeechCore implements AutoCloseable {
             for (long p = a; p < b; p += RATE / 10) {
                 if (levels[(int) Math.max(0, Math.min(levels.length - 1, (p - begin) / Cast.GRID))] > loud - 12) voiced++;
             }
-            if (voiced >= 13) out.add(new long[] {a, b});
+            if (voiced >= MISSED) out.add(new long[] {a, b});
         }
         return out;
     }

@@ -9,11 +9,14 @@ const MIN_SPEECH = 4000, MIN_SILENCE = 8000, MAX_SPEECH = RATE * 12;
 const LONG = RATE * 5, SHORT_PAUSE = 2400;       // 長いセリフは、短い息継ぎでも区切る
 const FASTEST = RATE * 0.45;                      // 途中の文字を更新する最短の間隔
 const VAD_ON = 0.35, VAD_OFF = 0.2;
-const PAD = 4800;                                 // 話す人が替わる所で切った音に足す無音
+// 認識AIは、出だしの前に静かな間がないと、最初の言葉を落としたり聞き間違えたりする。音の前に無音を足して聞かせる
+const LEAD = RATE, TAIL = 4800;
+const MISSED = 5;                                 // 声が0.5秒以上続いているのに文字がない所は、そこだけ聞き直す
+const BACK = 2400;                                // 聞き直す時に、少し手前から聞かせる
 const SNAP = 3200;                                // 切る場所を、この範囲でいちばん静かな所に合わせる
 const STEP = 640;                                 // 認識モデルの1コマ（0.04秒）
 
-/** 声が1.3秒以上続いているのに、文字が出ていない区間。voiced: その位置に声があるか */
+/** 声が続いているのに、文字が出ていない区間。voiced: その位置に声があるか */
 function missed(chars, from, to, voiced) {
   const at = [from, ...chars.map((x) => x.pos + RATE * 0.25), to], next = [...chars.map((x) => x.pos), to];
   const out = [];
@@ -21,7 +24,7 @@ function missed(chars, from, to, voiced) {
     const a = i ? at[i] : from;
     let n = 0;
     for (let p = a; p < b; p += RATE / 10) if (voiced(p)) n++;
-    if (n >= 13) out.push([Math.round(a), Math.round(b)]);
+    if (n >= MISSED) out.push([Math.round(a), Math.round(b)]);
   });
   return out;
 }
@@ -91,7 +94,7 @@ export class Speech {
         && this.vadPos - this.quiet - this.start >= MIN_SPEECH) {
       const from = Math.max(this.lastEnd, this.start - BEFORE);
       const began = performance.now();
-      const text = await this.recognize(this.cut(from, this.total));
+      const text = await this.recognize(this.cut(from, this.total, LEAD));
       // 遅いパソコンでは途中表示の間隔を自動で延ばし、処理が溜まらないようにする
       this.partialEvery = Math.max(FASTEST, ((performance.now() - began) / 1000) * RATE * 2);
       this.lastPartial = this.total;
@@ -117,7 +120,7 @@ export class Speech {
     const out = [], loud = [...levels].sort((x, y) => y - x)[Math.floor(levels.length * 0.1)];
     for (let i = 0; i < Math.max(1, runs.length); i++) {
       const a = i ? cuts[i - 1] : from, b = i < cuts.length ? cuts[i] : to;
-      const chars = await this.read(a, b, i ? PAD : 0, i < cuts.length ? PAD : 0, i ? a : start);
+      const chars = await this.read(a, b, i ? a : start);
       const text = chars.map((x) => x.c).join('').trim();
       const who = runs[i]?.who ?? -1, stray = who < 0 && cuts.length && text.length <= 2; // 掛け合いの中の、声が分からない切れ端
       const ok = !stray && acceptSpeech(text, this.score(a, b)), last = i < cuts.length ? b : end;
@@ -125,7 +128,7 @@ export class Speech {
       const pieces = [];
       let rest = ok ? chars : [];
       for (const [x, y] of ok ? missed(chars, i ? a : start, last, (p) => levels[Math.min(levels.length - 1, Math.floor((p - start) / GRID))] > loud - 12) : []) {
-        const more = await this.read(x, y, PAD, PAD, x), said = more.map((q) => q.c).join('').trim();
+        const more = await this.read(Math.max(a, x - BACK), y, x), said = more.map((q) => q.c).join('').trim();
         if (said.length < 3 || !acceptSpeech(said, this.score(x, y))) continue;
         const before = rest.filter((q) => q.pos < x);
         if (before.length) pieces.push({ chars: before, end: x, who });
@@ -143,10 +146,10 @@ export class Speech {
   }
 
   /** 音の一部を文字にする。→ [{c, pos}] first: 最初の文字を置ける、いちばん早い位置 */
-  async read(a, b, before, after, first) {
+  async read(a, b, first) {
     const chars = [];
-    await this.recognize(this.cut(a, b, before, after), (c, step) => {
-      const pos = Math.min(b, Math.max(first, a - before + step * STEP));
+    await this.recognize(this.cut(a, b, LEAD, TAIL), (c, step) => {
+      const pos = Math.min(b, Math.max(first, a - LEAD + step * STEP));
       for (const ch of c) chars.push({ c: ch, pos });
     });
     return chars;
