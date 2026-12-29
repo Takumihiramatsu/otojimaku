@@ -176,7 +176,7 @@ slide('共通','守ることと、まだ確かめていないこと','<div class
  +'</div></div>'+note('<b>最初に試した結果を、Claudeに送ってください</b>TVとスマホの機種名と、8ページの3つのテストの結果です。機種に合わせて、手順とアプリを直します。')
  +'<p class="ref">参考：<a href="https://support.google.com/android/answer/12623953">Androidヘルプ「制限付き設定」</a>　<a href="https://www.androidauthority.com/android-sideloading-rules-developer-verification-global-3737188/">2027年1月からの変更（Android Authority）</a>　<a href="https://www.androidauthority.com/sideloading-apps-on-android-tv-1189896/">TVへのアプリの送り方（Android Authority）</a></p>')
 
-css='''.note:has(.btn),.note:has(.b){line-height:1.85}
+css='''
 @import "node_modules/@fontsource/biz-udpgothic/400.css";@import "node_modules/@fontsource/biz-udpgothic/700.css";@import "node_modules/@fontsource/biz-udgothic/400.css";
 @page{size:1280px 720px;margin:0}*{box-sizing:border-box;margin:0;padding:0}
 :root{--ink:#141B2B;--sub:#4A556B;--line:#CBD3E0;--soft:#EEF2F8;--amber:#FFC94A;--btn:#2A3242}
@@ -197,7 +197,7 @@ h3{font-size:20px;margin-bottom:10px;line-height:1.4}h3:not(:first-child){margin
 .os{display:inline-block;border:1.5px solid #8390A8;border-radius:5px;padding:0 8px;font-size:.92em;line-height:1.55;background:#fff}
 .path i{font-style:normal;color:var(--sub);margin:0 4px}
 code{font-family:"BIZ UDGothic",ui-monospace,"DejaVu Sans Mono",monospace;font-size:.92em;background:var(--soft);padding:1px 6px;border-radius:4px}
-.note{background:var(--soft);border-radius:8px;padding:13px 18px;font-size:17px;line-height:1.55}.note b:first-child{display:block;font-size:18px}.note.warn{background:#FFF1CC}
+.note{background:var(--soft);border-radius:8px;padding:13px 18px;font-size:17px;line-height:1.55}.note:has(.btn){line-height:1.85}.note b:first-child{display:block;font-size:18px}.note.warn{background:#FFF1CC}
 .cols>div>.note{margin-top:16px}.panel{border:1.5px solid var(--line);border-radius:10px;padding:18px 22px}
 .dots{list-style:none;display:grid;gap:9px}.dots li{padding-left:20px;position:relative}.dots li:before{content:"";position:absolute;left:2px;top:11px;width:8px;height:8px;border-radius:50%;background:var(--ink)}
 .sm{font-size:15.5px;line-height:1.55;color:var(--sub);margin-top:10px}p+p{margin-top:8px}.lead{margin-bottom:14px}
