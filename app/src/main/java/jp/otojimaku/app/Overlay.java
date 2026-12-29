@@ -46,7 +46,7 @@ final class Overlay {
     private final LinearLayout bottom;
     private final TextView state;
     private final TextView[] sounds = new TextView[SoundPicker.MAX_LINES];
-    private final TextView[] speech = new TextView[SpeechScreen.MAX_LINES];
+    private final TextView[] speech = new TextView[SpeechScreen.MAX_BURST];
 
     Overlay(Context context, Settings s) {
         this.context = context;

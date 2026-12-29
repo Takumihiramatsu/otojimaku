@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { test } from 'node:test';
 import { Clock, agree, gather, lag, soundCaptions, speechCaptions, splitTurns } from '../lib/captions.js';
+import { Cast, castWhole, hush, unit } from '../lib/turns.js';
 import { SoundPicker, parseSounds } from '../lib/sounds.js';
 
 const R = 16000;
@@ -13,8 +14,12 @@ const chars = (s) => s.split(' ').flatMap((w) => {
 });
 const captions = (s) => {
   const c = chars(s);
-  return speechCaptions([{ chars: c, end: c.at(-1).pos + R * 0.2, seconds: 2, voice: null }], new Clock([])).map((x) => [x.text, +x.start.toFixed(1)]);
+  return speechCaptions([scene(c)], new Clock([])).map((x) => [x.text, +x.start.toFixed(1)]);
 };
+const scene = (c, voices = [], start = c[0].pos) => ({ start, voices, levels: voices.map(() => -20), parts: [{ chars: c, end: c.at(-1).pos + R * 0.2 }] });
+// 声の代わりの数字。'AAAABBBB'の1文字が0.25秒。同じ人でも少しずつ違う
+const voice = (s) => [...s].map((c, i) => unit(Array.from({ length: 32 }, (_, k) => (k === c.charCodeAt(0) - 65 ? 1 : 0) + 0.12 * Math.sin(i * 7.3 + k * 3.1))));
+const told = (scenes) => speechCaptions(scenes, new Clock([])).map((x) => 'ABCDEFGH'[x.speaker] + x.text);
 
 test('早く出た最初の1文字を、本当の話し始めに付ける', () => {
   const [[text, start], ...rest] = captions('か@1 んだのはただの弾じゃねえぞ@8');
@@ -43,6 +48,27 @@ test('文字を失わない', () => {
 test('話す人が替わる「・」で分け、人名の「・」は残す', () => {
   assert.deepEqual(splitTurns(chars('行くぞ・ああ@1')).map((t) => t.map((x) => x.c).join('')), ['行くぞ', 'ああ']);
   assert.equal(splitTurns(chars('レオナルド・ダ・ヴィンチ@1')).length, 1);
+});
+test('間を置かない掛け合いを、話す人ごとに分ける', () => {
+  assert.deepEqual(told([scene(chars('どうするルパン@1 決まってんだろうが@2.5'), voice('AAAAAABBBBBBBB')), scene(chars('やれやれだぜ@6'), voice('AAAAAA'))]),
+    ['Aどうするルパン', 'B決まってんだろうが', 'Aやれやれだぜ']);
+});
+test('同じ人が話し続けている時は分けない', () => {
+  assert.deepEqual(told([scene(chars('どうするんだいこれから@1'), voice('AAAAAAAA'))]), ['Aどうするんだいこれから']);
+});
+test('同じ人の声は、離れた場面でも同じ話者になる', () => {
+  const who = castWhole(['AAAAAABBBBBB', 'CCCCCCCC', 'BBBBBBAAAAAA'].map(voice)).map((r) => r.map((x) => x.who).join(''));
+  assert.deepEqual(who, ['01', '2', '10']);
+});
+test('聞きながらでも、初めての声どうしを分ける', () => {
+  const cast = new Cast();
+  assert.deepEqual(['AAAAAABBBBBB', 'BBBBBBAAAAAA'].map((s) => cast.part(voice(s)).map((x) => `${x.from}-${x.to}:${x.who}`).join(' ')), ['0-6:0 6-12:1', '0-6:1 6-12:0']);
+});
+test('語尾の余韻や息は、別の人のセリフにしない', () => {
+  const runs = [{ from: 0, to: 6, who: 0 }, { from: 6, to: 8, who: -1 }, { from: 8, to: 12, who: 1 }];
+  const show = (...levels) => hush(runs.map((r) => ({ ...r })), levels).map((r) => `${r.from}-${r.to}:${r.who}`).join(' ');
+  assert.equal(show(-20, -20, -20, -20, -20, -20, -40, -38, -22, -20, -20, -20), '0-8:0 8-12:1');
+  assert.equal(show(-20, -20, -20, -20, -20, -20, -24, -22, -22, -20, -20, -20), '0-6:0 6-8:-1 8-12:1');
 });
 test('映像を待たせた後も時刻が合う', () => {
   const a = [];

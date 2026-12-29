@@ -57,7 +57,7 @@ public final class Wire {
         if (f.length != 5) return null;
         try {
             int speaker = Integer.parseInt(f[3]);
-            if (speaker < -1 || speaker >= SpeakerTracker.MAX_SPEAKERS) return null;
+            if (speaker < -1 || speaker >= Cast.MAX_SPEAKERS) return null;
             return new SpeechLine(Long.parseLong(f[1]), f[2].equals("1"), speaker, f[4]);
         } catch (NumberFormatException e) {
             return null;

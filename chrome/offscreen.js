@@ -72,7 +72,7 @@ async function prepare({ send, keep, listen }, { streamId, sense, rate }) {
   const { sound, words, handlers, ready } = workers(true, sense, true, fail);
   await ready;
 
-  const anchors = [], turns = [], frames = [], arrivals = [];
+  const anchors = [], scenes = [], frames = [], arrivals = [];
   let raw = 0, taken = 0, waiting = 0, holding = false, moving = false, ending = false, heard = false, blank = 0;
 
   const loud = new Envelope(RATE / 100);
@@ -109,7 +109,7 @@ async function prepare({ send, keep, listen }, { streamId, sense, rate }) {
   let flushed;
   const done = new Promise((r) => { flushed = r; });
   handlers.words = (d) => {
-    for (const l of d.lines) turns.push(...l.turns);
+    scenes.push(...d.lines.filter((s) => s.parts.some((p) => p.chars.length)));
     if (d.flushed) return flushed();
     waiting--;
     if (holding && waiting <= GO) send({ hold: (holding = false) });
@@ -166,7 +166,7 @@ async function prepare({ send, keep, listen }, { streamId, sense, rate }) {
     const shift = await measure(new Clock(points), stops);
     tab.getTracks().forEach((t) => t.stop());
     const clock = new Clock(points, shift ?? 0);
-    const speech = speechCaptions(turns, clock);
+    const speech = speechCaptions(scenes, clock);
     send({ captions: { speech, sounds: soundCaptions(frames, clock, loud.values, speech) }, shift });
   }
 

@@ -3,13 +3,19 @@ package jp.otojimaku.core;
 import java.util.ArrayList;
 import java.util.List;
 
-/** セリフを何行、いつまで出すかを決める。最新2発話を、読み切れる時間だけ残す。 */
+/**
+ * セリフを何行、いつまで出すかを決める。最新2発話を、読み切れる時間だけ残す。
+ * 掛け合いが一度に届いた時は、読む前に消えないように4発話まで出す。
+ */
 public final class SpeechScreen {
     public static final int MAX_LINES = 2;
+    public static final int MAX_BURST = 4;
+    private static final long BURST = 1500;
 
     private static final class Item {
         SpeechLine line;
         long until;
+        long born;
     }
 
     private final List<Item> items = new ArrayList<>();
@@ -27,8 +33,9 @@ public final class SpeechScreen {
         }
         if (item == null) {
             item = new Item();
+            item.born = now;
             items.add(item);
-            if (items.size() > MAX_LINES) close(0);
+            while (items.size() > MAX_BURST || items.size() > MAX_LINES && now - items.get(0).born > BURST) close(0);
         }
         item.line = line;
         item.until = now + (line.fin ? Math.min(8000, 1800 + 150L * line.text.length()) : 5000);

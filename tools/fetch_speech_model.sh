@@ -26,4 +26,9 @@ T=$C/$M/test_wavs
 ffmpeg -loglevel error -y -i $T/3.wav -i $T/4.wav -i $T/5.wav -filter_complex \
   '[0]aresample=16000,apad=pad_dur=1.2[a];[1]aresample=16000,apad=pad_dur=1.2[b];[2]aresample=16000,apad=pad_dur=2[c];[a][b][c]concat=n=3:v=0:a=1' \
   -ac 1 -ar 16000 -f s16le app/src/androidTestSumaho/assets/speech.pcm </dev/null
+# テスト用：2人が間を置かずに話す掛け合い（A「早くおじいさんに」B「打ち上げの成功率は高い一方」A「あの男の話を聞かせたかった」B「打ち上げ費用がおよそ百億円」）
+ffmpeg -loglevel error -y -i $T/2.wav -i $T/4.wav -filter_complex \
+  '[0]aresample=16000,asplit[p][q];[1]aresample=16000,asplit[r][s];[p]atrim=0.55:2.1,asetpts=N/SR/TB,apad=pad_dur=0.1[a];[r]atrim=1.1:3.75,asetpts=N/SR/TB,apad=pad_dur=0.1[b];
+   [q]atrim=2.25:4.95,asetpts=N/SR/TB,apad=pad_dur=0.1[c];[s]atrim=4.5:6.95,asetpts=N/SR/TB,apad=pad_dur=1.5[d];[a][b][c][d]concat=n=4:v=0:a=1' \
+  -ac 1 -ar 16000 -f s16le app/src/androidTestSumaho/assets/exchange.pcm </dev/null
 ls -l "$A"

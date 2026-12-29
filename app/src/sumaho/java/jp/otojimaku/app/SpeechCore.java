@@ -16,13 +16,13 @@ import com.k2fsa.sherpa.onnx.VadModelConfig;
 import java.util.ArrayList;
 import java.util.List;
 
-import jp.otojimaku.core.SpeakerTracker;
+import jp.otojimaku.core.Cast;
 import jp.otojimaku.core.SpeechFilter;
 import jp.otojimaku.core.SpeechLine;
 
 /**
  * 日本語のセリフを端末内で文字にする。
- * 話している途中から約1秒ごとに文字を出し、話し終わると認識し直して話者を付ける。
+ * 話している途中から約1秒ごとに文字を出し、話し終わると、話す人ごとに区切って認識し直す。
  * 音は直近20秒だけメモリに置き、文字と一緒に捨てる。
  */
 final class SpeechCore implements AutoCloseable {
@@ -41,11 +41,13 @@ final class SpeechCore implements AutoCloseable {
     private static final int LONG = RATE * 5;        // 長いセリフは、短い息継ぎでも区切る
     private static final int SHORT_PAUSE = RATE * 15 / 100;
     private static final int MAX_SPEECH = RATE * 12;
+    private static final int PAD = RATE * 3 / 10;    // 話す人が替わる所で切った音に足す無音
+    private static final int SNAP = RATE / 5;        // 切る場所を、この範囲でいちばん静かな所に合わせる
 
     private final Vad vad;
     private final OfflineRecognizer recognizer;
     private final SpeakerEmbeddingExtractor voice;
-    private final SpeakerTracker speakers = new SpeakerTracker();
+    private final Cast cast = new Cast();
 
     private final float[] ring = new float[KEEP];
     private final float[] scores = new float[KEEP / Classifier.HOP + 1];
@@ -103,7 +105,7 @@ final class SpeechCore implements AutoCloseable {
             window[windowFill++] = v;
             if (windowFill == VAD_WINDOW) {
                 windowFill = 0;
-                step(vad.compute(window.clone()), out);
+                step(vad.compute(window.clone()), behind, out);
             }
         }
         if (speaking && !behind && total - lastPartial >= partialEvery && vadPos - quiet - start >= MIN_SPEECH) {
@@ -118,7 +120,7 @@ final class SpeechCore implements AutoCloseable {
         return out;
     }
 
-    private void step(float voiceProbability, List<SpeechLine> out) {
+    private void step(float voiceProbability, boolean behind, List<SpeechLine> out) {
         vadPos += VAD_WINDOW;
         if (!speaking) {
             if (voiceProbability >= VOICE_ON) {
@@ -132,22 +134,63 @@ final class SpeechCore implements AutoCloseable {
         quiet = voiceProbability < VOICE_OFF ? quiet + VAD_WINDOW : 0;
         long length = vadPos - quiet - start;
         if (quiet >= (length >= LONG ? SHORT_PAUSE : PAUSE) || length >= MAX_SPEECH) {
-            if (length >= MIN_SPEECH) out.add(finish(start, start + length));
+            if (length >= MIN_SPEECH) finish(start, start + length, behind, out);
             speaking = false;
         }
     }
 
-    private SpeechLine finish(long begin, long end) {
+    /** 1つの発話を話す人ごとに分け、1人分ずつ文字にする（まとめて認識すると、2人目のセリフが抜けやすい）。 */
+    private void finish(long begin, long end, boolean behind, List<SpeechLine> out) {
         long from = Math.max(lastEnd, begin - BEFORE);
         long to = Math.min(total, end + AFTER);
         lastEnd = end;
-        float[] audio = cut(from, to);
-        String text = recognize(audio);
-        boolean ok = SpeechFilter.accept(text, score(from, to));
-        String shown = SpeechFilter.tidy(text);
-        float seconds = (end - begin) / (float) RATE;
-        int who = ok && !SpeechFilter.manySpeakers(shown) && SpeakerTracker.longEnough(seconds) ? speakers.assign(voiceOf(audio), seconds) : -1;
-        return new SpeechLine(nextId++, true, who, ok ? shown : "");
+        float[] audio = cut(begin, end);
+        List<Cast.Run> runs = Cast.hush(cast.part(voicesOf(audio, behind)), audio);
+        long a = from;
+        for (int i = 0; i < Math.max(1, runs.size()); i++) {
+            boolean last = i + 1 >= runs.size();
+            long b = last ? to : quietest(begin + runs.get(i).to * (long) Cast.GRID);
+            String text = recognize(cut(a, b, i > 0 ? PAD : 0, last ? 0 : PAD));
+            boolean ok = SpeechFilter.accept(text, score(a, b));
+            int who = ok && i < runs.size() ? runs.get(i).speaker : -1;
+            boolean stray = who < 0 && runs.size() > 1 && text.trim().length() <= 2; // 掛け合いの中の、声が分からない切れ端
+            out.add(new SpeechLine(nextId++, true, who, ok && !stray ? SpeechFilter.tidy(text) : ""));
+            a = b;
+        }
+    }
+
+    /** 話す人が替わる所の近くで、いちばん静かな瞬間。 */
+    private long quietest(long pos) {
+        int step = RATE / 100;
+        float[] x = cut(pos - SNAP - 2 * step, pos + SNAP + 2 * step);
+        double best = Double.MAX_VALUE;
+        long at = pos;
+        for (int i = 0; i + 5 * step <= x.length; i += step) {
+            double sum = 1e-6;
+            for (int k = i; k < i + 5 * step; k++) sum += x[k] * x[k];
+            sum *= 1 + Math.abs(i - SNAP) / (double) SNAP; // 同じ静かさなら、元の位置に近い方
+            if (sum < best) {
+                best = sum;
+                at = pos - SNAP + i + step / 2;
+            }
+        }
+        return at;
+    }
+
+    /** 声の特徴を0.25秒ごとに調べる。処理が遅れている時は、1つおきにして追いつく。 */
+    private float[][] voicesOf(float[] audio, boolean behind) {
+        if (audio.length < RATE / 4) return new float[0][];
+        float[][] out = new float[Math.max(1, (audio.length - Cast.GRID / 2 + Cast.GRID - 1) / Cast.GRID)][];
+        int wide = Math.min(audio.length, Cast.WIDE);
+        for (int i = 0; i < out.length; i++) {
+            if (behind && i % 2 == 1) {
+                out[i] = out[i - 1];
+                continue;
+            }
+            int at = Math.max(0, Math.min(audio.length - wide, i * Cast.GRID + Cast.GRID / 2 - wide / 2));
+            out[i] = voiceOf(java.util.Arrays.copyOfRange(audio, at, at + wide));
+        }
+        return out;
     }
 
     /** この端末で、音の長さに対して認識に何倍の時間がかかるか（0.5なら5秒の音を2.5秒で処理）。 */
@@ -156,8 +199,12 @@ final class SpeechCore implements AutoCloseable {
         java.util.Random r = new java.util.Random(1);
         for (int i = 0; i < noise.length; i++) noise[i] = (r.nextFloat() - 0.5f) * 0.1f;
         recognize(noise); // 1回目は準備の時間が混ざるので捨てる
+        voicesOf(noise, true);
         long began = System.nanoTime();
-        for (int i = 0; i < 3; i++) recognize(noise);
+        for (int i = 0; i < 3; i++) {
+            recognize(noise);
+            voicesOf(noise, true);
+        }
         return (System.nanoTime() - began) / 1e9 / 15;
     }
 
@@ -184,9 +231,15 @@ final class SpeechCore implements AutoCloseable {
     }
 
     private float[] cut(long from, long to) {
+        return cut(from, to, 0, 0);
+    }
+
+    /** 直近の音を取り出す。before, after: 前後に足す無音の長さ */
+    private float[] cut(long from, long to, int before, int after) {
         long a = Math.max(Math.max(0, total - KEEP), from);
-        float[] out = new float[(int) Math.max(0, to - a)];
-        for (int i = 0; i < out.length; i++) out[i] = ring[(int) ((a + i) % KEEP)];
+        int n = (int) Math.max(0, Math.min(to, total) - a);
+        float[] out = new float[before + n + after];
+        for (int i = 0; i < n; i++) out[before + i] = ring[(int) ((a + i) % KEEP)];
         return out;
     }
 

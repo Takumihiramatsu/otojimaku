@@ -25,28 +25,3 @@ export function tidy(text) {
   const parts = text.split(/(?<![ァ-ヶー])・|・(?![ァ-ヶー])/).map((t) => t.trim()).filter(Boolean);
   return { text: parts.length > 1 ? parts.map((t) => '－' + t).join('\n') : parts[0] ?? '', many: parts.length > 1 };
 }
-
-/** 声の特徴が近い発話を同じ話者にまとめる。 */
-export class SpeakerTracker {
-  constructor() { this.sums = []; }
-
-  assign(voice, seconds) {
-    if (seconds < 1) return -1;
-    const dot = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0);
-    const norm = Math.sqrt(dot(voice, voice));
-    if (!norm) return -1;
-    const v = Float32Array.from(voice, (x) => x / norm);
-    let best = -1, bestScore = -1;
-    this.sums.forEach((s, k) => {
-      const score = dot(s, v) / Math.sqrt(dot(s, s));
-      if (score > bestScore) { bestScore = score; best = k; }
-    });
-    if (best >= 0 && bestScore >= 0.4) {
-      const s = this.sums[best];
-      for (let i = 0; i < v.length; i++) s[i] += v[i];
-      return best;
-    }
-    if (seconds < 1.5 || this.sums.length >= MAX_SPEAKERS) return -1;
-    return this.sums.push(v) - 1;
-  }
-}

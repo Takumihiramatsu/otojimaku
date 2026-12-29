@@ -9,7 +9,7 @@ android {
         minSdk 26
         targetSdk 34
         versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int)
-        versionName "1.7.${System.getenv('GITHUB_RUN_NUMBER') ?: '0'}"
+        versionName "1.8.${System.getenv('GITHUB_RUN_NUMBER') ?: '0'}"
     }
     signingConfigs {
         // 個人のTVに入れるための固定鍵。上書き更新できるように毎回同じ鍵で署名する。

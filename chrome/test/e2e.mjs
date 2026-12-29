@@ -84,6 +84,8 @@ try {
   for (const w of ['ヤンバルクイナ', '十八歳', '打ち上げ', '看板']) check('セリフ: ' + w, all.includes(w));
   check('話している途中の表示', [...speech].some((s) => s.endsWith('…')));
   check('話者の表示', /話者A/.test(all));
+  const by = (w) => /^話者(.)/.exec([...speech].find((s) => s.includes(w) && !s.endsWith('…')) ?? '')?.[1];
+  check('掛け合いを話す人ごとに分ける', by('おじいさん') && by('およそ百億円') && by('おじいさん') !== by('およそ百億円'), by('おじいさん') + by('およそ百億円'));
   check('処理が追いついている', ![...states].some((s) => s.includes('追いつかず')));
 
   // 全画面でも手前に出るか

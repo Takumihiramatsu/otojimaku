@@ -167,22 +167,57 @@ public class CoreTest {
     @Test
     public void onlyTwoSpeechLinesAndNoiseIsRemoved() {
         SpeechScreen s = new SpeechScreen();
-        for (int i = 1; i <= 3; i++) s.update(new SpeechLine(i, true, 0, "発話" + i), 0);
-        assertEquals(2, s.visible(1).size());
-        assertEquals("発話2", s.visible(1).get(0).text);
-        s.update(new SpeechLine(9, false, -1, "うん"), 1);
-        s.update(new SpeechLine(9, true, -1, ""), 2);
-        for (SpeechLine l : s.visible(3)) assertTrue(l.id != 9);
+        for (int i = 1; i <= 3; i++) s.update(new SpeechLine(i, true, 0, "発話" + i), i * 1000);
+        assertEquals(2, s.visible(3000).size());
+        assertEquals("発話2", s.visible(3000).get(0).text);
+        s.update(new SpeechLine(9, false, -1, "うん"), 3001);
+        s.update(new SpeechLine(9, true, -1, ""), 3002);
+        for (SpeechLine l : s.visible(3003)) assertTrue(l.id != 9);
     }
 
     @Test
-    public void similarVoicesGetTheSameSpeaker() {
-        SpeakerTracker t = new SpeakerTracker();
-        assertEquals(0, t.assign(new float[] {1, 0.1f, 0}, 2f));
-        assertEquals(1, t.assign(new float[] {0, 1, 0.2f}, 2f));
-        assertEquals(0, t.assign(new float[] {3, 0.5f, 0.1f}, 1.2f));
-        assertEquals(-1, t.assign(new float[] {0, 0, 1}, 1.2f)); // 短いと新しい話者にしない
-        assertEquals(-1, t.assign(new float[] {1, 0, 0}, 0.5f));
+    public void quickExchangeIsNotLost() {
+        SpeechScreen s = new SpeechScreen();
+        for (int i = 1; i <= 4; i++) s.update(new SpeechLine(i, true, i % 2, "発話" + i), 10);
+        assertEquals(4, s.visible(11).size());
+        s.update(new SpeechLine(5, true, 0, "次の発話"), 2000);
+        assertEquals(2, s.visible(2001).size());
+    }
+
+    /** 声の代わりの数字。1文字が0.25秒。同じ人でも少しずつ違う（chrome/test/unit.mjsと同じ）。 */
+    private static float[][] voices(String who) {
+        float[][] v = new float[who.length()][32];
+        for (int i = 0; i < v.length; i++) for (int k = 0; k < 32; k++) {
+            v[i][k] = (k == who.charAt(i) - 'A' ? 1 : 0) + 0.12f * (float) Math.sin(i * 7.3 + k * 3.1);
+        }
+        return v;
+    }
+
+    private static String cast(Cast cast, String who) {
+        StringBuilder b = new StringBuilder();
+        for (Cast.Run r : cast.part(voices(who))) b.append(r.from).append('-').append(r.to).append(':').append(r.speaker).append(' ');
+        return b.toString().trim();
+    }
+
+    @Test
+    public void quickExchangeIsSplitBySpeaker() {
+        Cast cast = new Cast();
+        assertEquals("0-6:0 6-12:1", cast(cast, "AAAAAABBBBBB"));
+        assertEquals("0-6:1 6-12:0", cast(cast, "BBBBBBAAAAAA"));
+        assertEquals("0-8:2", cast(cast, "CCCCCCCC"));
+        assertEquals("0-8:0", cast(cast, "AAAAAAAA"));
+        assertEquals("", cast(cast, ""));
+    }
+
+    @Test
+    public void breathAfterALineIsNotAnotherSpeaker() {
+        List<Cast.Run> runs = new Cast().part(voices("AAAAAACCBBBBBB"));
+        float[] audio = new float[14 * Cast.GRID];
+        for (int i = 0; i < audio.length; i++) audio[i] = (i / Cast.GRID == 6 || i / Cast.GRID == 7 ? 0.002f : 0.1f) * (i % 2 == 0 ? 1 : -1);
+        List<Cast.Run> kept = Cast.hush(runs, audio);
+        assertEquals(2, kept.size());
+        assertEquals(14, kept.get(1).to);
+        assertEquals(kept.get(0).to, kept.get(1).from);
     }
 
     @Test

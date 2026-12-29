@@ -1,5 +1,6 @@
 package jp.otojimaku.app;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
@@ -11,6 +12,9 @@ import org.junit.Test;
 
 import java.io.DataInputStream;
 import java.io.EOFException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 
 import jp.otojimaku.core.SpeechFilter;
 import jp.otojimaku.core.SpeechLine;
@@ -62,5 +66,31 @@ public class RealSpeechTest {
             assertTrue(word + " がない: " + text, text.contains(word));
         }
         assertTrue("途中の表示が出ていない", partial > 0);
+    }
+
+    /** 2人が間を置かずに話しても、話す人ごとに分かれ、どちらのセリフも抜けない。 */
+    @Test
+    public void quickExchangeIsSplitBySpeaker() throws Exception {
+        Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        Context test = InstrumentationRegistry.getInstrumentation().getContext();
+        List<SpeechLine> lines = new ArrayList<>();
+        try (SpeechCore core = new SpeechCore(app); DataInputStream in = new DataInputStream(test.getAssets().open("exchange.pcm"))) {
+            byte[] bytes = new byte[in.available()];
+            in.readFully(bytes);
+            float[] all = new float[Classifier.RATE + bytes.length / 2 + Classifier.RATE];
+            for (int i = 0; i < bytes.length / 2; i++) all[Classifier.RATE + i] = (short) ((bytes[2 * i] & 0xff) | (bytes[2 * i + 1] << 8)) / 32768f;
+            for (int i = 0; i + Classifier.HOP <= all.length; i += Classifier.HOP) {
+                for (SpeechLine l : core.accept(Arrays.copyOfRange(all, i, i + Classifier.HOP), 1, false)) if (l.fin) lines.add(l);
+            }
+        }
+        StringBuilder got = new StringBuilder();
+        for (SpeechLine l : lines) got.append(l.speakerName()).append(l.text).append(' ');
+        Log.i("RealSpeechTest", "掛け合い " + got);
+        String[] words = {"おじいさん", "成功率は高い", "あの男の話", "およそ百億円"};
+        assertEquals(got.toString(), words.length, lines.size());
+        for (int i = 0; i < words.length; i++) {
+            assertTrue(words[i] + " がない: " + got, lines.get(i).text.contains(words[i]));
+            assertEquals(got.toString(), i % 2 == 0 ? "A" : "B", lines.get(i).speakerName());
+        }
     }
 }
