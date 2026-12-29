@@ -20,7 +20,9 @@ final class Player {
     private MediaController controller;
     private long rawAt = -1;      // 最後に知らされた位置と、その時刻
     private long rawTime;
-    private double measured;      // 位置の進み方から求めた速さ。0なら不明
+    private long playingSince = -1;
+    private double candidate;     // 位置の進み方から求めた、直近の速さ
+    private double measured;      // 2回続けて同じだった速さ。0なら不明
 
     Player(Context context) {
         this.context = context;
@@ -43,23 +45,30 @@ final class Player {
             if (playing || same && found == null) found = c;
         }
         if (found == null || controller == null || !found.getSessionToken().equals(controller.getSessionToken())) {
-            rawAt = -1;
-            measured = 0;
+            rawAt = playingSince = -1;
+            measured = candidate = 0;
         }
         controller = found;
         PlaybackState s = state();
         if (s == null) return;
         if (s.getState() != PlaybackState.STATE_PLAYING) {
-            rawAt = -1;
+            rawAt = playingSince = -1;
             return;
         }
-        long at = s.getPosition(), time = s.getLastPositionUpdateTime();
+        long at = s.getPosition(), time = s.getLastPositionUpdateTime(), now = SystemClock.elapsedRealtime();
+        if (playingSince < 0 || at < rawAt) { // 再生や移動の直後は、位置が遅れて進み始めるので測らない
+            playingSince = now;
+            rawAt = -1;
+        }
+        if (now - playingSince < 2000) return;
         if (rawAt >= 0 && time - rawTime >= 3000) {
             double r = (at - rawAt) / (double) (time - rawTime);
             // 位置が飛んでいなければ、速さの申告が正しいかを確かめられる
-            measured = r > 0.4 && r < 3.2 ? r : 0;
+            if (r <= 0.4 || r >= 3.2) r = 0;
+            measured = r > 0 && Math.abs(r - candidate) < 0.06 ? r : 0;
+            candidate = r;
         }
-        if (rawAt < 0 || time - rawTime >= 3000 || at < rawAt) {
+        if (rawAt < 0 || time - rawTime >= 3000) {
             rawAt = at;
             rawTime = time;
         }
