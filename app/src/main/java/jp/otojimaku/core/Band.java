@@ -34,6 +34,13 @@ public final class Band {
     public int trend() { return opaque(light ? 0x444444 : 0xCCCCCC); }
     public int speaker(int n) { return n < 0 ? text() : opaque((light ? ON_LIGHT : ON_DARK)[n % ON_DARK.length]); }
 
+    /** 選ぶ画面に出す、それぞれの色。 */
+    public static int[] fills() {
+        int[] c = new int[COLORS.length];
+        for (int i = 0; i < c.length; i++) c[i] = opaque(COLORS[i]);
+        return c;
+    }
+
     /** 文字の縁取り。帯が薄い時も、明るい場面と暗い場面の両方で読めるようにする。 */
     public int edge() { return opaque(light ? 0xFFFFFF : 0x000000); }
 

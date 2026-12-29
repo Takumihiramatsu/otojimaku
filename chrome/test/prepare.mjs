@@ -211,10 +211,12 @@ try {
         chrome.tabs.query = () => query({ url: u + '*' });
       }, url);
       await popup.goto(`chrome-extension://${id}/popup.html`);
-      await popup.waitForSelector('#kept:not([hidden])');
-      await popup.click('summary');
+      await popup.waitForSelector('#shelf:not([hidden])');
+      await popup.click('#shelf summary');
+      await popup.click('#looks summary');
       await popup.screenshot({ path: shots + '/7_popup_kept.png' });
       check('ボタンの画面に、残した字幕が出る', (await popup.textContent('#shelf')).includes('テスト動画') && (await popup.inputValue('#keep')) === '1', await popup.textContent('#kept'));
+      check('見ている間は、止める・合わせるボタンが最初に出る', await popup.isVisible('#stop') && await popup.isVisible('#timing') && await popup.isHidden('#prepare'), await popup.textContent('#doing'));
       // 帯の色と透過：再生中の字幕と見本が、すぐに変わる
       const bandOf = (p, inPage) => p.evaluate((inPage) => {
         const root = inPage ? [...document.documentElement.children].find((e) => e.shadowRoot).shadowRoot : document.getElementById('look');
@@ -235,9 +237,20 @@ try {
         await page.screenshot({ path: `${shots}/8_band_${name}.png` });
         await popup.screenshot({ path: `${shots}/8_popup_${name}.png` });
       }
+      await popup.selectOption('#size', '3');
+      await popup.selectOption('#place', '1');
+      await popup.click('#timing [data-step="1"]');
+      await page.waitForTimeout(300);
+      const big = await page.evaluate(() => {
+        const h = [...document.documentElement.children].find((e) => e.shadowRoot), r = [...h.shadowRoot.querySelectorAll('.bottom .row')][0];
+        return { size: parseFloat(getComputedStyle(r).fontSize) / innerWidth, side: getComputedStyle(h.shadowRoot.querySelector('.top')).alignItems };
+      });
+      check('文字の大きさと場所も、すぐ変わる', Math.abs(big.size - 0.039) < 0.002 && big.side.endsWith('end'), JSON.stringify(big));
+      check('タイミングを0.1秒ずつ変えられる', (await popup.textContent('#timing .nudge')) === '0.1秒 遅く');
+      await popup.screenshot({ path: shots + '/8_popup_watch.png', fullPage: true });
       await popup.click('#forget');
       await popup.waitForSelector('#shelf', { state: 'hidden' });
-      check('残した字幕を消せる', (await sw.evaluate(async () => Object.keys(await chrome.storage.local.get(null)))).every((k) => !k.startsWith('kept:')) && await popup.isHidden('#kept'));
+      check('残した字幕を消せる', (await sw.evaluate(async () => Object.keys(await chrome.storage.local.get(null)))).every((k) => !k.startsWith('kept:')) && await popup.evaluate(() => document.getElementById('kept').hidden));
       await popup.close();
       await tell('stop');
       await run('kept');

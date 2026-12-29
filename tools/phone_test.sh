@@ -5,7 +5,7 @@ PKG=jp.otojimaku.app
 mkdir -p shots; exec > >(tee shots/test.log) 2>&1
 ui() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1 || true; adb shell cat /sdcard/u.xml; }
 shot() { adb exec-out screencap -p > "shots/$1.png"; }
-at() { ui | tr '>' '\n' | grep -E "(text|content-desc)=\"$1\"" | grep -o 'bounds="[^"]*"' | tail -1 | grep -o '[0-9]*' | tr '\n' ' ' || true; }
+at() { ui | tr '>' '\n' | grep -E "(text|content-desc)=\"(✓ )?$1\"" | grep -o 'bounds="[^"]*"' | tail -1 | grep -o '[0-9]*' | tr '\n' ' ' || true; }
 tap() { # 文字がぴったり合う所を押す（正規表現）
   local p='' i
   for i in 1 2 3 4 5 6 7 8; do p=$(at "$1"); [ -n "$p" ] && break; sleep 1; done
@@ -27,7 +27,7 @@ adb logcat -c
 
 # 1) 重ねて表示：断られる → 案内 → 解除 → オン → 表示テストが始まる
 home; shot 01_home
-tap '表示テスト（約20秒）'; shot 02_ask
+tap 準備と確認; shot 01_check; tap '1　字幕を動画に重ねる'; shot 02_ask
 tap '設定を開く'; shot 03_list
 back; see 'まだオンになっていません'; shot 04_not_yet          # 何もせずに戻った時
 tap '出ていない'; tap '設定を開く'
@@ -46,18 +46,20 @@ adb shell dumpsys activity services $PKG | grep -q "isForeground=true"
 sleep 22
 
 # 2) 通知へのアクセス：解除した後なので、すぐにオンにできる
-home; tap '先に字幕化して見る（おすすめ）'; shot 15_listener_ask
+home; tap 先に字幕化して見る; shot 15_listener_ask
 tap '設定を開く'; shot 16_listener
 tap '通知へのアクセスを許可'; shot 17_listener_confirm
 tap '許可'; shot 18_listener_on
 back; sleep 2; shot 19_projection
 back
 
-# 3) 帯の色と透過
-home; for i in 1 2 3; do adb shell input swipe 500 2000 500 500 300; done; sleep 1; shot 20_settings
-tap '字幕の帯： 黒・透過50%'; shot 21_band
-tap '白'; shot 22_white; tap '紺'; tap '濃くする'; tap '濃くする'; tap '濃くする'; tap '濃くする'; see '紺・透過20%'; shot 23_navy
-tap '黒'; for i in 1 2 3; do tap '薄くする'; done; see '黒・透過50%'; tap '閉じる'
-home; tap '表示テスト（約20秒）'; sleep 4; shot 24_demo_app
+# 3) 画面と、字幕の見た目
+home; tap ほかの見方; shot 20_other; back
+tap 設定; shot 20_tune; tap '＋ 遅く'; tap '＋ 遅く'; see '0.2秒 遅く'; shot 21_shift; tap '− 早く'; tap '− 早く'; see 自動のまま; back
+tap 字幕の見た目; shot 21_look
+tap 白; shot 22_white; tap 紺; tap '− 濃く'; tap '− 濃く'; tap '− 濃く'; tap '− 濃く'; see '20%'; tap 大; tap 右上; shot 23_navy
+tap 黒; for i in 1 2 3; do tap '＋ 薄く'; done; see '50%'; tap 中; tap 左上; back
+home; tap 準備と確認; tap 補聴器とスピーカー; shot 24_sound; back
+tap '1　字幕を動画に重ねる'; sleep 4; shot 24_demo_app
 adb shell am start -W -a android.settings.SETTINGS; sleep 3; shot 25_demo_light
 adb logcat -d > shots/logcat.txt; ! grep -E "FATAL EXCEPTION|開始できませんでした" shots/logcat.txt

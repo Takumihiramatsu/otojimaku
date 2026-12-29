@@ -55,6 +55,11 @@ public final class CaptionService extends Service {
     static final String DATA = "data";
 
     static volatile String status = "停止中";
+    /** 動いている方法。止まっていれば0 */
+    static volatile int mode;
+    private final android.content.SharedPreferences.OnSharedPreferenceChangeListener looks = (p, key) -> {
+        if ("size".equals(key) || "place".equals(key)) rebuild();
+    };
 
     private static final int NOTE_ID = 1;
     private static final long NET_TIMEOUT_MS = 2500;
@@ -95,6 +100,7 @@ public final class CaptionService extends Service {
     public void onCreate() {
         super.onCreate();
         settings = new Settings(this);
+        settings.watch(looks);
         try {
             dict = SoundJudge.dictionary(this);
         } catch (IOException e) {
@@ -104,7 +110,7 @@ public final class CaptionService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        int mode = intent == null ? 0 : intent.getIntExtra(MODE, 0);
+        mode = intent == null ? 0 : intent.getIntExtra(MODE, 0);
         if (mode == 0) {
             stopSelf();
             return START_NOT_STICKY;
@@ -440,10 +446,16 @@ public final class CaptionService extends Service {
     @Override
     public void onConfigurationChanged(Configuration c) {
         super.onConfigurationChanged(c);
+        rebuild(); // スマホの縦横が変わったら、画面の幅に合わせて作り直す
+    }
+
+    /** 画面の幅や、文字の大きさ・場所に合わせて作り直す。出ている字幕はそのまま残す。 */
+    private void rebuild() {
         if (overlay == null) return;
-        overlay.remove(); // スマホの縦横が変わったら、画面の幅に合わせて作り直す
+        Overlay old = overlay;
+        old.remove();
         overlay = new Overlay(this, settings);
-        overlay.state(banner);
+        overlay.copy(old);
     }
 
     private void onUi(int id, Runnable r) {
@@ -458,7 +470,9 @@ public final class CaptionService extends Service {
         nm.createNotificationChannel(new NotificationChannel("run", "動作中", NotificationManager.IMPORTANCE_LOW));
         Notification n = new Notification.Builder(this, "run")
                 .setContentTitle("おとじまく 動作中")
-                .setContentText("音声は保存していません")
+                .setContentText("押すと操作の画面が開きます。音声は保存していません")
+                .addAction(new Notification.Action.Builder(null, "停止する", PendingIntent.getService(this, 1,
+                        new Intent(this, CaptionService.class).putExtra(MODE, 0), PendingIntent.FLAG_IMMUTABLE)).build())
                 .setSmallIcon(android.R.drawable.ic_btn_speak_now)
                 .setContentIntent(PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class),
                         PendingIntent.FLAG_IMMUTABLE))
@@ -505,6 +519,8 @@ public final class CaptionService extends Service {
     @Override
     public void onDestroy() {
         stopWork();
+        settings.unwatch(looks);
+        mode = 0;
         if (!status.startsWith("表示テストが")) status = "停止中";
         super.onDestroy();
     }

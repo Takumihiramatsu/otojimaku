@@ -43,7 +43,10 @@ public final class ProbeService extends Service {
     static final String CODE = "code";
     static final String DATA = "data";
     static final int SECONDS = 90;
+    /** 調べている間はtrue */
+    static volatile boolean busy;
     private static final String CHANNEL = "probe";
+    private static final boolean CAPTURE = android.os.Build.VERSION.SDK_INT >= 29;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private volatile boolean running;
@@ -71,14 +74,17 @@ public final class ProbeService extends Service {
         if (i == null || running) return START_NOT_STICKY;
         NotificationManager nm = getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel(CHANNEL, "調査", NotificationManager.IMPORTANCE_LOW));
-        startForeground(2, new Notification.Builder(this, CHANNEL).setSmallIcon(R.mipmap.ic_launcher)
-                .setContentTitle("おとじまく：調査中").build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
-        running = true;
+        Notification n = new Notification.Builder(this, CHANNEL).setSmallIcon(R.mipmap.ic_launcher).setContentTitle("おとじまく：調査中").build();
+        if (CAPTURE) startForeground(2, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
+        else startForeground(2, n);
+        running = busy = true;
         began = SystemClock.elapsedRealtime();
-        projection = getSystemService(MediaProjectionManager.class)
-                .getMediaProjection(i.getIntExtra(CODE, 0), i.getParcelableExtra(DATA));
         showOverlay();
-        new Thread(this::listen, "Probe").start();
+        if (CAPTURE) { // Android 9までは、再生位置だけを調べる
+            projection = getSystemService(MediaProjectionManager.class)
+                    .getMediaProjection(i.getIntExtra(CODE, 0), i.getParcelableExtra(DATA));
+            new Thread(this::listen, "Probe").start();
+        }
         ui.post(tick);
         return START_NOT_STICKY;
     }
@@ -126,7 +132,7 @@ public final class ProbeService extends Service {
             before = now;
             readPosition();
             int left = SECONDS - (int) ((SystemClock.elapsedRealtime() - began) / 1000);
-            boolean enough = active >= 20 && (heardWhileActive >= 5 || active >= 40) && (moved >= 5 || active >= 40);
+            boolean enough = active >= 20 && (!CAPTURE || heardWhileActive >= 5 || active >= 40) && (moved >= 5 || active >= 40);
             if (left <= 0 || enough) {
                 finish();
                 return;
@@ -163,6 +169,7 @@ public final class ProbeService extends Service {
     }
 
     private String sound(boolean end) {
+        if (!CAPTURE) return "受け取れない（Android 10から。この端末は" + android.os.Build.VERSION.RELEASE + "）";
         if (heardWhileActive >= 3) return "受け取れる";
         if (!recordError.isEmpty()) return "受け取れない（" + recordError + "）";
         if (active >= 10) return end ? "受け取れない（再生中なのに無音）" : "まだ無音";
@@ -190,7 +197,7 @@ public final class ProbeService extends Service {
     }
 
     private void stopWork() {
-        running = false;
+        running = busy = false;
         ui.removeCallbacks(tick);
         if (projection != null) projection.stop();
         projection = null;

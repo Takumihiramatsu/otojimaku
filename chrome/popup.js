@@ -1,46 +1,55 @@
 const $ = (id) => document.getElementById(id);
-const LATER = '次に開始した時から変わります。';
+const LATER = '次に始めた時から変わります。', NOW = 'すぐに変わります。';
 const current = chrome.tabs.query({ active: true, currentWindow: true }).then(([t]) => t);
+$('ver').textContent = '版 ' + chrome.runtime.getManifest().version;
 
-for (let i = 15; i >= -15; i--) {
-  $('nudge').add(new Option(i ? `${Math.abs(i / 10).toFixed(1)}秒 ${i > 0 ? '遅く' : '早く'}` : '自動のまま', i / 10));
-}
+// 字幕のタイミング。0.1秒ずつ、見ながら合わせる
 chrome.storage.local.get({ nudge: 0 }).then(({ nudge }) => {
-  $('nudge').value = nudge;
-  $('nudge').addEventListener('change', () => {
-    chrome.storage.local.set({ nudge: +$('nudge').value });
-    $('note').textContent = 'すぐに変わります。「先に字幕化して見る」で使います。';
+  const show = () => document.querySelectorAll('.nudge').forEach((o) => {
+    o.value = nudge ? `${Math.abs(nudge).toFixed(1)}秒 ${nudge > 0 ? '遅く' : '早く'}` : '自動のまま';
   });
+  show();
+  document.querySelectorAll('[data-step]').forEach((b) => b.addEventListener('click', () => {
+    nudge = Math.max(-1.5, Math.min(1.5, Math.round(nudge * 10 + +b.dataset.step) / 10));
+    chrome.storage.local.set({ nudge });
+    show();
+  }));
 });
 
-chrome.storage.local.get({ size: 1, place: 0, sense: 1, from: 'start', keep: 0 }).then((s) => {
+chrome.storage.local.get({ sense: 1, from: 'start', keep: 0 }).then((s) => {
   for (const k of Object.keys(s)) {
     $(k).value = s[k];
     $(k).addEventListener('change', () => {
       chrome.storage.local.set({ [k]: k === 'from' ? $(k).value : +$(k).value });
       $('note').textContent = k === 'keep' && $(k).value === '1'
         ? '次に作る字幕から、文字と時刻だけを残します。音声と映像は残しません。自分で見る時だけに使い、人には渡さないでください。' : LATER;
+      tuned();
     });
   }
+  tuned();
 });
+const tuned = () => { $('tune').querySelector('.val').textContent = $('keep').value === '1' ? '字幕を残す' : ''; };
 
-// 帯の色と透過。見本と、再生中の字幕がすぐに変わる
+// 字幕の見た目。見本と、再生中の字幕がすぐに変わる
 document.head.append(Object.assign(document.createElement('style'), { textContent: otoBand.CSS }));
 otoBand.COLORS.forEach(([name], i) => $('bandColor').add(new Option(name, i)));
-chrome.storage.local.get(otoBand.DEFAULT).then((s) => {
-  $('bandColor').value = s.bandColor;
-  $('bandClear').value = s.bandClear;
+chrome.storage.local.get({ size: 1, place: 0, ...otoBand.DEFAULT }).then((s) => {
+  const keys = ['size', 'place', 'bandColor', 'bandClear'];
+  for (const k of keys) $(k).value = s[k];
   const show = () => {
-    const now = { bandColor: +$('bandColor').value, bandClear: +$('bandClear').value };
+    const now = Object.fromEntries(keys.map((k) => [k, +$(k).value]));
     otoBand.paint($('look'), now);
+    $('look').style.fontSize = [13, 15, 18, 21][now.size] + 'px';
+    $('look').firstElementChild.style.alignSelf = ['flex-start', 'flex-end', 'center'][now.place];
     $('percent').value = now.bandClear + '%';
+    $('looks').querySelector('.val').textContent = `${$('size').selectedOptions[0].text}・${$('bandColor').selectedOptions[0].text}${now.bandClear}%`;
     return now;
   };
   show();
-  for (const k of ['bandColor', 'bandClear']) {
+  for (const k of keys) {
     $(k).addEventListener('input', () => {
       chrome.storage.local.set(show());
-      $('note').textContent = 'すぐに変わります。0%は透けない、100%は帯なしです。';
+      $('note').textContent = NOW;
     });
   }
 });
@@ -59,7 +68,7 @@ async function shelf() {
     $('kept').querySelector('small').textContent = `待ち時間なし。${part}${day(here.made)}に作成`;
   }
   $('shelf').hidden = !all.length;
-  $('shelf').querySelector('summary').textContent = `残した字幕（${all.length}作品）`;
+  $('shelf').querySelector('.val').textContent = `${all.length}作品`;
   $('shelf').querySelector('ul').replaceChildren(...all.map((e) => {
     const li = document.createElement('li'), b = document.createElement('button');
     b.textContent = '消す';
@@ -91,11 +100,15 @@ Promise.all([navigator.mediaDevices.enumerateDevices(), chrome.storage.local.get
   });
 });
 
-// 字幕を準備している間は、途中で切り上げるボタンを出す
+// 動いている間は、今していることと、止める・合わせるボタンを最初に出す
+const DOING = { prepare: '字幕を準備しています', watch: '字幕を、映像に合わせて出しています', live: '聞きながら、字幕を出しています', error: '止まっています。画面の案内を見てください' };
 current.then((tab) => chrome.tabs.sendMessage(tab.id, { cmd: 'status' })).then((r) => {
-  $('finish').hidden = !r?.preparing;
-  $('prepare').hidden = !!r?.preparing;
-  if (r?.preparing) $('kept').disabled = true;
+  if (!r?.doing) return;
+  $('now').hidden = false;
+  $('start').hidden = true;
+  $('doing').textContent = DOING[r.doing];
+  $('timing').hidden = r.doing !== 'watch';
+  $('finish').hidden = r.doing !== 'prepare';
 }).catch(() => {});
 
 async function start(mode) {
@@ -106,7 +119,7 @@ async function start(mode) {
       return;
     }
   }
-  $('note').textContent = '開始しています…';
+  $('note').textContent = '始めています…';
   const r = await chrome.runtime.sendMessage({ cmd: 'start', tabId: (await current).id, mode });
   if (r.ok) window.close();
   else $('note').textContent = 'このページでは使えません。動画のページを開いてから押してください。';

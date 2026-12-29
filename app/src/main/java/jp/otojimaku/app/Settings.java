@@ -17,9 +17,7 @@ final class Settings {
     /** 先に字幕化する時の再生速度。2.0倍では話者の区別が大きく落ちるので、1.8倍までにする。 */
     static final String[] RATES = {"1.8倍", "1.6倍", "1.4倍", "1.0倍"};
     static final double[] RATE_VALUES = {1.8, 1.6, 1.4, 1.0};
-    static final String[] NUDGES = {"自動のまま", "0.2秒遅く", "0.4秒遅く", "0.4秒早く", "0.2秒早く"};
-    static final String[] KEEPS = {"見終わったら消す", "この端末に残す"};
-    private static final double[] NUDGE_VALUES = {0, 0.2, 0.4, -0.4, -0.2};
+    private static final int[] OLD_SHIFT = {0, 2, 4, -4, -2}; // v1.12までの設定
 
     private final SharedPreferences p;
 
@@ -33,8 +31,10 @@ final class Settings {
     int rate() { return p.getInt("rate", 0); }
     int keepChoice() { return p.getInt("keep", 0); }
     boolean keep() { return keepChoice() == 1; }
-    int nudge() { return p.getInt("nudge", 0); }
-    double nudgeSeconds() { return NUDGE_VALUES[nudge()]; }
+    /** 字幕のタイミング（0.1秒単位）。正の数は遅く */
+    int shift() { return p.getInt("shift", OLD_SHIFT[p.getInt("nudge", 0)]); }
+    void saveShift(int n) { save("shift", Math.max(-15, Math.min(15, n))); }
+    double shiftSeconds() { return shift() / 10.0; }
     Band band() { return new Band(bandColor(), bandClear()); }
     int bandColor() { return p.getInt("bandColor", 0); }
     int bandClear() { return p.getInt("bandClear", Band.USUAL); }
@@ -42,7 +42,22 @@ final class Settings {
     /** 帯の設定が変わった時に知らせる。 */
     void watch(SharedPreferences.OnSharedPreferenceChangeListener l) { p.registerOnSharedPreferenceChangeListener(l); }
     void unwatch(SharedPreferences.OnSharedPreferenceChangeListener l) { p.unregisterOnSharedPreferenceChangeListener(l); }
-    void next(String key, int current, int count) { p.edit().putInt(key, (current + 1) % count).apply(); }
+    void save(String key, int n) { p.edit().putInt(key, n).apply(); }
+    boolean flag(String key) { return p.getBoolean(key, false); }
+    void set(String key) { p.edit().putBoolean(key, true).apply(); }
+
+    /** 補聴器とスピーカーを確かめた結果。 */
+    String soundCheck() { return p.getString("soundCheck", ""); }
+    int heard() { return p.getInt("heard", -1); }
+    void saveSound(int heard, String text) { p.edit().putInt("heard", heard).putString("soundCheck", text).apply(); }
+
+    /** 速さを測った結果。 */
+    String speed() { return p.getString("speed", ""); }
+    void saveSpeed(String text) { p.edit().putString("speed", text).apply(); }
+
+    /** 続けて開く動画アプリ。決めていない時はnull、開かない時は空文字 */
+    String videoApp() { return p.getString("videoApp", null); }
+    void saveVideoApp(String pkg) { p.edit().putString("videoApp", pkg).apply(); }
 
     /** TV側の合言葉（初回に自動生成）。 */
     String myCode() {

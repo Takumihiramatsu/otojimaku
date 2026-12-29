@@ -135,6 +135,13 @@ final class Overlay {
         set(state, text.isEmpty() ? null : speech(band, -1, "", "おとじまく：" + text));
     }
 
+    /** 出ている字幕を引き継ぐ。 */
+    void copy(Overlay old) {
+        state(old.lastState);
+        showSounds(old.lastSounds);
+        showSpeech(old.lastSpeech);
+    }
+
     void remove() {
         settings.unwatch(changed);
         wm.removeView(top);

@@ -4,45 +4,79 @@
 <title>おとじまく</title>
 <link rel="stylesheet" href="ui.css">
 <style>
-  body { width: 300px; padding: 14px 16px; }
-  h1 { font-size: 18px; margin: 0 0 4px; }
-  label { display: flex; justify-content: space-between; align-items: center; margin: 8px 0; }
-  select { max-width: 170px; background: #2a3242; color: #fff; border: 1px solid #55607a; border-radius: 6px; padding: 4px 6px; }
-  button.more { background: #2a3242; color: #fff; }
-  #note { color: #ffc94a; min-height: 1.6em; margin: 8px 0 0; }
-  summary { cursor: pointer; }
-  ul { list-style: none; margin: 6px 0; padding: 0; max-height: 160px; overflow: auto; }
+  body { width: 320px; padding: 14px 16px 16px; }
+  header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+  h1 { font-size: 18px; margin: 0; }
+  #ver { font-size: 12px; color: #b9c3d6; }
+  button.more { background: #1d2536; color: #fff; border: 1px solid #3a4660; }
+  button.more small { color: #b9c3d6; }
+  #now { background: #172a22; border: 1px solid #8fe3ae; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+  #now p { margin: 0 0 6px; color: #8fe3ae; font-weight: 700; }
+  .pair { display: flex; gap: 8px; }
+  .pair button { flex: 1; margin: 0; text-align: center; }
+  details { border-top: 1px solid #3a4660; }
+  details:last-of-type { border-bottom: 1px solid #3a4660; }
+  summary { cursor: pointer; padding: 11px 2px; font-weight: 700; display: flex; justify-content: space-between; gap: 10px; list-style: none; }
+  summary::after { content: "＋"; color: #ffc94a; }
+  details[open] > summary::after { content: "−"; }
+  summary .val { margin-left: auto; color: #ffc94a; font-weight: 400; font-size: 13.5px; }
+  .body { padding: 0 2px 12px; }
+  label, .line { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 8px 0; }
+  select { max-width: 176px; background: #2a3242; color: #fff; border: 1px solid #55607a; border-radius: 6px; padding: 4px 6px; }
+  .step { display: flex; align-items: center; gap: 4px; }
+  .step button { width: auto; margin: 0; padding: 4px 9px; background: #2a3242; color: #fff; border: 1px solid #55607a; font-size: 13.5px; }
+  .step output { min-width: 5.4em; text-align: center; font-weight: 700; font-size: 13.5px; }
+  #note { color: #ffc94a; margin: 8px 0 0; }
+  #note:empty { display: none; }
+  .hint { font-size: 12.5px; color: #b9c3d6; margin: 6px 0 0; }
+  ul { list-style: none; margin: 0 0 6px; padding: 0; max-height: 160px; overflow: auto; }
   li { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin: 4px 0; font-size: 13px; line-height: 1.4; }
   li button { width: auto; flex: none; margin: 0; padding: 4px 10px; }
   [hidden] { display: none !important; }
-  input[type=range] { width: 116px; accent-color: #ffc94a; }
-  output { width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 124px; accent-color: #ffc94a; }
+  output { font-variant-numeric: tabular-nums; }
   .clear { flex: 1; display: flex; justify-content: flex-end; align-items: center; }
+  #percent { width: 3.2em; text-align: right; }
   #look { border-radius: 8px; padding: 8px 10px; background: linear-gradient(90deg, #d6ecf7, #789696 45%, #101420); display: flex; flex-direction: column; gap: 5px;
     font: 700 15px/1.35 "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif; }
-  #look .wide { align-self: stretch; } #look .row:first-child { align-self: flex-start; }
+  #look .wide { align-self: center; } #look .row:first-child { align-self: flex-start; }
 </style>
-<h1>おとじまく</h1>
-<button id="finish" hidden>ここまでで見る<small>できた所までの字幕で、見始める</small></button>
-<button id="kept" hidden>残した字幕で見る<small></small></button>
-<button id="prepare">先に字幕化して見る<small>おすすめ。2時間の作品で約40分待つ</small></button>
-<button id="speech" class="more">すぐ見る<small>待たずに始める。字幕は1〜2秒遅れる</small></button>
-<button id="sound" class="more">効果音だけ<small>公式字幕がある動画</small></button>
-<button id="stop" class="sub">停止する</button>
-<label>字幕化する範囲 <select id="from"><option value="start">最初から全部<option value="here">今の位置から</select></label>
-<label>作った字幕 <select id="keep"><option value="0">見終わったら消す<option value="1">このパソコンに残す</select></label>
-<label>字幕のタイミング <select id="nudge"></select></label>
-<label>文字の大きさ <select id="size"><option value="0">小<option value="1">中<option value="2">大<option value="3">特大</select></label>
-<label>字幕の帯の色 <select id="bandColor"></select></label>
-<label for="bandClear">帯の透過 <span class="clear"><input id="bandClear" type="range" min="0" max="100" step="5"><output id="percent"></output></span></label>
-<div id="look" aria-label="字幕の見本"><div class="row"><span class="name">車</span>ぶろろろ</div>
-<div class="row wide" style="color: var(--who0)"><span class="who">話者A</span>雨が降ってきたね</div>
-<div class="row wide" style="color: var(--who1)"><span class="who">話者B</span>急いで帰ろう</div></div>
-<label>効果音の場所 <select id="place"><option value="0">左上<option value="1">右上<option value="2">中央上</select></label>
-<label>効果音の量 <select id="sense"><option value="0">主な音だけ<option value="1">標準<option value="2">多め（間違いも増える）</select></label>
-<label>「すぐ見る」の音 <select id="input"><option value="tab">動画の音（おすすめ）<option value="auto">マイク（自動）</select></label>
+<header><h1>おとじまく</h1><span id="ver"></span></header>
+
+<section id="now" hidden>
+  <p id="doing" role="status"></p>
+  <div class="line" id="timing" hidden><span>タイミング</span><span class="step"><button data-step="-1">− 早く</button><output class="nudge"></output><button data-step="1">＋ 遅く</button></span></div>
+  <div class="pair"><button id="finish" hidden>ここまでで見る</button><button id="stop" class="sub">停止する</button></div>
+</section>
+
+<section id="start">
+  <button id="kept" hidden>残した字幕で見る<small></small></button>
+  <button id="prepare">先に字幕化して見る<small>おすすめ。映像にぴったり合う。2時間の作品で約40分待つ</small></button>
+  <button id="speech" class="more">すぐ見る<small>待たずに始まる。字幕は1〜2秒遅れる</small></button>
+  <button id="sound" class="more">効果音だけ<small>公式の字幕がある動画に、効果音を足す</small></button>
+</section>
 <p id="note" role="status"></p>
-<details id="shelf" hidden><summary></summary><ul></ul><button id="forget" class="sub">すべて消す</button></details>
+
+<details id="looks"><summary>字幕の見た目 <span class="val"></span></summary><div class="body">
+  <div id="look" aria-label="字幕の見本"><div class="row"><span class="name">車</span>ぶろろろ</div>
+  <div class="row wide" style="color: var(--who0)"><span class="who">話者A</span>雨が降ってきたね</div>
+  <div class="row wide" style="color: var(--who1)"><span class="who">話者B</span>急いで帰ろう</div></div>
+  <label>文字の大きさ <select id="size"><option value="0">小<option value="1">中<option value="2">大<option value="3">特大</select></label>
+  <label>帯の色 <select id="bandColor"></select></label>
+  <label for="bandClear">帯の透過 <span class="clear"><input id="bandClear" type="range" min="0" max="100" step="5"><output id="percent"></output></span></label>
+  <label>効果音の場所 <select id="place"><option value="0">左上<option value="1">右上<option value="2">中央上</select></label>
+  <label>効果音の量 <select id="sense"><option value="0">主な音だけ<option value="1">標準<option value="2">多め（間違いも増える）</select></label>
+  <p class="hint">見ている間に変えると、画面の字幕もすぐに変わります（効果音の量は、次に始めた時から）。透過0%は透けません。100%は帯なしです。</p>
+</div></details>
+
+<details id="tune"><summary>設定 <span class="val"></span></summary><div class="body">
+  <label>字幕化する範囲 <select id="from"><option value="start">最初から全部<option value="here">今の位置から</select></label>
+  <label>作った字幕 <select id="keep"><option value="0">見終わったら消す<option value="1">このパソコンに残す</select></label>
+  <div class="line"><span>タイミング</span><span class="step"><button data-step="-1">− 早く</button><output class="nudge"></output><button data-step="1">＋ 遅く</button></span></div>
+  <label>「すぐ見る」の音 <select id="input"><option value="tab">動画の音（おすすめ）<option value="auto">マイク（自動）</select></label>
+</div></details>
+
+<details id="shelf" hidden><summary>残した字幕 <span class="val"></span></summary><div class="body"><ul></ul><button id="forget" class="sub">すべて消す</button></div></details>
 <script src="band.js"></script>
 <script src="popup.js"></script>
 </html>

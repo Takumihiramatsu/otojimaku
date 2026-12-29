@@ -6,26 +6,29 @@
 
   const SCALE = [0.9, 1, 1.15];
   const SIZE = [2.0, 2.5, 3.1, 3.9]; // 画面の幅に対する割合（%）
+  const PLACE = ['flex-start', 'flex-end', 'center'].map((side) => ({ side })); // 効果音の場所：左上・右上・中央上
   const FAST = 3; // 先に字幕化する時の早送り。3倍までは、音声認識に必要な高さの音がすべて残る
   let host, port, timer, ui, job, nudge = 0;
+  let doing = null; // 今していること：prepare・watch・live・error
 
   // 字幕を見ながら合わせられる設定
   chrome.storage.onChanged.addListener((c) => {
     if (c.nudge) nudge = c.nudge.newValue ?? 0;
-    if (host && (c.bandColor || c.bandClear)) chrome.storage.local.get(otoBand.DEFAULT).then((b) => host && otoBand.paint(host, b));
+    if (host && ['bandColor', 'bandClear', 'size', 'place'].some((k) => c[k])) chrome.storage.local.get({ size: 1, place: 0, ...otoBand.DEFAULT }).then((s) => host && dress(s));
   });
 
   chrome.runtime.onMessage.addListener((m, _from, reply) => {
     if (m.cmd === 'start') ({ prepare, kept }[m.mode] ?? live)(m);
     if (m.cmd === 'stop') stop();
     if (m.cmd === 'finish') job?.finish();
-    if (m.cmd === 'status') reply({ preparing: !!job });
+    if (m.cmd === 'status') reply({ doing: host ? doing : null });
   });
 
   /** 映像を早送りで流して先に字幕を作り、できあがったら映像に合わせて出す。 */
   function prepare(m) {
     stop();
     ui = build(m);
+    doing = 'error';
     const video = mainVideo();
     if (!video || !Number.isFinite(video.duration)) {
       port = connect(); // 聞き取り側を片付ける
@@ -56,6 +59,7 @@
       if (mine === port) port = null;
       mine.disconnect();
       ui.panel.hidden = true;
+      doing = 'error';
       notice(text);
     };
     const finish = () => {
@@ -66,6 +70,7 @@
       mine.postMessage({ end: true });
     };
     job = { finish, cancel: () => touched && restore() };
+    doing = 'prepare';
 
     let last = -1;
     const report = () => {
@@ -168,6 +173,7 @@
   function kept(m) {
     stop();
     ui = build(m);
+    doing = 'error';
     const video = mainVideo(), e = m.entry;
     if (!e) return notice('この作品の字幕は、残っていません');
     if (!video || !Number.isFinite(video.duration)) return notice('動画が見つかりません。動画を再生してから、もう一度押してください');
@@ -178,6 +184,7 @@
   /** 準備した字幕を、映像の時刻に合わせて出す。 */
   function watch(video, { speech, sounds }, { from, to, page, length, hello: head, more }) {
     chrome.storage.local.get({ nudge: 0 }).then((s) => { nudge = s.nudge; });
+    doing = 'watch';
     const part = to < length - 2 ? `（${clock(from)}〜${clock(to)}）` : '';
     let hello = `${head}${part}。再生すると、映像に合わせて出ます${more}`;
     if (!speech.length && !sounds.length) hello = '字幕にできる音が見つかりませんでした';
@@ -223,6 +230,7 @@
   function live(m) {
     stop();
     ui = build(m);
+    doing = 'live';
     let items = [], closed = 0, state = '', stoppedAt = 0;
     const draw = () => {
       const now = performance.now();
@@ -296,19 +304,25 @@
     host.showPopover();
   }
 
-  function build({ size, place, ...band }) {
+  /** 文字の大きさ・効果音の場所・帯。見ている間にも変えられる */
+  function dress({ size, place, ...band }) {
+    host.style.setProperty('--size', SIZE[size] + 'vw');
+    for (const [k, v] of Object.entries(PLACE[place])) host.style.setProperty('--' + k, v);
+    otoBand.paint(host, { ...otoBand.DEFAULT, ...band });
+  }
+
+  function build(look) {
     host = document.createElement('div');
     host.popover = 'manual';
     host.style.cssText = 'all:initial;position:fixed;inset:0;width:100vw;height:100vh;margin:0;padding:0;border:0;'
       + 'background:none;overflow:hidden;pointer-events:none;';
-    otoBand.paint(host, { ...otoBand.DEFAULT, ...band });
+    dress(look);
     const root = host.attachShadow({ mode: 'open' });
     const style = document.createElement('style');
     style.textContent = `
       .area { position: absolute; display: flex; flex-direction: column; gap: .3em; max-width: 90vw;
-        font: 700 max(16px, ${SIZE[size]}vw)/1.35 "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", system-ui, sans-serif; color: #fff; }
-      .top { top: 4vh; ${['left: 3vw; align-items: flex-start', 'right: 3vw; align-items: flex-end',
-        'left: 0; right: 0; margin: auto; align-items: center'][place]}; }
+        font: 700 max(16px, var(--size))/1.35 "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", system-ui, sans-serif; color: #fff; }
+      .top { top: 4vh; left: 3vw; right: 3vw; max-width: none; align-items: var(--side); }
       .bottom { bottom: 6vh; left: 0; right: 0; margin: auto; align-items: center; }
       ${otoBand.CSS}
       .state { font-size: .6em; } [hidden] { display: none !important; }

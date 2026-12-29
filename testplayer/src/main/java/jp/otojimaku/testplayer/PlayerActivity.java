@@ -42,10 +42,13 @@ public final class PlayerActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         boolean block = getIntent().getBooleanExtra("block", false);
+        AudioAttributes.Builder kind = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE);
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            kind.setAllowedCapturePolicy(block ? AudioAttributes.ALLOW_CAPTURE_BY_NONE : AudioAttributes.ALLOW_CAPTURE_BY_ALL);
+        }
         AudioTrack.Builder t = new AudioTrack.Builder()
-                .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
-                        .setAllowedCapturePolicy(block ? AudioAttributes.ALLOW_CAPTURE_BY_NONE : AudioAttributes.ALLOW_CAPTURE_BY_ALL).build())
+                .setAudioAttributes(kind.build())
                 .setAudioFormat(new AudioFormat.Builder().setSampleRate(RATE)
                         .setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build());
         session = new MediaSession(this, "test");

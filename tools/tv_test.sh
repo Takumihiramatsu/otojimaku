@@ -7,18 +7,18 @@ exec > >(tee shots/test.log) 2>&1
 shot() { adb exec-out screencap -p > "shots/$1.png"; }
 ui() { adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb shell cat /sdcard/u.xml; }
 down() { for i in $(seq 1 "$1"); do adb shell input keyevent DPAD_DOWN; done; }
+find_text() { ui > shots/ui.xml || true; tr '>' '\n' < shots/ui.xml | grep -E "text=\"(✓ )?$1\"" | grep -o 'bounds="[^"]*"' | head -1 | grep -o '[0-9]*' | tr '\n' ' ' || true; }
 key() { for k in "$@"; do adb shell input keyevent "$k"; done; }
 open_app() { adb shell am start -W -f 0x10008000 -n $PKG/.MainActivity; sleep 3; } # 毎回、先頭のボタンから始める
-tap() { # 文字がぴったり合うボタンを押す。画面が出るまで少し待つ
+tap() { # 文字がぴったり合う所を押す（正規表現）。画面が出るまで少し待ち、なければ下へ送る
   local p='' i
-  for i in 1 2 3 4 5 6; do
-    ui > shots/ui.xml || true
-    p=$(tr '>' '\n' < shots/ui.xml | grep -F "text=\"$1\"" | grep -o 'bounds="[^"]*"' | head -1 | grep -o '[0-9]*' | tr '\n' ' ' || true)
-    [ -n "$p" ] && break
+  for i in 1 2 3 4 5 6 7 8; do
+    p=$(find_text "$1"); [ -n "$p" ] && break
+    [ $i -ge 3 ] && adb shell input swipe 480 800 480 420 300
     sleep 1
   done
   [ -n "$p" ] || { shot "tap_not_found"; return 1; }
-  set -- $p; adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2))
+  set -- $p; adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); sleep 1
 }
 prepare() { adb install -r "$1"; adb shell appops set $PKG SYSTEM_ALERT_WINDOW allow; adb shell pm grant $PKG android.permission.RECORD_AUDIO; }
 no_crash() { adb logcat -d > shots/logcat.txt; ! grep -E "FATAL EXCEPTION|開始できませんでした|Fatal signal|W Otojimaku: 音の" shots/logcat.txt; }
@@ -42,23 +42,22 @@ prepare dist/otojimaku-android.apk
 adb logcat -c
 open_app
 shot 1_tv_home
+key DPAD_DOWN DPAD_DOWN; shot 1_tv_home_2; key DPAD_UP DPAD_UP   # リモコンで選ぶと、右に説明が出る
+key DPAD_CENTER; sleep 1; shot 1_tv_check
 key DPAD_CENTER; sleep 1; key HOME; sleep 6
 shot 2_demo
 
 # 性能テスト
-open_app
-key DPAD_DOWN DPAD_CENTER
+open_app; tap 準備と確認; tap この端末の速さ
 for i in $(seq 1 40); do adb logcat -d -s Otojimaku | grep -q "性能テスト" && break; sleep 2; done
 sleep 1
 shot 3_speed
 adb logcat -d -s Otojimaku | tee shots/speed.txt
-grep -q "約.*秒で処理しました" shots/speed.txt
-key BACK
+grep -q "約.*秒で処理" shots/speed.txt
 
 # マイク＋効果音＋セリフが、ほかの画面を開いていても動き続けるか
-open_app
-down 7; key DPAD_CENTER
-sleep 1; key HOME; sleep 1
+open_app; tap ほかの見方; shot 4_other; tap 'マイクで聞く：セリフと効果音'
+key HOME; sleep 1
 shot 4_preparing
 sleep 20
 adb shell dumpsys activity services $PKG | grep -q "isForeground=true"
@@ -70,7 +69,7 @@ grep -q "マイク音量" shots/mic_status.txt
 no_crash
 
 # 3) スマホからの受信
-down 9; key DPAD_CENTER; sleep 3
+open_app; tap ほかの見方; tap スマホで聞き取った字幕を出す; sleep 3
 CODE=$(ui | grep -oP '合言葉 \K\d{4} \d{4}' | tr -d ' ')
 key HOME; sleep 1
 send 00000000 'T|1|1|0|合言葉が違う字幕（出てはいけない）'
@@ -89,8 +88,7 @@ adb shell cmd notification allow_listener $PKG/$PKG.MediaAccess
 probe() { # 名前 再生アプリへの指定
   adb shell am force-stop $PKG; adb shell am force-stop jp.otojimaku.testplayer
   adb logcat -c
-  open_app
-  down 12; shot "9_probe_$1_button"; key DPAD_CENTER; sleep 4
+  open_app; tap 準備と確認; tap '2　動画アプリの音と再生位置'; sleep 4
   adb shell am start -W -n jp.otojimaku.testplayer/.PlayerActivity --ez block "$2"; sleep 15
   shot "9_probe_$1"
   for i in $(seq 1 45); do adb logcat -d -s Otojimaku | grep -q "調査の結果" && break; sleep 2; done
@@ -111,8 +109,8 @@ player() { adb shell am start -W -n jp.otojimaku.testplayer/.PlayerActivity "$@"
 adb shell am force-stop $PKG; adb shell am force-stop jp.otojimaku.testplayer
 adb shell media volume --stream 3 --set 9 || true
 adb logcat -c
-open_app; down 4; key DPAD_CENTER; sleep 1; shot 9_keep_dialog; key BACK   # 作った字幕を、この端末に残す
-open_app; down 2; shot 10_prepare_button; key DPAD_CENTER; sleep 6
+open_app; shot 10_home_ready; tap 設定; shot 9_tune; tap この端末に残す; shot 9_keep_dialog; key BACK
+open_app; tap 先に字幕化して見る; sleep 5
 player --ez talk true --ef speed 1.0 --ez play true; sleep 6; shot 11_ask_speed
 player --ef speed 1.8 --ei at 0; sleep 14; shot 12_cover
 adb shell media volume --stream 3 --get | tee shots/volume_prepare.txt || true
@@ -129,22 +127,22 @@ adb shell am force-stop $PKG; adb shell am force-stop jp.otojimaku.testplayer
 adb shell run-as $PKG find . -type f | tee shots/files.txt
 [ "$(grep -c '^./no_backup/captions/[0-9]*.oto' shots/files.txt)" = 1 ]
 adb logcat -c
-open_app; down 3; shot 18_kept_button; key DPAD_CENTER; sleep 1; shot 19_kept_list
-key DPAD_CENTER; sleep 1; shot 20_kept_item; tap 見る; sleep 4
+open_app; shot 18_kept_button; tap 残した字幕で見る; shot 19_kept_list
+tap '.*に作成.*'; shot 20_kept_item; tap 見る; sleep 4
 player --ez talk true --ei at 12 --ez play true; sleep 10; shot 21_kept_watch; sleep 16
 adb logcat -d -v epoch -s Otojimaku OtojimakuTest OtojimakuPlayer OtojimakuClock > shots/kept.log
 python3 tools/check_sync.py shots/kept.log kept | tee shots/kept.txt
 no_crash
 adb shell am force-stop $PKG; adb shell am force-stop jp.otojimaku.testplayer # 字幕が変わり続けると、画面の文字を読み取れない
-open_app; tap '残した字幕で見る（1作品）'; sleep 1; shot 22_delete_list; tap すべて消す; sleep 1; tap 消す; sleep 1
+open_app; tap 残した字幕で見る; shot 22_delete_list; tap すべて消す; tap 消す
 [ -z "$(adb shell run-as $PKG ls no_backup/captions)" ]
 # 受け取りを禁じているアプリでは、理由を伝えて終わるか
 adb shell am force-stop $PKG; adb shell am force-stop jp.otojimaku.testplayer
-adb logcat -c; open_app; down 2; key DPAD_CENTER; sleep 4
+adb logcat -c; open_app; tap 先に字幕化して見る; sleep 4
 player --ez talk true --ez block true --ez play true; sleep 20; shot 16_blocked
 # 直接受け取り、聞きながら出す
 adb shell am force-stop $PKG; adb shell am force-stop jp.otojimaku.testplayer
-open_app; down 6; key DPAD_CENTER; sleep 8
+open_app; tap すぐ見る; sleep 8
 player --ez talk true --ei at 6 --ez play true; sleep 9; shot 17_live
 open_app; ui | grep -o '状態：[^"]*' | tee shots/direct_status.txt
 grep -q "動画の音 ■" shots/direct_status.txt
@@ -156,11 +154,10 @@ prepare dist/otojimaku-tv-light.apk
 adb logcat -c
 open_app
 shot 8_light_home
-# 帯の色と透過を、リモコンだけで変えられるか
-down 20; key DPAD_UP DPAD_UP DPAD_UP; ui | grep -o '字幕の帯： 黒・透過50%' | head -1; key DPAD_CENTER; sleep 1; shot 23_band
-key DPAD_RIGHT DPAD_RIGHT DPAD_CENTER; sleep 1            # 紺
-key DPAD_DOWN DPAD_DOWN DPAD_CENTER DPAD_CENTER; sleep 1  # 濃くする
-shot 24_band_navy
-ui | grep -o '紺・透過30%' | head -1
-open_app; key DPAD_CENTER; sleep 1; key HOME; sleep 6; shot 25_navy_demo
+# 見た目を変えると、出している字幕もすぐに変わるか
+open_app; tap 字幕の見た目; shot 23_look
+tap 紺; tap '− 濃く'; tap '− 濃く'; tap 特大; tap 右上; shot 24_look_navy
+ui | grep -o 'text="30%"' | head -1
+open_app; tap 準備と確認; tap '1　字幕を動画に重ねる'; key HOME; sleep 6; shot 25_navy_demo
+open_app; tap 準備と確認; tap 補聴器とスピーカー; shot 26_sound; tap '1　今の設定のまま鳴らす'; shot 27_no_aid
 no_crash

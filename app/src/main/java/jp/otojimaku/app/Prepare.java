@@ -576,7 +576,7 @@ final class Prepare {
         double t = place;
         if (!Double.isNaN(t)) {
             if (!paused) t += Math.min(0.4, (SystemClock.elapsedRealtime() - placeAt) / 1000.0);
-            t -= settings.nudgeSeconds();
+            t -= settings.shiftSeconds();
             if (drawn > t && drawn - t < 1) t = drawn; // 時刻の細かい直しで、字幕をちらつかせない
             drawn = t;
         }
