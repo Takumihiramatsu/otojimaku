@@ -101,7 +101,8 @@ public final class Follower {
         for (int f = 0; f < fresh.frames; f++) {
             boolean silent = silent(fresh.values, f);
             // 作品そのものが無音の場面なら、止まったとはみなさない
-            if (silent && found() && place + 1 < length && silent(whole, (int) Math.round(place + 1))) silent = false;
+            int next = found() ? (int) Math.round(place + 1) : length;
+            if (silent && next < length && (next < 0 || silent(whole, next))) silent = false;
             quiet = silent ? quiet + 1 : 0;
             if (found()) {
                 if (quiet == 3) { // 止まったと分かったら、その前の無音も数えない

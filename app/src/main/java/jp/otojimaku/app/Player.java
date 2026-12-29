@@ -107,6 +107,15 @@ final class Player {
         return d > 0 ? d / 1000.0 : 0;
     }
 
+    /** 作品を見分けるための、題名と長さ。分からなければ空文字 */
+    synchronized String film() {
+        MediaMetadata m = controller == null ? null : controller.getMetadata();
+        if (m == null) return "";
+        CharSequence title = m.getText(MediaMetadata.METADATA_KEY_TITLE);
+        long length = Math.round(length() / 5); // 長さは、わずかに変わって届くことがある
+        return title == null && length == 0 ? "" : title + "/" + length;
+    }
+
     private boolean can(long action) {
         PlaybackState s = state();
         return s != null && (s.getActions() & action) != 0;

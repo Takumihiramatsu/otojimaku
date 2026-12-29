@@ -6,11 +6,14 @@ import android.util.Log;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayDeque;
+import java.util.Arrays;
 import java.util.List;
 
 import jp.otojimaku.core.Caption;
 import jp.otojimaku.core.SoundDictionary;
 import jp.otojimaku.core.SoundPicker;
+import jp.otojimaku.core.Spread;
 
 /** 0.49秒ごとの音を受け取り、2種類のAIで音の種類を決める。 */
 final class SoundJudge implements AutoCloseable {
@@ -26,6 +29,14 @@ final class SoundJudge implements AutoCloseable {
     private final float[][] recent = new float[KEEP][];
     private final float[] loud = {-99f, -99f, -99f, -99f}; // 一瞬の音の直後が無音でも、音があったと分かるようにする
     private final boolean whole;
+    // 早送りの音の判定に使う
+    private final float[] fast = new float[WINDOW];
+    private final float[] soft = new float[WINDOW];
+    private final Spread spread = new Spread();
+    private final ArrayDeque<float[]> fastScores = new ArrayDeque<>();
+    private final ArrayDeque<float[]> softScores = new ArrayDeque<>();
+    private final boolean[] voice = new boolean[527];
+    private final boolean[] voice2 = new boolean[521];
     private int count;
     private int slow;
     private float[] scores;
@@ -46,6 +57,11 @@ final class SoundJudge implements AutoCloseable {
         this.whole = whole;
         yamnet = new Classifier(context);
         picker = new SoundPicker(dict, amount, whole);
+        for (SoundDictionary.Entry e : dict.entries) {
+            if (!e.id.equals("laugh") && !e.id.equals("cry")) continue;
+            for (int i : e.classes) voice[i] = true;
+            for (int i : e.classes2) voice2[i] = true;
+        }
         if (Tagger.AVAILABLE) {
             try {
                 ced = new Tagger(context);
@@ -68,8 +84,7 @@ final class SoundJudge implements AutoCloseable {
         System.arraycopy(window, HOP, window, 0, WINDOW - HOP);
         for (int i = 0; i < HOP; i++) window[WINDOW - HOP + i] = chunk[i] / 32768f;
         if (++count % 2 != 0) return null;
-        float[] max = new float[scores.length];
-        for (float[] r : recent) if (r != null) for (int i = 0; i < max.length; i++) max[i] = Math.max(max[i], r[i]);
+        float[] max = max(Arrays.asList(recent));
         float[] tags = null;
         if (ced != null) {
             long began = SystemClock.elapsedRealtime();
@@ -81,9 +96,53 @@ final class SoundJudge implements AutoCloseable {
                 ced = null;
             }
         }
+        return picker.update(tags, max, level(), at, now);
+    }
+
+    /**
+     * 早送りで受け取った音の判定。雨や車のような雑音は、元の長さに伸ばすと別の音に聞こえるので、早送りのまま調べる。
+     * 笑い声と泣き声は、早口になると鳥などに聞こえるので、伸ばした音で調べる。
+     * @param chunk 元の長さに戻した音（セリフ用） @param raw 同じ所の、早送りのままの音
+     * @param hurry 処理が遅れている時はtrue。笑い声と泣き声のための2回目の判定を省く
+     */
+    List<Caption> add(short[] chunk, short[] raw, double speed, boolean hurry, long at, long now) {
+        float[] x = new float[raw.length];
+        for (int i = 0; i < x.length; i++) x[i] = raw[i] / 32768f;
+        push(fast, x);
+        push(soft, speed > 1.05 ? spread.add(x, speed) : x);
+        if (speed <= 1.05 || ced == null) return add(chunk, at, now);
+        scores = yamnet.add(chunk).clone();
+        loud[count % KEEP] = yamnet.db();
+        if (++count % 2 != 0) return null;
+        fastScores.add(yamnet.run(fast).clone());
+        while (fastScores.size() > Math.ceil(WINDOW * speed / (HOP * 2))) fastScores.remove();
+        float[] tags = ced.run(fast), max = max(fastScores);
+        if (!hurry) {
+            softScores.add(yamnet.run(soft).clone());
+            while (softScores.size() > 2) softScores.remove();
+            float[] t = ced.run(soft), m = max(softScores);
+            for (int i = 0; i < tags.length; i++) if (voice[i]) tags[i] = t[i];
+            for (int i = 0; i < max.length; i++) if (voice2[i]) max[i] = Math.max(max[i], m[i]);
+        }
+        return picker.update(tags, max, level(), at, now);
+    }
+
+    private static void push(float[] window, float[] x) {
+        int n = Math.min(x.length, window.length);
+        System.arraycopy(window, n, window, 0, window.length - n);
+        System.arraycopy(x, x.length - n, window, window.length - n, n);
+    }
+
+    private static float[] max(Iterable<float[]> all) {
+        float[] max = new float[521];
+        for (float[] r : all) if (r != null) for (int i = 0; i < max.length; i++) max[i] = Math.max(max[i], r[i]);
+        return max;
+    }
+
+    private float level() {
         float db = -99f;
         for (float v : loud) db = Math.max(db, v);
-        return picker.update(tags, max, db, at, now);
+        return db;
     }
 
     /** YAMNetの直近の点数（セリフの判定用）。 */

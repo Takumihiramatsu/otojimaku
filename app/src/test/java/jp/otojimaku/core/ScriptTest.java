@@ -1,6 +1,7 @@
 package jp.otojimaku.core;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -136,6 +137,41 @@ public class ScriptTest {
         float[] x = Arrays.copyOfRange(film, at, at + 1600);
         for (int i = 0; i < x.length; i++) x[i] *= 0.4f; // 音量が違っても合う
         return x;
+    }
+
+    @Test
+    public void spreadKeepsLengthPitchAndLoudness() {
+        float[] fast = new float[48000];
+        for (int i = 0; i < fast.length; i++) fast[i] = 0.3f * (float) Math.sin(2 * Math.PI * 440 * i / 16000);
+        Spread s = new Spread();
+        int n = 0, cross = 0;
+        float before = 0, top = 0;
+        for (int i = 0; i + 1600 <= fast.length; i += 1600) {
+            for (float v : s.add(java.util.Arrays.copyOfRange(fast, i, i + 1600), 1.8)) {
+                if (++n < 8000) continue;
+                if (before < 0 && v >= 0) cross++;
+                before = v;
+                top = Math.max(top, v);
+            }
+        }
+        assertEquals(48000 * 1.8, n, 1200);
+        assertEquals(440, cross * 16000.0 / (n - 8000), 8);
+        assertEquals(0.3, top, 0.06);
+    }
+
+    @Test
+    public void filmStartingWithSilenceIsFollowedFromTheStart() {
+        // 覚えたのは音が出始めた2秒目から。動画アプリの時計で、0秒から見ていると分かっている時
+        float[] film = voice(60, 5);
+        Follower.Trace t = new Follower.Trace();
+        t.add(film);
+        Follower f = new Follower(t);
+        f.hint(-2);
+        for (int i = 0; i < 20; i++) f.add(new float[1600]);
+        assertEquals(0, f.seconds(), 0.11);
+        assertFalse(f.paused());
+        for (int i = 0; i < 80; i++) f.add(java.util.Arrays.copyOfRange(film, i * 1600, (i + 1) * 1600));
+        assertEquals(8, f.seconds(), 0.11);
     }
 
     @Test

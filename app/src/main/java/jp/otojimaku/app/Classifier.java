@@ -42,8 +42,13 @@ final class Classifier implements AutoCloseable {
             sum += v * v;
         }
         db = (float) (20 * Math.log10(Math.sqrt(sum / HOP) + 1e-9));
+        return run(window);
+    }
+
+    /** 渡された音の、最後の0.98秒を判定する。 */
+    float[] run(float[] audio) {
         input.rewind();
-        input.asFloatBuffer().put(window);
+        input.asFloatBuffer().put(audio, audio.length - WINDOW, WINDOW);
         tflite.run(input, scores);
         return scores[0];
     }

@@ -23,8 +23,8 @@ public final class SoundDictionary {
         public final String name;
         /** 弱い・ふつう・強い */
         public final String[] words;
-        final int[] classes;   // CEDの番号
-        final int[] classes2;  // YAMNetの番号
+        public final int[] classes;   // CEDの番号
+        public final int[] classes2;  // YAMNetの番号
         final List<Entry> kinds = new ArrayList<>();
 
         private Entry(String id, int level, int priority, float threshold, boolean loop, String name, String[] words,

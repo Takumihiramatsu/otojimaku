@@ -41,20 +41,25 @@ final class Prepare {
     private static final int HOP = Classifier.HOP;
     private static final int FULL = 20 * 60 * RATE / HOP;   // 認識待ちが20分ぶんを超えたら、動画を待たせる
     private static final int FREE = 5 * 60 * RATE / HOP;
+    private static final int HURRY = 2 * 60 * RATE / HOP;   // 遅れが2分ぶんを超えたら、効果音の判定を簡単にする
     private static final int BLOCKED = 150;                 // 再生中なのに15秒間ずっと無音なら、受け取れないとみなす
 
     private static final class Piece {
-        final short[] audio;
+        final short[] audio;  // 元の長さに戻した音
         final long pos;
+        final double speed;
+        short[] raw;          // 早送りのままの音（効果音の判定が終わったら捨てる）
         float score;
 
-        Piece(short[] audio, long pos) {
+        Piece(short[] audio, long pos, short[] raw, double speed) {
             this.audio = audio;
             this.pos = pos;
+            this.raw = raw;
+            this.speed = speed;
         }
     }
 
-    private static final Piece END = new Piece(null, 0);
+    private static final Piece END = new Piece(null, 0, null, 1);
 
     private final Context context;
     private final MediaProjection projection;
@@ -78,6 +83,8 @@ final class Prepare {
     private final List<double[]> marks = new ArrayList<>(); // {覚えた長さ, 作品での位置}
     private short[] piece = new short[HOP];
     private int filled;
+    private short[] raw = new short[HOP * 2];
+    private int rawCount;
     private long taken;
     private long base;             // これより前は、やり直しになって使わない部分
     private boolean heard;
@@ -92,6 +99,9 @@ final class Prepare {
     private int mutedAt;
     private int quietAfterMute;
     private double before = Double.NaN;
+    private long closeAt;         // 作品の終わりの時刻。0なら、まだ
+    private int drained;
+    private String film = "";
 
     // 0.01秒ごとの音量（効果音の始まりを探すため）
     private float[] loud = new float[60000];
@@ -109,6 +119,9 @@ final class Prepare {
     private volatile long placeAt;
     private volatile boolean paused;
     private int unknown;
+    private boolean same = true;  // 準備した作品を見ているか
+    private double lag;           // 動画アプリの時計と、音の時刻の差（秒）
+    private double drawn = Double.NaN;
     private String shown = "";
     private String debugShown = "";
 
@@ -177,12 +190,13 @@ final class Prepare {
     }
 
     private boolean done;
+    private double lastSpeed = 1;
 
     private void prepare(float[] x, boolean zero) {
         long now = SystemClock.elapsedRealtime();
         if (!trouble.isEmpty()) return;
         boolean playing = audio.isMusicActive();
-        if (ending || heard && player.length() > 30 && player.seconds() >= player.length() - 1.5) {
+        if (ending || closing(now, zero)) {
             close();
             return;
         }
@@ -206,10 +220,17 @@ final class Prepare {
             heard = true;
             heardAt = now;
         }
-        double speed = player.speed() > 0 ? player.speed() : setSpeed;
+        if (player.speed() > 0) lastSpeed = player.speed();
+        else if (!player.known()) lastSpeed = setSpeed;
+        double speed = lastSpeed;
+        if (blocks % 10 == 0 && !player.film().isEmpty()) film = player.film();
         rewound();
         float[] y = stretch.add(x, speed);
         trace.add(y);
+        for (float v : x) {
+            if (rawCount == raw.length) raw = Arrays.copyOf(raw, rawCount * 2);
+            raw[rawCount++] = DirectInput.pcm(v);
+        }
         for (float v : y) {
             sum += v * v;
             if (++summed == RATE / 100) {
@@ -219,10 +240,7 @@ final class Prepare {
             }
             piece[filled++] = DirectInput.pcm(v);
             if (filled == HOP) {
-                heardQueue.offer(new Piece(piece, taken));
-                taken += HOP;
-                piece = new short[HOP];
-                filled = 0;
+                offer(speed);
             }
         }
         if (blocks % 10 == 0 && !Double.isNaN(player.seconds())) marks.add(new double[] {seconds(), player.seconds()});
@@ -230,6 +248,26 @@ final class Prepare {
         cover(now, speed);
         hold();
         if (blocks % 5 == 0) progress(now);
+    }
+
+    private void offer(double speed) {
+        heardQueue.offer(new Piece(piece, taken, Arrays.copyOf(raw, rawCount), speed));
+        taken += HOP;
+        piece = new short[HOP];
+        filled = rawCount = 0;
+    }
+
+    /** 作品の終わりまで受け取れたか。次の話が自動で始まる前に、動画を止める。 */
+    private boolean closing(long now, boolean zero) {
+        double at = player.seconds(), length = player.length();
+        if (closeAt == 0) {
+            if (!heard || length <= 30 || Double.isNaN(at) || at < length - 1.5) return false;
+            closeAt = now + Math.max(0, Math.round((length - at) / Math.max(1, player.speed()) * 1000) - 150);
+        }
+        if (at < length - 10) return true; // もう次の話に移っている
+        if (now < closeAt) return false;
+        if (drained == 0) player.pause();
+        return ++drained > 6 || drained > 1 && zero; // 途中にたまっている音も受け取る
     }
 
     /** 覚えた長さ（秒）。 */
@@ -345,6 +383,7 @@ final class Prepare {
     private void close() {
         done = true;
         player.pause();
+        if (filled > 0) offer(lastSpeed); // 残りは無音のまま
         listener.cover("字幕を整えています", "まもなく終わります", 1);
         heardQueue.offer(END);
     }
@@ -366,7 +405,8 @@ final class Prepare {
                     speechQueue.offer(END);
                     return;
                 }
-                List<Caption> found = judge.add(p.audio, p.pos - HOP, p.pos * 1000 / RATE);
+                List<Caption> found = judge.add(p.audio, p.raw, p.speed, waiting() > HURRY, p.pos - HOP, p.pos * 1000 / RATE);
+                p.raw = null;
                 if (found != null) frames.add(new Script.Frame(p.pos, found));
                 p.score = SpeechFilter.speechScore(judge.scores());
                 speechQueue.offer(p);
@@ -426,15 +466,21 @@ final class Prepare {
         float[] y = speed > 1.01 ? back.add(x, speed) : x;
         double at = player.seconds();
         boolean jumped = !Double.isNaN(at) && !Double.isNaN(before) && Math.abs(at - before) > 2.5;
-        if (!Double.isNaN(at) && (jumped || !follower.found() && blocks % 20 == 0) && player.playing()) follower.hint(remembered(at));
+        // 動画アプリの時計。音で確かめるまでの間も、これで字幕を出す
+        if (blocks % 10 == 0) same = film.isEmpty() || player.film().isEmpty() || film.equals(player.film());
+        double clock = same && player.playing() ? remembered(at) - lag : Double.NaN;
+        if (!Double.isNaN(clock) && (jumped || !follower.found() && blocks % 20 == 0)) follower.hint(clock);
         if (!Double.isNaN(at)) before = at;
         follower.add(y);
         paused = follower.paused();
-        place = follower.found() ? follower.seconds() : Double.NaN;
+        if (follower.found() && follower.score() >= 0.6 && Math.abs(clock - follower.seconds()) < 1.5) {
+            lag += (clock - follower.seconds()) * 0.1;
+        }
+        place = follower.found() ? follower.seconds() : unknown < 250 ? clock : Double.NaN;
         placeAt = SystemClock.elapsedRealtime();
         unknown = follower.found() || zero ? 0 : unknown + 1;
         if (follower.found() && !paused || unknown == 1) listener.banner("");
-        if (unknown == 40) listener.banner("今の場面を探しています");
+        if (unknown == 40 && Double.isNaN(clock)) listener.banner("今の場面を探しています");
         if (unknown == 250) listener.banner("字幕を準備していない所か、別の作品です");
     }
 
@@ -458,6 +504,8 @@ final class Prepare {
         if (!Double.isNaN(t)) {
             if (!paused) t += Math.min(0.4, (SystemClock.elapsedRealtime() - placeAt) / 1000.0);
             t -= settings.nudgeSeconds();
+            if (drawn > t && drawn - t < 1) t = drawn; // 時刻の細かい直しで、字幕をちらつかせない
+            drawn = t;
         }
         List<SpeechLine> now = new ArrayList<>();
         List<Caption> tops = new ArrayList<>();
