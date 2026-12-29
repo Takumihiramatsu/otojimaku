@@ -157,7 +157,7 @@ adb logcat -c
 open_app
 shot 8_light_home
 # 帯の色と透過を、リモコンだけで変えられるか
-tap '字幕の帯： 黒・透過50%'; sleep 1; shot 23_band
+down 20; key DPAD_UP DPAD_UP DPAD_UP; ui | grep -o '字幕の帯： 黒・透過50%' | head -1; key DPAD_CENTER; sleep 1; shot 23_band
 key DPAD_RIGHT DPAD_RIGHT DPAD_CENTER; sleep 1            # 紺
 key DPAD_DOWN DPAD_DOWN DPAD_CENTER DPAD_CENTER; sleep 1  # 濃くする
 shot 24_band_navy
