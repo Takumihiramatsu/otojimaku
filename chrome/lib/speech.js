@@ -13,6 +13,19 @@ const PAD = 4800;                                 // 話す人が替わる所で
 const SNAP = 3200;                                // 切る場所を、この範囲でいちばん静かな所に合わせる
 const STEP = 640;                                 // 認識モデルの1コマ（0.04秒）
 
+/** 声が1.3秒以上続いているのに、文字が出ていない区間。voiced: その位置に声があるか */
+function missed(chars, from, to, voiced) {
+  const at = [from, ...chars.map((x) => x.pos + RATE * 0.25), to], next = [...chars.map((x) => x.pos), to];
+  const out = [];
+  next.forEach((b, i) => {
+    const a = i ? at[i] : from;
+    let n = 0;
+    for (let p = a; p < b; p += RATE / 10) if (voiced(p)) n++;
+    if (n >= 13) out.push([Math.round(a), Math.round(b)]);
+  });
+  return out;
+}
+
 /** 日本語のセリフを文字にする。音は直近20秒だけメモリに置く。 */
 export class Speech {
   /** @param load (名前) => Promise<Uint8Array|string> */
@@ -101,20 +114,42 @@ export class Speech {
     const audio = this.cut(start, end), vs = await this.voices.scan(audio);
     const levels = vs.map((_, i) => loudness(audio.subarray(i * GRID, i + 1 < vs.length ? (i + 1) * GRID : audio.length)));
     const runs = hush(this.cast.part(vs), levels), cuts = runs.slice(1).map((r) => this.quietest(start + r.from * GRID));
-    const out = [];
+    const out = [], loud = [...levels].sort((x, y) => y - x)[Math.floor(levels.length * 0.1)];
     for (let i = 0; i < Math.max(1, runs.length); i++) {
-      const a = i ? cuts[i - 1] : from, b = i < cuts.length ? cuts[i] : to, chars = [];
-      const text = await this.recognize(this.cut(a, b, i ? PAD : 0, i < cuts.length ? PAD : 0), (c, step) => {
-        const pos = a - (i ? PAD : 0) + step * STEP;
-        for (const ch of c) chars.push({ c: ch, pos: Math.min(b, Math.max(i ? a : start, pos)) });
-      });
-      const who = runs[i]?.who ?? -1, stray = who < 0 && cuts.length && text.trim().length <= 2; // 掛け合いの中の、声が分からない切れ端
-      const ok = !stray && acceptSpeech(text, this.score(a, b));
-      if (this.whole) out.push({ chars: ok ? chars : [], end: i < cuts.length ? b : end });
-      else out.push({ id: this.nextId++, fin: true, speaker: ok && who < MAX_SPEAKERS ? who : -1, text: ok ? tidy(text).text : '' });
+      const a = i ? cuts[i - 1] : from, b = i < cuts.length ? cuts[i] : to;
+      const chars = await this.read(a, b, i ? PAD : 0, i < cuts.length ? PAD : 0, i ? a : start);
+      const text = chars.map((x) => x.c).join('').trim();
+      const who = runs[i]?.who ?? -1, stray = who < 0 && cuts.length && text.length <= 2; // 掛け合いの中の、声が分からない切れ端
+      const ok = !stray && acceptSpeech(text, this.score(a, b)), last = i < cuts.length ? b : end;
+      // 声は聞こえているのに文字が出ていない所は、そこだけ認識し直す（似た声の2人が続けて話すと、片方が抜けることがある）
+      const pieces = [];
+      let rest = ok ? chars : [];
+      for (const [x, y] of ok ? missed(chars, i ? a : start, last, (p) => levels[Math.min(levels.length - 1, Math.floor((p - start) / GRID))] > loud - 12) : []) {
+        const more = await this.read(x, y, PAD, PAD, x), said = more.map((q) => q.c).join('').trim();
+        if (said.length < 3 || !acceptSpeech(said, this.score(x, y))) continue;
+        const before = rest.filter((q) => q.pos < x);
+        if (before.length) pieces.push({ chars: before, end: x, who });
+        pieces.push({ chars: more, end: y, who: -1 });
+        rest = rest.filter((q) => q.pos >= x);
+      }
+      if (rest.length || !pieces.length) pieces.push({ chars: rest, end: last, who });
+      for (const p of pieces) {
+        if (this.whole) out.push({ chars: p.chars, end: p.end });
+        else out.push({ id: this.nextId++, fin: true, speaker: p.chars.length && p.who < MAX_SPEAKERS ? p.who : -1, text: tidy(p.chars.map((x) => x.c).join('')).text });
+      }
     }
     // 先に字幕化する時は、最後に作品全体で話者を決め直すため、声の特徴も渡す
     return this.whole ? [{ start, voices: vs, levels, parts: out }] : out;
+  }
+
+  /** 音の一部を文字にする。→ [{c, pos}] first: 最初の文字を置ける、いちばん早い位置 */
+  async read(a, b, before, after, first) {
+    const chars = [];
+    await this.recognize(this.cut(a, b, before, after), (c, step) => {
+      const pos = Math.min(b, Math.max(first, a - before + step * STEP));
+      for (const ch of c) chars.push({ c: ch, pos });
+    });
+    return chars;
   }
 
   /** 話す人が替わる所の近くで、いちばん静かな瞬間。 */

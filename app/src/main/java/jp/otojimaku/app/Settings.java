@@ -12,6 +12,11 @@ final class Settings {
     static final int[] SIZE_SP = {18, 23, 28, 34};
     static final String[] PLACES = {"左上", "右上", "中央上"};
     static final String[] SENSES = {"主な音だけ", "標準", "多め"};
+    /** 先に字幕化する時の再生速度。2.0倍では話者の区別が大きく落ちるので、1.8倍までにする。 */
+    static final String[] RATES = {"1.8倍", "1.6倍", "1.4倍", "1.0倍"};
+    static final double[] RATE_VALUES = {1.8, 1.6, 1.4, 1.0};
+    static final String[] NUDGES = {"自動のまま", "0.2秒遅く", "0.4秒遅く", "0.4秒早く", "0.2秒早く"};
+    private static final double[] NUDGE_VALUES = {0, 0.2, 0.4, -0.4, -0.2};
 
     private final SharedPreferences p;
 
@@ -22,6 +27,9 @@ final class Settings {
     int size() { return p.getInt("size", 1); }
     int place() { return p.getInt("place", 0); }
     int sense() { return p.getInt("sense", 1); }
+    int rate() { return p.getInt("rate", 0); }
+    int nudge() { return p.getInt("nudge", 0); }
+    double nudgeSeconds() { return NUDGE_VALUES[nudge()]; }
     void next(String key, int current, int count) { p.edit().putInt(key, (current + 1) % count).apply(); }
 
     /** TV側の合言葉（初回に自動生成）。 */

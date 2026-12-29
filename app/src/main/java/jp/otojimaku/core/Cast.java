@@ -17,6 +17,7 @@ public final class Cast {
     private static final int RATE = 16000;
     private static final int SIDE = 2;             // 前後を比べる時に離す数（0.5秒）
     private static final float FAR = 0.25f;        // 前後の声がこれより遠ければ、別の人とみなす
+    private static final float NEW = 0.4f;         // 声をまだ覚えていない作品の冒頭では、細かく分けておく
     private static final float SAME = 0.48f;       // 同じ話者とみなす声の近さ
     private static final float SWITCH = 0.4f;      // 話者を切り替えるのに必要な確かさ
     private static final float UNKNOWN = 0.3f;     // どの話者にも近くない声には、名前を付けない
@@ -51,7 +52,7 @@ public final class Cast {
         List<float[]> centers = new ArrayList<>();
         for (float[] k : known) centers.add(unit(k));
         int old = centers.size();
-        List<Integer> cuts = rough(vs);
+        List<Integer> cuts = rough(vs, old < 3 ? NEW : FAR);
         for (int i = 1; i < cuts.size(); i++) { // 初めて聞く声も、候補に加える
             int a = cuts.get(i - 1), b = cuts.get(i);
             float[] v = unit(sum(vs, a, b));
@@ -61,8 +62,12 @@ public final class Cast {
         }
         List<Run> runs = retrace(vs, centers);
         Map<Integer, Integer> names = new HashMap<>();
+        List<Integer> learn = new ArrayList<>();
+        for (Run r : runs) if (r.speaker >= 0 && r.seconds() >= LEARN) learn.add(r.speaker);
         for (Run r : runs) {
-            if (r.speaker < 0 || r.seconds() < LEARN) continue;
+            // 短い声は覚えない。ただし、すぐ後で覚える人なら、登場した順に番号を付ける
+            boolean first = learn.contains(r.speaker) && r.speaker >= old && !names.containsKey(r.speaker);
+            if (r.speaker < 0 || r.seconds() < LEARN && !first) continue;
             float[] v = sum(vs, r.from, r.to);
             Integer name = r.speaker < old ? Integer.valueOf(r.speaker) : names.get(r.speaker);
             if (name == null) {
@@ -80,16 +85,111 @@ public final class Cast {
         return runs;
     }
 
-    /** 語尾の余韻や息を、別の人の声と間違えた区間を、隣に戻す。 */
-    public static List<Run> hush(List<Run> runs, float[] audio) {
-        if (runs.size() < 2) return runs;
-        float[] level = new float[runs.get(runs.size() - 1).to];
-        for (int i = 0; i < level.length; i++) {
-            int a = i * GRID, b = i + 1 < level.length ? a + GRID : audio.length;
+    /**
+     * 作品全体の声から話者を覚え、発話ごとに誰がいつ話したかを決め直す（先に字幕化する時）。
+     * @param scenes 発話ごとの、0.25秒ごとの声の特徴
+     */
+    public static List<List<Run>> whole(List<float[][]> scenes) {
+        List<float[][]> all = new ArrayList<>();
+        List<float[]> parts = new ArrayList<>();
+        List<Float> seconds = new ArrayList<>();
+        for (float[][] voices : scenes) {
+            float[][] vs = new float[voices.length][];
+            for (int i = 0; i < vs.length; i++) vs[i] = unit(voices[i]);
+            all.add(vs);
+            if (vs.length == 0) continue;
+            List<Integer> cuts = rough(vs, FAR);
+            for (int i = 1; i < cuts.size(); i++) {
+                int a = cuts.get(i - 1), b = cuts.get(i);
+                float time = (b - a) * (float) GRID / RATE;
+                if (b - a < 2 || time < LEARN) continue;
+                parts.add(unit(sum(vs, a, b)));
+                seconds.add(time);
+            }
+        }
+        List<float[]> centers = gather(parts, seconds);
+        List<List<Run>> cast = new ArrayList<>();
+        int[] amount = new int[centers.size()];
+        for (float[][] vs : all) {
+            List<Run> runs = vs.length == 0 ? new ArrayList<>() : retrace(vs, centers);
+            for (Run r : runs) if (r.speaker >= 0) amount[r.speaker] += r.to - r.from;
+            cast.add(runs);
+        }
+        // 多く話す人から順に選び、登場した順に A, B… と付ける。色が足りない端役には名前を付けない
+        List<Integer> order = new ArrayList<>();
+        for (int k = 0; k < amount.length; k++) if (amount[k] > 0) order.add(k);
+        order.sort((a, b) -> amount[b] - amount[a]);
+        List<Integer> main = order.subList(0, Math.min(MAX_SPEAKERS, order.size()));
+        Map<Integer, Integer> names = new HashMap<>();
+        for (List<Run> runs : cast) for (Run r : runs) {
+            if (main.contains(r.speaker) && !names.containsKey(r.speaker)) names.put(r.speaker, names.size());
+            r.speaker = names.containsKey(r.speaker) ? names.get(r.speaker) : -1;
+        }
+        return cast;
+    }
+
+    /** 声の集まりを、近いものどうしまとめる（群平均法）。@return 話者ごとの中心の声 */
+    private static List<float[]> gather(List<float[]> parts, List<Float> seconds) {
+        int n = parts.size();
+        float[][] sim = new float[n][n];
+        int[] size = new int[n], near = new int[n];
+        List<List<Integer>> members = new ArrayList<>();
+        for (int i = 0; i < n; i++) {
+            size[i] = 1;
+            members.add(new ArrayList<>(Arrays.asList(i)));
+            for (int j = 0; j < i; j++) sim[i][j] = sim[j][i] = dot(parts.get(i), parts.get(j));
+        }
+        for (int i = 0; i < n; i++) near[i] = nearest(sim, size, i);
+        while (true) {
+            int a = -1;
+            for (int i = 0; i < n; i++) if (size[i] > 0 && near[i] >= 0 && (a < 0 || sim[i][near[i]] > sim[a][near[a]])) a = i;
+            if (a < 0 || sim[a][near[a]] < SAME) break;
+            int b = near[a];
+            for (int j = 0; j < n; j++) {
+                if (size[j] == 0 || j == a || j == b) continue;
+                sim[a][j] = sim[j][a] = (sim[a][j] * size[a] + sim[b][j] * size[b]) / (size[a] + size[b]);
+            }
+            size[a] += size[b];
+            size[b] = 0;
+            members.get(a).addAll(members.get(b));
+            near[a] = nearest(sim, size, a);
+            for (int j = 0; j < n; j++) {
+                if (size[j] == 0 || j == a) continue;
+                if (near[j] == a || near[j] == b) near[j] = nearest(sim, size, j);
+                else if (sim[j][a] > sim[j][near[j]]) near[j] = a;
+            }
+        }
+        List<float[]> out = new ArrayList<>();
+        for (int i = 0; i < n; i++) {
+            if (size[i] == 0 || size[i] == 1 && seconds.get(i) < 2) continue;
+            float[][] m = new float[members.get(i).size()][];
+            for (int k = 0; k < m.length; k++) m[k] = parts.get(members.get(i).get(k));
+            out.add(unit(sum(m, 0, m.length)));
+        }
+        return out;
+    }
+
+    private static int nearest(float[][] sim, int[] size, int i) {
+        int best = -1;
+        for (int j = 0; j < size.length; j++) if (j != i && size[j] > 0 && (best < 0 || sim[i][j] > sim[i][best])) best = j;
+        return best;
+    }
+
+    /** 0.25秒ごとの音量（dB）。 */
+    public static float[] levels(float[] audio, int count) {
+        float[] level = new float[count];
+        for (int i = 0; i < count; i++) {
+            int a = i * GRID, b = i + 1 < count ? a + GRID : audio.length;
             double sum = 0;
             for (int k = a; k < b; k++) sum += audio[k] * audio[k];
             level[i] = (float) (20 * Math.log10(Math.sqrt(sum / Math.max(1, b - a)) + 1e-9));
         }
+        return level;
+    }
+
+    /** 語尾の余韻や息を、別の人の声と間違えた区間を、隣に戻す。level: 0.25秒ごとの音量 */
+    public static List<Run> hush(List<Run> runs, float[] level) {
+        if (runs.size() < 2) return runs;
         float[] sorted = level.clone();
         Arrays.sort(sorted);
         float loud = sorted[sorted.length - 1 - sorted.length / 10];
@@ -106,7 +206,7 @@ public final class Cast {
     }
 
     /** 声が大きく変わる所。 */
-    private static List<Integer> rough(float[][] vs) {
+    private static List<Integer> rough(float[][] vs, float far) {
         int n = vs.length;
         float[] near = new float[n + 1];
         for (int i = 1; i < n; i++) near[i] = dot(vs[Math.max(0, i - SIDE)], vs[Math.min(n - 1, i - 1 + SIDE)]);
@@ -115,7 +215,7 @@ public final class Cast {
             int at = -1;
             float best = Float.MAX_VALUE;
             for (int i = 1; i < n; i++) {
-                if (near[i] >= FAR) continue;
+                if (near[i] >= far) continue;
                 // 声の替わり目では近さの低い所が続くので、その真ん中を選ぶ
                 float wide = near[i] + ((i > 1 ? near[i - 1] : near[i]) + (i + 1 < n ? near[i + 1] : near[i])) / 2;
                 if (wide < best) {

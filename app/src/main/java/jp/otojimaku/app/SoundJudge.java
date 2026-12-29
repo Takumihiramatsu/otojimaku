@@ -25,6 +25,7 @@ final class SoundJudge implements AutoCloseable {
     private final float[] window = new float[WINDOW];
     private final float[][] recent = new float[KEEP][];
     private final float[] loud = {-99f, -99f, -99f, -99f}; // 一瞬の音の直後が無音でも、音があったと分かるようにする
+    private final boolean whole;
     private int count;
     private int slow;
     private float[] scores;
@@ -37,8 +38,14 @@ final class SoundJudge implements AutoCloseable {
     }
 
     SoundJudge(Context context, SoundDictionary dict, int amount) throws IOException {
+        this(context, dict, amount, false);
+    }
+
+    /** @param whole 先に字幕化する時はtrue。遅い端末でも、判定を省かずに時間をかける */
+    SoundJudge(Context context, SoundDictionary dict, int amount, boolean whole) throws IOException {
+        this.whole = whole;
         yamnet = new Classifier(context);
-        picker = new SoundPicker(dict, amount);
+        picker = new SoundPicker(dict, amount, whole);
         if (Tagger.AVAILABLE) {
             try {
                 ced = new Tagger(context);
@@ -50,6 +57,11 @@ final class SoundJudge implements AutoCloseable {
 
     /** @return 新しい判定。まだ判定する時でなければ null */
     List<Caption> add(short[] chunk, long now) {
+        return add(chunk, 0, now);
+    }
+
+    /** @param at 今回の判定で新しく見る音の始まり（サンプル） */
+    List<Caption> add(short[] chunk, long at, long now) {
         scores = yamnet.add(chunk).clone();
         recent[count % KEEP] = scores;
         loud[count % KEEP] = yamnet.db();
@@ -63,7 +75,7 @@ final class SoundJudge implements AutoCloseable {
             long began = SystemClock.elapsedRealtime();
             tags = ced.run(window);
             slow = SystemClock.elapsedRealtime() - began > TOO_SLOW_MS ? slow + 1 : 0;
-            if (slow >= 5) {
+            if (slow >= 5 && !whole) {
                 Log.w("Otojimaku", "2つ目の判定AIが間に合わないため、YAMNetだけで判定します");
                 ced.close();
                 ced = null;
@@ -71,7 +83,7 @@ final class SoundJudge implements AutoCloseable {
         }
         float db = -99f;
         for (float v : loud) db = Math.max(db, v);
-        return picker.update(tags, max, db, now);
+        return picker.update(tags, max, db, at, now);
     }
 
     /** YAMNetの直近の点数（セリフの判定用）。 */

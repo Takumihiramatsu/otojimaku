@@ -22,6 +22,9 @@ jobs:
           key: models-${{ hashFiles('tools/fetch_speech_model.sh', 'tools/fetch_sound_model.sh') }}
       - run: sudo apt-get update -q && sudo apt-get install -yq ffmpeg
       - run: bash tools/fetch_speech_model.sh && bash tools/fetch_sound_model.sh && bash tools/fetch_test_sounds.sh
+      - run: |
+          mkdir -p testplayer/src/main/assets
+          bash chrome/test/make_wav.sh /tmp/e2e.wav && ffmpeg -loglevel error -y -i /tmp/e2e.wav -ac 1 -ar 48000 -f s16le testplayer/src/main/assets/talk.pcm
       - run: gradle --no-daemon testTvReleaseUnitTest assembleTvRelease assembleSumahoRelease assembleSumahoDebug assembleSumahoDebugAndroidTest :testplayer:assembleDebug
       - run: |
           mkdir -p dist testapk
@@ -40,7 +43,7 @@ jobs:
   tv-test:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -60,7 +63,7 @@ jobs:
           ram-size: 3072M
           disk-size: 6G
           disable-animations: true
-          script: timeout 700 bash tools/tv_test.sh
+          script: timeout 1100 bash tools/tv_test.sh
       - name: Save results to the test-results branch
         if: always()
         run: |
@@ -73,7 +76,7 @@ jobs:
 
   chrome:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -106,6 +109,6 @@ jobs:
         with: { name: chrome, path: dist }
       - env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          printf '%s\n' '- **パソコンのChrome・Braveで使う（先に字幕化して、映像にぴったり合わせる）**：otojimaku-chrome.zip' '- **Android TV・Androidスマホで使う**：otojimaku-android.apk（1台で完結。約245MB）' '- TVの空き容量が足りない時だけ：otojimaku-tv-light.apk（約10MB。セリフはスマホで聞き取る）' '' 'TVとスマホを組み合わせる場合は、同じ版をそろえてください。手順は README にあります。' > notes.md
-          gh release create "v1.8.${{ github.run_number }}" dist/otojimaku-chrome.zip dist/otojimaku-tv-light.apk dist/otojimaku-android.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "おとじまく v1.8.${{ github.run_number }}" --notes-file notes.md
+          printf '%s\n' '- **パソコンのChrome・Braveで使う（先に字幕化して、映像にぴったり合わせる）**：otojimaku-chrome.zip' '- **Android TV・Androidスマホで使う**：otojimaku-android.apk（1台で完結。約255MB）' '- TVの空き容量が足りない時だけ：otojimaku-tv-light.apk（約10MB。セリフはスマホで聞き取る）' '' 'TVとスマホを組み合わせる場合は、同じ版をそろえてください。手順は README にあります。' > notes.md
+          gh release create "v1.9.${{ github.run_number }}" dist/otojimaku-chrome.zip dist/otojimaku-tv-light.apk dist/otojimaku-android.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "おとじまく v1.9.${{ github.run_number }}" --notes-file notes.md

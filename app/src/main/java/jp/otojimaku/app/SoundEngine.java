@@ -6,6 +6,7 @@ import android.media.AudioDeviceInfo;
 import android.media.AudioFormat;
 import android.media.AudioRecord;
 import android.media.MediaRecorder;
+import android.media.projection.MediaProjection;
 import android.os.SystemClock;
 
 import java.util.List;
@@ -30,14 +31,16 @@ final class SoundEngine extends Thread {
     private final SoundDictionary dict;
     private final int amount;
     private final Listener listener;
+    private final MediaProjection projection; // nullならマイクで聞く
     private volatile boolean running = true;
 
-    SoundEngine(Context context, SoundDictionary dict, int amount, Listener listener) {
+    SoundEngine(Context context, SoundDictionary dict, int amount, MediaProjection projection, Listener listener) {
         super("SoundEngine");
         this.context = context;
         this.dict = dict;
         this.amount = amount;
         this.listener = listener;
+        this.projection = projection;
     }
 
     void shutdown() {
@@ -47,20 +50,22 @@ final class SoundEngine extends Thread {
     @Override
     public void run() {
         AudioRecord rec = null;
+        DirectInput direct = null;
         SoundJudge judge = null;
         try {
             judge = new SoundJudge(context, dict, amount);
-            rec = openMic();
-            if (rec == null) {
+            if (projection != null) direct = new DirectInput(projection);
+            else rec = openMic();
+            if (rec == null && direct == null) {
                 listener.onError("マイクが見つかりません。USBマイクの接続と、マイクの許可を確認してください。");
                 return;
             }
-            rec.startRecording();
+            if (rec != null) rec.startRecording();
             short[] chunk = new short[HOP];
             while (running) {
                 int got = 0;
                 while (got < HOP && running) {
-                    int n = rec.read(chunk, got, HOP - got);
+                    int n = rec != null ? rec.read(chunk, got, HOP - got) : direct.read(chunk, got, HOP - got);
                     if (n <= 0) {
                         listener.onError("マイクの音を取得できなくなりました。接続を確認して、もう一度開始してください。");
                         return;
@@ -76,6 +81,7 @@ final class SoundEngine extends Thread {
             listener.onError("音の認識を開始できませんでした: " + e.getMessage());
         } finally {
             if (rec != null) rec.release();
+            if (direct != null) direct.close();
             if (judge != null) judge.close();
         }
     }

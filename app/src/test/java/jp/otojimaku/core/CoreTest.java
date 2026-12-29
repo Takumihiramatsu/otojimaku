@@ -215,7 +215,7 @@ public class CoreTest {
         List<Cast.Run> runs = new Cast().part(voices("AAAAAACCBBBBBB"));
         float[] audio = new float[14 * Cast.GRID];
         for (int i = 0; i < audio.length; i++) audio[i] = (i / Cast.GRID == 6 || i / Cast.GRID == 7 ? 0.002f : 0.1f) * (i % 2 == 0 ? 1 : -1);
-        List<Cast.Run> kept = Cast.hush(runs, audio);
+        List<Cast.Run> kept = Cast.hush(runs, Cast.levels(audio, 14));
         assertEquals(2, kept.size());
         assertEquals(14, kept.get(1).to);
         assertEquals(kept.get(0).to, kept.get(1).from);

@@ -30,10 +30,12 @@ public final class SoundPicker {
         long until;
         Caption shown;
         float score;
+        long from = -1;
     }
 
     private final SoundDictionary dict;
     private final int amount;
+    private final float ease;
     private final State[] states;
     private float refDb = -30f;
     private float[] before;
@@ -41,6 +43,12 @@ public final class SoundPicker {
 
     /** @param amount 0=主な音だけ 1=標準 2=多め */
     public SoundPicker(SoundDictionary dict, int amount) {
+        this(dict, amount, false);
+    }
+
+    /** @param fast 早送りで取り込んだ音か（点数が少し低めに出る分を補う） */
+    public SoundPicker(SoundDictionary dict, int amount, boolean fast) {
+        ease = fast ? 0.9f : 1f;
         this.dict = dict;
         this.amount = amount;
         states = new State[dict.entries.size()];
@@ -54,6 +62,11 @@ public final class SoundPicker {
      * @param yamnet YAMNetの点数（直近の数回で最大のもの）
      */
     public List<Caption> update(float[] ced, float[] yamnet, float db, long now) {
+        return update(ced, yamnet, db, 0, now);
+    }
+
+    /** @param at 今回新しく届いた音の始まり（サンプル） */
+    public List<Caption> update(float[] ced, float[] yamnet, float db, long at, long now) {
         refDb = db > refDb ? db : Math.max(-45f, refDb - 0.02f);
         int loud = db > refDb - 7f ? 2 : db > refDb - 18f ? 1 : 0;
         int trend = trend(db, now);
@@ -70,17 +83,21 @@ public final class SoundPicker {
             SoundDictionary.Entry e = dict.entries.get(i);
             State st = states[i];
             if (e.level > LEVEL[amount]) continue;
-            float need = ced == null ? ALONE : e.threshold * (e.isMusic() ? 1f : FACTOR[amount]);
+            float need = ced == null ? ALONE : e.threshold * (e.isMusic() ? 1f : FACTOR[amount] * ease);
             // 一瞬の音は2回しか調べられないので、片方は弱くてもよい。直前に別の強い音があれば、その余韻とみなす
             float rival = e.isMusic() ? 0f : top;
             if (!e.loop) for (int j = 0; j < s.length; j++) if (j != i && !dict.entries.get(j).isMusic()) rival = Math.max(rival, before[j]);
             boolean heard = db > SILENCE_DB && s[i] >= (e.loop ? need : 0.6f * need) && s[i] >= 0.8f * rival;
             float second = peak(yamnet, e.classes2);
+            // 確かになる前の弱い手がかりが続いていれば、そこを始まりとみなす（最大3秒前まで）
+            boolean hint = heard || db > SILENCE_DB && s[i] >= 0.5f * need && s[i] >= 0.6f * top;
+            if (hint) st.from = Math.max(st.from < 0 ? at : st.from, at - 48000);
+            boolean fresh = false;
             st.run = heard ? st.run + 1 : 0;
             st.max = heard ? Math.max(st.max, s[i]) : 0f;
             if (heard && st.max >= need && (st.run >= 2 || (!e.loop && s[i] >= 1.5f * need && second >= 0.3f))) {
                 st.wait = 2; // もう1つのAIは反応が遅れることがあるので、次の回まで同意を待つ
-                st.found = new Caption(kind(e, main, ced == null, need), loud, TREND.contains(e.id) ? trend : 0);
+                st.found = new Caption(kind(e, main, ced == null, need), loud, TREND.contains(e.id) ? trend : 0, s[i], st.from, false);
                 st.score = s[i];
             }
             if (st.wait > 0) {
@@ -90,8 +107,11 @@ public final class SoundPicker {
                     st.wait = 0;
                     st.shown = st.found;
                     st.until = now + HOLD_MS;
+                    fresh = true;
                 }
             }
+            if (!hint) st.from = -1;
+            if (!fresh && st.shown != null && !st.shown.held) st.shown = st.shown.hold();
             if (st.shown != null && now < st.until) shown.add(i);
         }
         before = s;

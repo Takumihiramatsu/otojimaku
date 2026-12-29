@@ -6,6 +6,7 @@ mkdir -p shots
 exec > >(tee shots/test.log) 2>&1
 shot() { adb exec-out screencap -p > "shots/$1.png"; }
 ui() { adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb shell cat /sdcard/u.xml; }
+down() { for i in $(seq 1 "$1"); do adb shell input keyevent DPAD_DOWN; done; }
 key() { for k in "$@"; do adb shell input keyevent "$k"; done; }
 open_app() { adb shell am start -W -f 0x10008000 -n $PKG/.MainActivity; sleep 3; } # 毎回、先頭のボタンから始める
 prepare() { adb install -r "$1"; adb shell appops set $PKG SYSTEM_ALERT_WINDOW allow; adb shell pm grant $PKG android.permission.RECORD_AUDIO; }
@@ -45,7 +46,7 @@ key BACK
 
 # マイク＋効果音＋セリフが、ほかの画面を開いていても動き続けるか
 open_app
-key DPAD_DOWN DPAD_DOWN DPAD_CENTER
+down 5; key DPAD_CENTER
 sleep 1; key HOME; sleep 1
 shot 4_preparing
 sleep 20
@@ -58,7 +59,7 @@ grep -q "マイク音量" shots/mic_status.txt
 no_crash
 
 # 3) スマホからの受信
-key DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_CENTER; sleep 3
+down 7; key DPAD_CENTER; sleep 3
 CODE=$(ui | grep -oP '合言葉 \K\d{4} \d{4}' | tr -d ' ')
 key HOME; sleep 1
 send 00000000 'T|1|1|0|合言葉が違う字幕（出てはいけない）'
@@ -78,7 +79,7 @@ probe() { # 名前 再生アプリへの指定
   adb shell am force-stop $PKG; adb shell am force-stop jp.otojimaku.testplayer
   adb logcat -c
   open_app
-  key DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN; shot "9_probe_$1_button"; key DPAD_CENTER; sleep 4
+  down 10; shot "9_probe_$1_button"; key DPAD_CENTER; sleep 4
   adb shell am start -W -n jp.otojimaku.testplayer/.PlayerActivity --ez block "$2"; sleep 15
   shot "9_probe_$1"
   for i in $(seq 1 45); do adb logcat -d -s Otojimaku | grep -q "調査の結果" && break; sleep 2; done
@@ -89,6 +90,38 @@ probe allow false
 grep -q "音の受け取り：受け取れる 再生位置：分かる（1分.*位置の移動：できる 早送り：できる アプリ：jp.otojimaku.testplayer" shots/probe_allow.txt
 probe block true
 grep -q "音の受け取り：受け取れない（再生中なのに無音） 再生位置：分かる" shots/probe_block.txt
+no_crash
+
+# 3.7) 先に字幕化：動画アプリの音を1.8倍で受け取り、等速で見る時に、映像に合わせて出るか
+adb install -r testapk/app.apk   # 字幕を出した時刻を知らせる、試験用の版
+adb shell appops set $PKG SYSTEM_ALERT_WINDOW allow; adb shell pm grant $PKG android.permission.RECORD_AUDIO
+adb shell appops set $PKG PROJECT_MEDIA allow; adb shell cmd notification allow_listener $PKG/$PKG.MediaAccess
+player() { adb shell am start -W -n jp.otojimaku.testplayer/.PlayerActivity "$@" >/dev/null; }
+adb shell am force-stop $PKG; adb shell am force-stop jp.otojimaku.testplayer
+adb shell media volume --stream 3 --set 9 || true
+adb logcat -c
+open_app; down 2; shot 10_prepare_button; key DPAD_CENTER; sleep 6
+player --ez talk true --ef speed 1.0 --ez play true; sleep 6; shot 11_ask_speed
+player --ef speed 1.8 --ei at 0; sleep 14; shot 12_cover
+adb shell media volume --stream 3 --get | tee shots/volume_prepare.txt || true
+for i in $(seq 1 90); do adb logcat -d -s Otojimaku | grep -q "準備完了" && break; sleep 2; done
+sleep 2; shot 13_ready
+adb shell media volume --stream 3 --get | tee shots/volume_ready.txt || true
+player --ez play true; sleep 9.5; shot 14_watch; sleep 42; shot 15_exchange; sleep 10
+player --ei at 25 --ez play true; sleep 12        # 途中へ移る
+adb logcat -d -v epoch -s Otojimaku OtojimakuTest OtojimakuPlayer > shots/prepare.log
+python3 tools/check_sync.py shots/prepare.log | tee shots/sync.txt
+no_crash
+# 受け取りを禁じているアプリでは、理由を伝えて終わるか
+adb shell am force-stop $PKG; adb shell am force-stop jp.otojimaku.testplayer
+adb logcat -c; open_app; down 2; key DPAD_CENTER; sleep 4
+player --ez talk true --ez block true --ez play true; sleep 20; shot 16_blocked
+# 直接受け取り、聞きながら出す
+adb shell am force-stop $PKG; adb shell am force-stop jp.otojimaku.testplayer
+open_app; down 4; key DPAD_CENTER; sleep 8
+player --ez talk true --ei at 6 --ez play true; sleep 9; shot 17_live
+open_app; ui | grep -o '状態：[^"]*' | tee shots/direct_status.txt
+grep -q "動画の音 ■" shots/direct_status.txt
 no_crash
 adb uninstall $PKG
 

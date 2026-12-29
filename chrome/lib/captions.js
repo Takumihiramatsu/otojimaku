@@ -202,7 +202,7 @@ function lines({ start, parts }, runs) {
         // その間にいちばん長く聞こえた声の人とする
         const amount = new Map();
         for (const r of runs) {
-          const [a, b] = when(r), n = Math.min(b, to) - Math.max(a, from);
+          const [a, b] = when(r), n = Math.min(b, to, p.at(-1).pos + RATE * 0.4) - Math.max(a, from);
           if (n > 0) amount.set(r.who, (amount.get(r.who) ?? 0) + n);
         }
         const speaker = [...amount].sort((a, b) => b[1] - a[1])[0]?.[0] ?? -1;

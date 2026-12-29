@@ -5,6 +5,7 @@ import android.content.res.AssetManager;
 
 import com.k2fsa.sherpa.onnx.OfflineRecognizer;
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig;
+import com.k2fsa.sherpa.onnx.OfflineRecognizerResult;
 import com.k2fsa.sherpa.onnx.OfflineStream;
 import com.k2fsa.sherpa.onnx.OnlineStream;
 import com.k2fsa.sherpa.onnx.SileroVadModelConfig;
@@ -17,6 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import jp.otojimaku.core.Cast;
+import jp.otojimaku.core.Script;
 import jp.otojimaku.core.SpeechFilter;
 import jp.otojimaku.core.SpeechLine;
 
@@ -64,12 +66,25 @@ final class SpeechCore implements AutoCloseable {
     // 再起動しても番号が必ず大きくなるように、時刻から始める
     private long nextId = System.currentTimeMillis();
 
+    /** 先に字幕化する時：発話ごとの、文字と声の特徴。それ以外はnull */
+    private final List<Script.Scene> scenes;
+
     SpeechCore(Context context) {
-        AssetManager assets = context.getAssets();
+        this(context.getAssets(), "speech", false);
+    }
+
+    /** @param whole 先に字幕化する時はtrue。途中の表示を出さず、文字ごとの時刻と声の特徴を集める */
+    SpeechCore(Context context, boolean whole) {
+        this(context.getAssets(), "speech", whole);
+    }
+
+    /** @param assets パソコンでの試験ではnull */
+    SpeechCore(AssetManager assets, String dir, boolean whole) {
+        scenes = whole ? new ArrayList<>() : null;
         int threads = Math.max(2, Math.min(4, Runtime.getRuntime().availableProcessors() / 2));
 
         SileroVadModelConfig silero = new SileroVadModelConfig();
-        silero.setModel("speech/vad.onnx");
+        silero.setModel(dir + "/vad.onnx");
         silero.setThreshold(VOICE_ON);
         silero.setWindowSize(VAD_WINDOW);
         VadModelConfig vc = new VadModelConfig();
@@ -79,16 +94,16 @@ final class SpeechCore implements AutoCloseable {
         vad = new Vad(assets, vc);
 
         OfflineRecognizerConfig rc = new OfflineRecognizerConfig();
-        rc.getModelConfig().getTransducer().setEncoder("speech/encoder.onnx");
-        rc.getModelConfig().getTransducer().setDecoder("speech/decoder.onnx");
-        rc.getModelConfig().getTransducer().setJoiner("speech/joiner.onnx");
-        rc.getModelConfig().setTokens("speech/tokens.txt");
+        rc.getModelConfig().getTransducer().setEncoder(dir + "/encoder.onnx");
+        rc.getModelConfig().getTransducer().setDecoder(dir + "/decoder.onnx");
+        rc.getModelConfig().getTransducer().setJoiner(dir + "/joiner.onnx");
+        rc.getModelConfig().setTokens(dir + "/tokens.txt");
         rc.getModelConfig().setModelType("transducer");
         rc.getModelConfig().setNumThreads(threads);
         recognizer = new OfflineRecognizer(assets, rc);
 
         voice = new SpeakerEmbeddingExtractor(assets,
-                new SpeakerEmbeddingExtractorConfig("speech/speaker.onnx", threads, false, "cpu"));
+                new SpeakerEmbeddingExtractorConfig(dir + "/speaker.onnx", threads, false, "cpu"));
     }
 
     /**
@@ -108,7 +123,7 @@ final class SpeechCore implements AutoCloseable {
                 step(vad.compute(window.clone()), behind, out);
             }
         }
-        if (speaking && !behind && total - lastPartial >= partialEvery && vadPos - quiet - start >= MIN_SPEECH) {
+        if (scenes == null && speaking && !behind && total - lastPartial >= partialEvery && vadPos - quiet - start >= MIN_SPEECH) {
             long from = Math.max(lastEnd, start - BEFORE);
             long began = System.nanoTime();
             String text = recognize(cut(from, total));
@@ -145,18 +160,38 @@ final class SpeechCore implements AutoCloseable {
         long to = Math.min(total, end + AFTER);
         lastEnd = end;
         float[] audio = cut(begin, end);
-        List<Cast.Run> runs = Cast.hush(cast.part(voicesOf(audio, behind)), audio);
+        float[][] voices = voicesOf(audio, behind && scenes == null);
+        float[] levels = Cast.levels(audio, voices.length);
+        List<Cast.Run> runs = Cast.hush(cast.part(voices), levels);
+        List<Script.Part> parts = new ArrayList<>();
         long a = from;
         for (int i = 0; i < Math.max(1, runs.size()); i++) {
             boolean last = i + 1 >= runs.size();
             long b = last ? to : quietest(begin + runs.get(i).to * (long) Cast.GRID);
-            String text = recognize(cut(a, b, i > 0 ? PAD : 0, last ? 0 : PAD));
-            boolean ok = SpeechFilter.accept(text, score(a, b));
-            int who = ok && i < runs.size() ? runs.get(i).speaker : -1;
-            boolean stray = who < 0 && runs.size() > 1 && text.trim().length() <= 2; // 掛け合いの中の、声が分からない切れ端
-            out.add(new SpeechLine(nextId++, true, who, ok && !stray ? SpeechFilter.tidy(text) : ""));
+            long head = i > 0 ? a : begin, tail = last ? end : b;
+            List<Script.Ch> chars = read(a, b, i > 0 ? PAD : 0, last ? 0 : PAD, head);
+            String text = Script.text(chars);
+            int who = i < runs.size() ? runs.get(i).speaker : -1;
+            boolean stray = who < 0 && runs.size() > 1 && text.length() <= 2; // 掛け合いの中の、声が分からない切れ端
+            boolean ok = !stray && SpeechFilter.accept(text, score(a, b));
+            List<Script.Ch> rest = ok ? chars : new ArrayList<>();
+            boolean any = false;
+            // 声は聞こえているのに文字が出ていない所は、そこだけ認識し直す（似た声の2人が続けて話すと、片方が抜けることがある）
+            if (ok) for (long[] gap : missed(chars, head, tail, begin, levels)) {
+                List<Script.Ch> more = read(gap[0], gap[1], PAD, PAD, gap[0]);
+                String said = Script.text(more);
+                if (said.length() < 3 || !SpeechFilter.accept(said, score(gap[0], gap[1]))) continue;
+                List<Script.Ch> before = new ArrayList<>(), after = new ArrayList<>();
+                for (Script.Ch c : rest) (c.pos < gap[0] ? before : after).add(c);
+                if (!before.isEmpty()) put(before, gap[0], who, parts, out);
+                put(more, gap[1], -1, parts, out);
+                rest = after;
+                any = true;
+            }
+            if (!rest.isEmpty() || !any) put(rest, tail, who, parts, out);
             a = b;
         }
+        if (!parts.isEmpty()) scenes.add(new Script.Scene(begin, voices, levels, parts));
     }
 
     /** 話す人が替わる所の近くで、いちばん静かな瞬間。 */
@@ -208,12 +243,67 @@ final class SpeechCore implements AutoCloseable {
         return (System.nanoTime() - began) / 1e9 / 15;
     }
 
+    private void put(List<Script.Ch> chars, long end, int who, List<Script.Part> parts, List<SpeechLine> out) {
+        if (scenes == null) out.add(new SpeechLine(nextId++, true, chars.isEmpty() ? -1 : who, SpeechFilter.tidy(Script.text(chars))));
+        else if (!chars.isEmpty()) parts.add(new Script.Part(chars, end));
+    }
+
+    /** 音の一部を文字にする。@param first 最初の文字を置ける、いちばん早い位置 */
+    private List<Script.Ch> read(long from, long to, int before, int after, long first) {
+        OfflineRecognizerResult r = result(cut(from, to, before, after));
+        List<Script.Ch> out = new ArrayList<>();
+        String[] tokens = r.getTokens();
+        float[] times = r.getTimestamps();
+        for (int i = 0; i < tokens.length; i++) {
+            long pos = Math.min(to, Math.max(first, from - before + Math.round(times[i] * RATE)));
+            String t = tokens[i].replace('▁', ' ');
+            for (int k = 0; k < t.length(); k += Character.charCount(t.codePointAt(k))) {
+                out.add(new Script.Ch(new String(Character.toChars(t.codePointAt(k))), pos));
+            }
+        }
+        return out;
+    }
+
+    /** 声が1.3秒以上続いているのに、文字が出ていない区間。 */
+    private static List<long[]> missed(List<Script.Ch> chars, long from, long to, long begin, float[] levels) {
+        List<long[]> out = new ArrayList<>();
+        if (levels.length == 0) return out;
+        float[] sorted = levels.clone();
+        java.util.Arrays.sort(sorted);
+        float loud = sorted[sorted.length - 1 - sorted.length / 10];
+        for (int i = 0; i <= chars.size(); i++) {
+            long a = i == 0 ? from : chars.get(i - 1).pos + RATE / 4, b = i < chars.size() ? chars.get(i).pos : to;
+            int voiced = 0;
+            for (long p = a; p < b; p += RATE / 10) {
+                if (levels[(int) Math.max(0, Math.min(levels.length - 1, (p - begin) / Cast.GRID))] > loud - 12) voiced++;
+            }
+            if (voiced >= 13) out.add(new long[] {a, b});
+        }
+        return out;
+    }
+
+    /** 音が終わった時に、話している途中のセリフを確定する。 */
+    void flush() {
+        long length = vadPos - quiet - start;
+        if (speaking && length >= MIN_SPEECH) finish(start, start + length, false, new ArrayList<>());
+        speaking = false;
+    }
+
+    /** 先に字幕化した結果。 */
+    List<Script.Scene> scenes() {
+        return scenes;
+    }
+
     private String recognize(float[] audio) {
+        return result(audio).getText();
+    }
+
+    private OfflineRecognizerResult result(float[] audio) {
         OfflineStream s = recognizer.createStream();
         try {
             s.acceptWaveform(audio, RATE);
             recognizer.decode(s);
-            return recognizer.getResult(s).getText();
+            return recognizer.getResult(s);
         } finally {
             s.release();
         }

@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""試験用：動画の位置と、字幕が出た時刻を突き合わせる。使い方: check_sync.py <logcatの記録>"""
+import re
+import sys
+
+player, shown, ready = [], [], None
+for line in open(sys.argv[1], encoding='utf-8', errors='replace'):
+    m = re.search(r'OtojimakuPlayer\s*: (\d+) (\d+) ([\d.]+)', line)
+    if m:
+        player.append((int(m[1]), int(m[2]), float(m[3])))
+    m = re.search(r'OtojimakuTest\s*: (\d+) (.*)', line)
+    if m:
+        shown.append((int(m[1]), m[2]))
+    if '準備完了' in line:
+        ready = line.split(': ', 1)[1].strip()
+print(ready)
+
+
+def place(t):
+    """その時刻の、動画の位置（秒）。直前の記録から求める"""
+    before = [p for p in player if p[0] <= t]
+    if not before or not before[-1][2]:
+        return None
+    return (before[-1][1] + (t - before[-1][0]) * before[-1][2]) / 1000
+
+
+rows = [(place(t), s) for t, s in shown]
+for at, s in rows:
+    print('  ', '----' if at is None else f'{at:5.2f}', s)
+# 途中へ移った所で分ける
+cut = next((i for i in range(1, len(rows)) if rows[i][0] and rows[i - 1][0] and rows[i][0] < rows[i - 1][0] - 5), len(rows))
+bad = []
+
+
+def check(name, ok, detail=''):
+    print('OK ' if ok else 'NG ', name, detail)
+    if not ok:
+        bad.append(name)
+
+
+def first(word, part):
+    return next((at for at, s in part if at is not None and word in s), None)
+
+
+# 音の実際の始まり（秒）：試験の音の作り方から決まる
+for word, at in (('ヤンバルクイナ', 7.09), ('打ち上げの', 14.1), ('はぐれた傘', 26.8), ('看板', 33.4)):
+    got = first(word, rows[:cut])
+    check(f'「{word}」のズレ', got is not None and abs(got - at) < 0.6, '出ていない' if got is None else f'{got - at:+.2f}秒')
+talk = [next((s for at, s in rows[:cut] if at and at > 47 and w in s), '') for w in ('おじいさん', '成功率は高い', '話を聞かせた', '打ち上げ費用')]
+who = [re.search(r'([A-H]?):[^:]*' + w, s) for w, s in zip(('おじいさん', '成功率は高い', '話を聞かせた', '打ち上げ費用'), talk)]
+who = [m[1] if m else '?' for m in who]
+check('掛け合いを話す人ごとに分ける', who[0] == who[2] and who[1] == who[3] and who[0] != who[1] and '?' not in who, ' '.join(who))
+check('犬', any(at and at < 6 and '犬' in s for at, s in rows[:cut]))
+check('雨', any(at and 41 < at < 47 and ('雨' in s or '水の音' in s) for at, s in rows[:cut]))
+later = first('看板', rows[cut:])
+check('途中へ移っても合う', later is not None and abs(later - 33.4) < 0.6, '出ていない' if later is None else f'{later - 33.4:+.2f}秒')
+sys.exit(1 if bad else 0)

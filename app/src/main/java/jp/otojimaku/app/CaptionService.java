@@ -9,6 +9,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.content.res.Configuration;
+import android.media.AudioManager;
+import android.media.projection.MediaProjection;
+import android.media.projection.MediaProjectionManager;
 import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Handler;
@@ -44,6 +47,10 @@ public final class CaptionService extends Service {
     static final int RECEIVE = 2; // スマホから受け取り、この画面に出す
     static final int SEND = 3;    // この端末で聞き、TVへ送る
     static final int DEMO = 4;    // 表示の確認
+    static final int DIRECT = 5;  // 動画アプリの音を直接受け取り、聞きながら出す
+    static final int PREPARE = 6; // 動画アプリの音を直接受け取り、先に字幕を作ってから出す
+    static final String CODE = "code";
+    static final String DATA = "data";
 
     static volatile String status = "停止中";
 
@@ -60,6 +67,10 @@ public final class CaptionService extends Service {
     private SpeechEngine speechEngine;
     private volatile String speechState = "";
     private DatagramSocket socket;
+    private MediaProjection projection;
+    private Prepare prepare;
+    private Cover cover;
+    private String banner = "";
     private WifiManager.MulticastLock multicast;
     private PowerManager.WakeLock wake;
     /** 開始し直した後に、古いスレッドの結果が表示されるのを防ぐ番号。 */
@@ -99,18 +110,22 @@ public final class CaptionService extends Service {
         stopWork();
         boolean speech = SpeechCore.AVAILABLE && intent.getBooleanExtra(SPEECH, false);
         boolean mic = mode == HERE || mode == SEND;
-        foreground(mic);
+        boolean direct = mode == DIRECT || mode == PREPARE;
+        foreground(direct ? 2 : mic ? 1 : 0);
         final int id = session;
         if (mode != SEND) {
             overlay = new Overlay(this, settings);
             tick(id);
         }
-        if (mic) {
+        if (direct && !project(intent, id)) return START_NOT_STICKY;
+        if (mic || direct) {
             wake = ((PowerManager) getSystemService(Context.POWER_SERVICE))
                     .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "otojimaku:mic");
             wake.acquire(6 * 60 * 60 * 1000L);
         }
-        if (mode == HERE) {
+        if (mode == PREPARE) {
+            prepare(id);
+        } else if (mode == HERE || direct) {
             status = "聞き取りを開始しています";
             overlay.state(speech ? "セリフの認識を準備しています" : "聞き取りを開始しました");
             if (!speech) ui.postDelayed(() -> onUi(id, () -> {
@@ -132,6 +147,104 @@ public final class CaptionService extends Service {
         return START_NOT_STICKY;
     }
 
+    /** 動画アプリの音を受け取る許可を使う。 */
+    private boolean project(Intent intent, int id) {
+        try {
+            projection = getSystemService(MediaProjectionManager.class)
+                    .getMediaProjection(intent.getIntExtra(CODE, 0), intent.getParcelableExtra(DATA));
+            projection.registerCallback(new MediaProjection.Callback() {
+                @Override
+                public void onStop() {
+                    onUi(id, () -> trouble("音の受け取りが終わりました。続ける時は、もう一度始めてください"));
+                }
+            }, ui);
+            return true;
+        } catch (RuntimeException e) {
+            trouble("音を受け取る許可を使えませんでした: " + e.getMessage());
+            return false;
+        }
+    }
+
+    /** 続けられなくなった時：理由を20秒見せて終わる。 */
+    private void trouble(String message) {
+        if (cover != null) cover.remove();
+        cover = null;
+        if (prepare != null) prepare.stop();
+        prepare = null;
+        status = message;
+        if (overlay != null) overlay.state(message);
+        final int id = session;
+        ui.postDelayed(() -> onUi(id, this::stopSelf), 20000);
+    }
+
+    private void prepare(int id) {
+        status = "先に字幕化しています";
+        prepare = new Prepare(this, projection, dict, settings, new Prepare.Listener() {
+            @Override
+            public void banner(String text) {
+                onUi(id, () -> {
+                    banner = text;
+                    if (!text.isEmpty()) status = text;
+                    overlay.state(text);
+                });
+            }
+
+            @Override
+            public void cover(String title, String detail, float part) {
+                onUi(id, () -> {
+                    if (prepare == null) return;
+                    if (cover == null) cover = new Cover(CaptionService.this, new Cover.Listener() {
+                        @Override
+                        public void finish() {
+                            prepare.finish();
+                        }
+
+                        @Override
+                        public void peek() {
+                            prepare.peek();
+                        }
+
+                        @Override
+                        public void cancel() {
+                            stopSelf();
+                        }
+                    });
+                    cover.show(title, detail, part);
+                    status = title;
+                });
+            }
+
+            @Override
+            public void uncover() {
+                onUi(id, () -> {
+                    if (cover != null) cover.remove();
+                    cover = null;
+                });
+            }
+
+            @Override
+            public void show(List<SpeechLine> speech, List<Caption> sounds) {
+                if (overlay == null) return;
+                overlay.showSpeech(speech);
+                overlay.showSounds(sounds);
+            }
+
+            @Override
+            public void failed(String message) {
+                onUi(id, () -> trouble(message));
+            }
+        });
+        prepare.start();
+        draw(id);
+    }
+
+    /** 先に作った字幕を、映像に合わせて出す。 */
+    private void draw(int id) {
+        if (id != session || prepare == null) return;
+        prepare.draw();
+        ui.postDelayed(() -> draw(id), 50);
+    }
+
     private void startEngines(int id, SoundSink sounds, SpeechSink speech) {
         if (speech != null) {
             speechEngine = new SpeechEngine(this, new SpeechEngine.Listener() {
@@ -151,11 +264,17 @@ public final class CaptionService extends Service {
             speechEngine.start();
         }
         final SpeechEngine se = speechEngine;
-        engine = new SoundEngine(this, dict, settings.sense(), new SoundEngine.Listener() {
+        final AudioManager audio = getSystemService(AudioManager.class);
+        engine = new SoundEngine(this, dict, settings.sense(), projection, new SoundEngine.Listener() {
+            private int blocked;
+
             @Override
             public void onCaptions(List<Caption> captions, float db) {
                 if (id == session) {
-                    status = "聞き取り中　マイク音量 " + meter(db) + (speechState.isEmpty() ? "" : "　" + speechState);
+                    // 再生中なのに完全な無音が続く時は、動画アプリが受け取りを禁じている
+                    blocked = projection != null && db < -170 && audio.isMusicActive() ? blocked + 1 : 0;
+                    if (blocked == 15) onUi(id, () -> trouble("この動画アプリは、音の受け取りを許可していません。マイクで聞く方法を使ってください"));
+                    status = "聞き取り中　" + (projection != null ? "動画の音 " : "マイク音量 ") + meter(db) + (speechState.isEmpty() ? "" : "　" + speechState);
                 }
                 sounds.accept(captions);
             }
@@ -293,7 +412,7 @@ public final class CaptionService extends Service {
 
     /** 読み終わる時間が過ぎたセリフを消す。 */
     private void tick(int id) {
-        if (id != session || overlay == null) return;
+        if (id != session || overlay == null || prepare != null) return;
         overlay.showSpeech(speechScreen.visible(SystemClock.elapsedRealtime()));
         ui.postDelayed(() -> tick(id), TICK_MS);
     }
@@ -321,6 +440,7 @@ public final class CaptionService extends Service {
         if (overlay == null) return;
         overlay.remove(); // スマホの縦横が変わったら、画面の幅に合わせて作り直す
         overlay = new Overlay(this, settings);
+        overlay.state(banner);
     }
 
     private void onUi(int id, Runnable r) {
@@ -329,7 +449,8 @@ public final class CaptionService extends Service {
         });
     }
 
-    private void foreground(boolean mic) {
+    /** @param kind 0=表示だけ 1=マイク 2=動画アプリの音 */
+    private void foreground(int kind) {
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         nm.createNotificationChannel(new NotificationChannel("run", "動作中", NotificationManager.IMPORTANCE_LOW));
         Notification n = new Notification.Builder(this, "run")
@@ -341,9 +462,11 @@ public final class CaptionService extends Service {
                 .setOngoing(true)
                 .build();
         if (Build.VERSION.SDK_INT >= 34) {
-            startForeground(NOTE_ID, n, mic ? ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-                    : ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
-        } else if (mic && Build.VERSION.SDK_INT >= 30) {
+            startForeground(NOTE_ID, n, kind == 2 ? ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+                    : kind == 1 ? ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE : ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+        } else if (kind == 2) {
+            startForeground(NOTE_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
+        } else if (kind == 1 && Build.VERSION.SDK_INT >= 30) {
             startForeground(NOTE_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
         } else {
             startForeground(NOTE_ID, n);
@@ -359,6 +482,13 @@ public final class CaptionService extends Service {
         speechEngine = null;
         speechState = "";
         speechScreen = new SpeechScreen();
+        if (prepare != null) prepare.stop();
+        prepare = null;
+        if (cover != null) cover.remove();
+        cover = null;
+        banner = "";
+        if (projection != null) projection.stop();
+        projection = null;
         if (socket != null) socket.close();
         socket = null;
         if (multicast != null && multicast.isHeld()) multicast.release();

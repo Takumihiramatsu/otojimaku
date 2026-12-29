@@ -20,6 +20,7 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.net.Inet4Address;
 import java.net.InetAddress;
@@ -32,6 +33,8 @@ import java.util.List;
 /** リモコンの上下と決定だけで操作できる設定画面。 */
 public final class MainActivity extends Activity {
     private static final int PROBE = 2;
+    private static final int DIRECT = 3;
+    private static final int PREPARE = 4;
     private static final String ADB_ACCESS =
             "adb shell cmd notification allow_listener jp.otojimaku.app/jp.otojimaku.app.MediaAccess";
     private static final String ADB = "adb shell appops set jp.otojimaku.app SYSTEM_ALERT_WINDOW allow";
@@ -45,6 +48,8 @@ public final class MainActivity extends Activity {
     private Button size;
     private Button place;
     private Button sense;
+    private Button rate;
+    private Button nudge;
     private int pendingMode;
     private boolean pendingSpeech;
 
@@ -76,11 +81,18 @@ public final class MainActivity extends Activity {
         text("効果音をオノマトペで、字幕のない動画はセリフも表示します。音声は録音・保存・送信しません。", 14, Color.LTGRAY);
         statusView = text("", 16, Color.rgb(255, 201, 74));
 
-        text("この端末だけで使う（TV・スマホ共通）", 14, Color.LTGRAY);
+        text("最初に確かめる", 14, Color.LTGRAY);
         button("表示テスト（約20秒）", v -> start(CaptionService.DEMO, false)).requestFocus();
         if (SpeechCore.AVAILABLE) {
             button("性能テスト（この端末でセリフの字幕が使えるか）", this::measure);
+            text("A 動画アプリの音を直接受け取る（マイク不要。補聴器だけに音を出していても使える。Android 10以上）", 14, Color.LTGRAY);
+            button("先に字幕化して見る（おすすめ）", v -> direct(PREPARE, true));
+            rate = button("", v -> { settings.next("rate", settings.rate(), Settings.RATES.length); labels(); });
+            button("すぐ見る（字幕は1〜2秒遅れる）", v -> direct(DIRECT, true));
+            text("B マイクで聞く（Aが使えない時）", 14, Color.LTGRAY);
             button("効果音＋セリフ（字幕のない動画）", v -> start(CaptionService.HERE, true));
+        } else {
+            text("マイクで聞く", 14, Color.LTGRAY);
         }
         button("効果音だけ（公式字幕がある動画）", v -> start(CaptionService.HERE, false));
         micView = text("", 16, Color.WHITE);
@@ -97,14 +109,15 @@ public final class MainActivity extends Activity {
         if (SpeechCore.AVAILABLE) button("効果音＋セリフを聞き取って、TVへ送る", v -> askTv(true));
         button("効果音だけを聞き取って、TVへ送る", v -> askTv(false));
 
-        text("マイクなしで、先に字幕化する方式（準備中）", 14, Color.LTGRAY);
-        button("Mac版と同じ方式が使えるか調べる（約1分）", v -> probe(true));
+        text("Aがうまくいかない時", 14, Color.LTGRAY);
+        button("動画アプリの音と再生位置を受け取れるか調べる（約1分）", v -> probe(true));
         probeView = text("", 16, Color.WHITE);
 
         text("設定（次に開始した時から反映）", 14, Color.LTGRAY);
         size = button("", v -> { settings.next("size", settings.size(), Settings.SIZES.length); labels(); });
         place = button("", v -> { settings.next("place", settings.place(), Settings.PLACES.length); labels(); });
         sense = button("", v -> { settings.next("sense", settings.sense(), Settings.SENSES.length); labels(); });
+        if (SpeechCore.AVAILABLE) nudge = button("", v -> { settings.next("nudge", settings.nudge(), Settings.NUDGES.length); labels(); });
         labels();
         button("停止する", v -> stopService(new Intent(this, CaptionService.class)));
     }
@@ -178,8 +191,63 @@ public final class MainActivity extends Activity {
         }
     }
 
+    /** 動画アプリの音を直接受け取って字幕にする。 */
+    private void direct(int request, boolean askAccess) {
+        if (Build.VERSION.SDK_INT < 29) {
+            dialog("この端末では使えません", "Android 10以上が必要です（この端末は Android " + Build.VERSION.RELEASE + "）。「マイクで聞く」を使ってください。");
+            return;
+        }
+        if (!android.provider.Settings.canDrawOverlays(this)) {
+            askOverlay();
+            return;
+        }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, request);
+            return;
+        }
+        if (request == PREPARE && askAccess && !ProbeService.allowed(this)) {
+            new AlertDialog.Builder(this)
+                    .setTitle("「通知へのアクセス」を許可すると、自動になります")
+                    .setMessage("動画の再生速度と位置を自動で読み取り、終わったら最初に戻します。通知の中身は読みません。\n"
+                            + "次の画面で「おとじまく」をオンにして戻り、もう一度このボタンを押してください。\n\n"
+                            + "許可しない時は、先に動画アプリで再生速度を " + Settings.RATES[settings.rate()] + " にして、最初の場面で一時停止しておいてください。\n\n"
+                            + "設定画面がない機種では、パソコンから次のコマンドで許可できます。\n" + ADB_ACCESS)
+                    .setPositiveButton("設定を開く", (d, w) -> {
+                        try {
+                            startActivity(new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
+                        } catch (ActivityNotFoundException e) {
+                            dialog("この機種には設定画面がありません", "「許可せずに進める」を選ぶか、パソコンから次のコマンドを実行してください。\n" + ADB_ACCESS);
+                        }
+                    })
+                    .setNegativeButton("許可せずに進める", (d, w) -> direct(request, false))
+                    .show();
+            return;
+        }
+        android.media.projection.MediaProjectionManager m = getSystemService(android.media.projection.MediaProjectionManager.class);
+        try {
+            // 「1つのアプリ」を選ぶと、ほかのアプリの音を受け取れないことがあるので、画面全体に固定する
+            startActivityForResult(Build.VERSION.SDK_INT >= 34 ? m.createScreenCaptureIntent(
+                    android.media.projection.MediaProjectionConfig.createConfigForDefaultDisplay()) : m.createScreenCaptureIntent(), request);
+        } catch (ActivityNotFoundException e) {
+            dialog("この機種では使えません", "音を受け取るための許可の画面が、この機種にはありません。パソコンから次のコマンドを実行すると使えることがあります。\n"
+                    + "adb shell appops set jp.otojimaku.app PROJECT_MEDIA allow");
+        }
+    }
+
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
+        if (request == DIRECT || request == PREPARE) {
+            if (result != RESULT_OK || data == null) {
+                dialog("許可されませんでした", "動画の音を受け取るには、画面の共有（録画・キャスト）の許可が必要です。使うのは音だけで、映像も音も保存しません。");
+                return;
+            }
+            startForegroundService(new Intent(this, CaptionService.class)
+                    .putExtra(CaptionService.MODE, request == DIRECT ? CaptionService.DIRECT : CaptionService.PREPARE)
+                    .putExtra(CaptionService.SPEECH, true)
+                    .putExtra(CaptionService.CODE, result).putExtra(CaptionService.DATA, data));
+            Toast.makeText(this, "動画アプリに切り替えて、再生してください", Toast.LENGTH_LONG).show();
+            return;
+        }
         if (request != PROBE) return;
         if (result != RESULT_OK || data == null) {
             dialog("許可されませんでした", "調べるには、画面の共有（録画・キャスト）の許可が必要です。音の大きさを見るだけで、録画はしません。");
@@ -194,6 +262,9 @@ public final class MainActivity extends Activity {
         size.setText("文字の大きさ： " + Settings.SIZES[settings.size()]);
         place.setText("表示する場所： " + Settings.PLACES[settings.place()]);
         sense.setText("効果音の量： " + Settings.SENSES[settings.sense()]);
+        if (rate == null) return;
+        rate.setText("先に字幕化する時の再生速度： " + Settings.RATES[settings.rate()]);
+        nudge.setText("先に作った字幕のタイミング： " + Settings.NUDGES[settings.nudge()]);
     }
 
     private void start(int mode, boolean speech) {
@@ -219,6 +290,7 @@ public final class MainActivity extends Activity {
     public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             if (code == PROBE) probe(true);
+            else if (code == DIRECT || code == PREPARE) direct(code, true);
             else start(pendingMode, pendingSpeech);
         } else {
             dialog("マイクの許可が必要です", "端末の設定 → アプリ → おとじまく → 権限 で、マイクを許可してください。");

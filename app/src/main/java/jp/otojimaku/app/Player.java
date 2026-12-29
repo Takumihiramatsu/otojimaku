@@ -1,0 +1,138 @@
+package jp.otojimaku.app;
+
+import android.annotation.TargetApi;
+import android.content.ComponentName;
+import android.content.Context;
+import android.media.MediaMetadata;
+import android.media.session.MediaController;
+import android.media.session.MediaSessionManager;
+import android.media.session.PlaybackState;
+import android.os.Build;
+import android.os.SystemClock;
+
+import java.util.Collections;
+import java.util.List;
+
+/** 動画アプリの再生位置・速さを読み、許される範囲で操作する。「通知へのアクセス」が許可されている時だけ使える。 */
+@TargetApi(29)
+final class Player {
+    private final Context context;
+    private MediaController controller;
+    private long rawAt = -1;      // 最後に知らされた位置と、その時刻
+    private long rawTime;
+    private double measured;      // 位置の進み方から求めた速さ。0なら不明
+
+    Player(Context context) {
+        this.context = context;
+    }
+
+    /** 0.5秒ごとに呼ぶ。 */
+    synchronized void refresh() {
+        List<MediaController> all;
+        try {
+            all = ProbeService.allowed(context) ? context.getSystemService(MediaSessionManager.class)
+                    .getActiveSessions(new ComponentName(context, MediaAccess.class)) : Collections.emptyList();
+        } catch (SecurityException e) {
+            all = Collections.emptyList();
+        }
+        MediaController found = null;
+        for (MediaController c : all) {
+            if (c.getPackageName().equals(context.getPackageName()) || c.getPlaybackState() == null) continue;
+            boolean same = controller != null && c.getSessionToken().equals(controller.getSessionToken());
+            boolean playing = c.getPlaybackState().getState() == PlaybackState.STATE_PLAYING;
+            if (playing || same && found == null) found = c;
+        }
+        if (found == null || controller == null || !found.getSessionToken().equals(controller.getSessionToken())) {
+            rawAt = -1;
+            measured = 0;
+        }
+        controller = found;
+        PlaybackState s = state();
+        if (s == null) return;
+        if (s.getState() != PlaybackState.STATE_PLAYING) {
+            rawAt = -1;
+            return;
+        }
+        long at = s.getPosition(), time = s.getLastPositionUpdateTime();
+        if (rawAt >= 0 && time - rawTime >= 3000) {
+            double r = (at - rawAt) / (double) (time - rawTime);
+            // 位置が飛んでいなければ、速さの申告が正しいかを確かめられる
+            measured = r > 0.4 && r < 3.2 ? r : 0;
+        }
+        if (rawAt < 0 || time - rawTime >= 3000 || at < rawAt) {
+            rawAt = at;
+            rawTime = time;
+        }
+    }
+
+    private PlaybackState state() {
+        return controller == null ? null : controller.getPlaybackState();
+    }
+
+    /** 再生の情報が分かるか。 */
+    synchronized boolean known() {
+        PlaybackState s = state();
+        return s != null && s.getPosition() >= 0 && s.getLastPositionUpdateTime() > 0;
+    }
+
+    synchronized boolean playing() {
+        PlaybackState s = state();
+        return s != null && s.getState() == PlaybackState.STATE_PLAYING;
+    }
+
+    /** 再生速度。分からなければ0 */
+    synchronized double speed() {
+        PlaybackState s = state();
+        if (s == null || s.getState() != PlaybackState.STATE_PLAYING) return 0;
+        double said = s.getPlaybackSpeed();
+        if (measured > 0 && Math.abs(measured - said) > 0.12) return Math.round(measured * 20) / 20.0;
+        return said > 0.4 && said < 3.2 ? said : 0;
+    }
+
+    /** 今の再生位置（秒）。分からなければNaN */
+    synchronized double seconds() {
+        if (!known()) return Double.NaN;
+        PlaybackState s = state();
+        long at = s.getPosition();
+        if (s.getState() == PlaybackState.STATE_PLAYING) {
+            at += (long) ((SystemClock.elapsedRealtime() - s.getLastPositionUpdateTime()) * s.getPlaybackSpeed());
+        }
+        return at / 1000.0;
+    }
+
+    /** 作品の長さ（秒）。分からなければ0 */
+    synchronized double length() {
+        MediaMetadata m = controller == null ? null : controller.getMetadata();
+        long d = m == null ? 0 : m.getLong(MediaMetadata.METADATA_KEY_DURATION);
+        return d > 0 ? d / 1000.0 : 0;
+    }
+
+    private boolean can(long action) {
+        PlaybackState s = state();
+        return s != null && (s.getActions() & action) != 0;
+    }
+
+    synchronized boolean pause() {
+        if (controller == null) return false;
+        controller.getTransportControls().pause();
+        return true;
+    }
+
+    synchronized void play() {
+        if (controller != null) controller.getTransportControls().play();
+    }
+
+    /** @return 操作できたらtrue */
+    synchronized boolean seek(double seconds) {
+        if (!can(PlaybackState.ACTION_SEEK_TO)) return false;
+        controller.getTransportControls().seekTo(Math.round(seconds * 1000));
+        return true;
+    }
+
+    /** @return 操作できたらtrue */
+    synchronized boolean setSpeed(float speed) {
+        if (Build.VERSION.SDK_INT < 29 || !can(PlaybackState.ACTION_SET_PLAYBACK_SPEED)) return false;
+        controller.getTransportControls().setPlaybackSpeed(speed);
+        return true;
+    }
+}

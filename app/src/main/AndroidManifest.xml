@@ -38,7 +38,7 @@
         <service
             android:name=".CaptionService"
             android:exported="false"
-            android:foregroundServiceType="microphone|specialUse">
+            android:foregroundServiceType="microphone|specialUse|mediaProjection">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="聴覚障害のある利用者のために、効果音の字幕を他のアプリの上に表示し続ける" />

@@ -4,6 +4,7 @@ import { MAX_SPEAKERS } from './core.js';
 export const GRID = 4000, WIDE = 14400;   // 声を調べる間隔（0.25秒）と、1回に聞く長さ（0.9秒）
 const SIDE = 2;                           // 前後を比べる時に離す数（0.5秒）
 const FAR = 0.25;                         // 前後の声がこれより遠ければ、別の人とみなす
+const NEW = 0.4;                         // 声をまだ覚えていない作品の冒頭では、細かく分けておく（分けすぎた分は最後につなぎ直す）
 const SAME = 0.48;                        // 同じ話者とみなす声の近さ
 const SWITCH = 0.4;                       // 話者を切り替えるのに必要な確かさ。大きいほど切り替わりにくい
 const HUSH = 9, SHORT = 6;                // まわりより9dB以上小さい、1.5秒未満の区間は、語尾の余韻や息とみなす
@@ -21,7 +22,7 @@ const total = (vs) => {
 };
 
 /** 1つの発話を、声が大きく変わる所で仮に分ける。vs: 0.25秒ごとの声 → [[始まり, 終わり], …] */
-export function rough(vs) {
+export function rough(vs, far = FAR) {
   const n = vs.length, near = [];
   for (let i = 1; i < n; i++) near[i] = dot(vs[Math.max(0, i - SIDE)], vs[Math.min(n - 1, i - 1 + SIDE)]);
   // 声の替わり目では近さの低い所が続くので、その真ん中を選ぶ
@@ -29,7 +30,7 @@ export function rough(vs) {
   const cuts = [0, n];
   for (;;) {
     let at = -1;
-    for (let i = 1; i < n; i++) if (near[i] < FAR && (at < 0 || wide(i) < wide(at))) at = i;
+    for (let i = 1; i < n; i++) if (near[i] < far && (at < 0 || wide(i) < wide(at))) at = i;
     if (at < 0) break;
     cuts.push(at);
     for (let i = Math.max(1, at - 2); i <= Math.min(n - 1, at + 2); i++) near[i] = 9;
@@ -140,15 +141,16 @@ export class Cast {
   part(vs) {
     if (!vs.length) return [];
     const centers = this.known.map((k) => unit(k.sum)), old = centers.length;
-    for (const [a, b] of rough(vs)) { // 初めて聞く声も、候補に加える
+    for (const [a, b] of rough(vs, old < 3 ? NEW : FAR)) { // 初めて聞く声も、候補に加える
       const v = unit(total(vs.slice(a, b)));
       if (b - a > 1 && !centers.some((c) => dot(c, v) >= SAME)) centers.push(v);
     }
     const runs = retrace(vs, centers);
-    const names = new Map();
+    const names = new Map(), long = (r) => ((r.to - r.from) * GRID) / 16000 >= 1.2;
+    const learn = new Set(runs.filter((r) => r.who >= 0 && long(r)).map((r) => r.who)); // 登場した順に番号を付ける
     for (const r of runs) {
       const seconds = ((r.to - r.from) * GRID) / 16000;
-      if (r.who < 0 || seconds < 1.2) continue;
+      if (r.who < 0 || (!long(r) && !(learn.has(r.who) && r.who >= old && !names.has(r.who)))) continue;
       const sum = total(vs.slice(r.from, r.to));
       if (r.who < old) {
         const k = this.known[r.who];
