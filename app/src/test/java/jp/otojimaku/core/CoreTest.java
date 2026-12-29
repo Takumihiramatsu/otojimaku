@@ -178,10 +178,11 @@ public class CoreTest {
     @Test
     public void quickExchangeIsNotLost() {
         SpeechScreen s = new SpeechScreen();
-        for (int i = 1; i <= 4; i++) s.update(new SpeechLine(i, true, i % 2, "発話" + i), 10);
-        assertEquals(4, s.visible(11).size());
-        s.update(new SpeechLine(5, true, 0, "次の発話"), 2000);
-        assertEquals(2, s.visible(2001).size());
+        s.update(new SpeechLine(1, false, -1, "話している途中"), 0);
+        for (int i = 1; i <= 4; i++) s.update(new SpeechLine(i, true, i % 2, "発話" + i), 4000);
+        assertEquals(4, s.visible(4001).size());
+        s.update(new SpeechLine(5, true, 0, "次の発話"), 6000);
+        assertEquals(2, s.visible(6001).size());
     }
 
     /** 声の代わりの数字。1文字が0.25秒。同じ人でも少しずつ違う（chrome/test/unit.mjsと同じ）。 */

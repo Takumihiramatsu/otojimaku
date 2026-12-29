@@ -37,6 +37,7 @@ public final class SpeechScreen {
             items.add(item);
             while (items.size() > MAX_BURST || items.size() > MAX_LINES && now - items.get(0).born > BURST) close(0);
         }
+        if (line.fin) item.born = now; // 確定した時から数える
         item.line = line;
         item.until = now + (line.fin ? Math.min(8000, 1800 + 150L * line.text.length()) : 5000);
     }

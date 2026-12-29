@@ -230,8 +230,9 @@
           items = items.filter((i) => i !== old);
         } else {
           const until = performance.now() + (line.fin ? Math.min(8000, 1800 + 150 * line.text.length) : 5000);
-          if (old) Object.assign(old, { line, until });
-          else items.push({ line, until, born: performance.now() });
+          const born = performance.now(); // 確定した時から数える
+          if (old) Object.assign(old, { line, until, born: line.fin ? born : old.born });
+          else items.push({ line, until, born });
           // ふだんは2つまで。掛け合いが一度に届いた時は、読む前に消えないように4つまで出す
           while (items.length > 4 || (items.length > 2 && performance.now() - items[0].born > 1500)) closed = Math.max(closed, items.shift().line.id);
         }
