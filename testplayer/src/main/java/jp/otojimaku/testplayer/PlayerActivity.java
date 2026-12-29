@@ -110,6 +110,7 @@ public final class PlayerActivity extends Activity {
     }
 
     private void feed() {
+        android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO); // 実際の動画アプリと同じ
         while (alive) {
             short[] part;
             synchronized (this) {

@@ -109,7 +109,7 @@ sleep 2; shot 13_ready
 adb shell media volume --stream 3 --get | tee shots/volume_ready.txt || true
 player --ez play true; sleep 9.5; shot 14_watch; sleep 42; shot 15_exchange; sleep 10
 player --ei at 25 --ez play true; sleep 12        # 途中へ移る
-adb logcat -d -v epoch -s Otojimaku OtojimakuTest OtojimakuPlayer > shots/prepare.log
+adb logcat -d -v epoch -s Otojimaku OtojimakuTest OtojimakuPlayer OtojimakuClock > shots/prepare.log
 python3 tools/check_sync.py shots/prepare.log | tee shots/sync.txt
 no_crash
 # 受け取りを禁じているアプリでは、理由を伝えて終わるか

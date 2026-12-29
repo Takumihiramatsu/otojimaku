@@ -119,7 +119,7 @@ try {
     return n;
   };
   await page.evaluate(() => document.getElementById('mv').pause());
-  await page.waitForTimeout(9000);
+  await page.waitForTimeout(15000); // 出ている字幕を読み終えるまで
   check('一時停止中は字幕を出さない', (await count(20)) === 0);
   await page.evaluate(() => document.getElementById('mv').play());
   check('再生すると字幕が戻る', (await count(25)) > 0);

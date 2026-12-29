@@ -171,6 +171,7 @@ final class Prepare {
     // ---- 音を受け取る ----
 
     private void listen() {
+        android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_AUDIO);
         try (DirectInput in = new DirectInput(projection)) {
             while (running) {
                 float[] x = in.block();
@@ -397,7 +398,13 @@ final class Prepare {
 
     // ---- 認識する ----
 
+    /** 認識が重くても、動画の再生と音の受け取りを妨げないようにする。 */
+    private static void giveWay() {
+        android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND - 1);
+    }
+
     private void judge() {
+        giveWay();
         try (SoundJudge judge = new SoundJudge(context, dict, settings.sense(), true)) {
             while (running) {
                 Piece p = heardQueue.take();
@@ -419,6 +426,7 @@ final class Prepare {
     }
 
     private void recognize() {
+        giveWay();
         try (SpeechCore core = new SpeechCore(context, true)) {
             float[] x = new float[HOP];
             while (running) {
@@ -446,6 +454,9 @@ final class Prepare {
         s.removeIf(c -> c.start < from - 0.3);
         sounds = s;
         lines = l;
+        if (debug) for (int i = 0; i < marks.size(); i += 5) {
+            Log.i("OtojimakuClock", String.format(Locale.ROOT, "覚えた%.2f 位置%.2f 差%.2f", marks.get(i)[0], marks.get(i)[1], marks.get(i)[0] - marks.get(i)[1]));
+        }
         Log.i("Otojimaku", String.format(Locale.ROOT, "準備完了 長さ%.1f秒 セリフ%d件 効果音%d件", seconds() - from, l.size(), s.size()));
         follower = new Follower(trace, (int) (base / Follower.STEP));
         back = new Stretch();
@@ -477,6 +488,10 @@ final class Prepare {
             lag += (clock - follower.seconds()) * 0.1;
         }
         place = follower.found() ? follower.seconds() : unknown < 250 ? clock : Double.NaN;
+        if (debug && blocks % 10 == 0) {
+            Log.i("OtojimakuClock", String.format(Locale.ROOT, "%d 音%.2f 時計%.2f 差%.2f 確かさ%.2f", SystemClock.elapsedRealtime(),
+                    follower.seconds(), clock, lag, follower.score()));
+        }
         placeAt = SystemClock.elapsedRealtime();
         unknown = follower.found() || zero ? 0 : unknown + 1;
         if (follower.found() && !paused || unknown == 1) listener.banner("");
@@ -484,17 +499,14 @@ final class Prepare {
         if (unknown == 250) listener.banner("字幕を準備していない所か、別の作品です");
     }
 
-    /** 作品での位置を、覚えた音の中の位置に直す。 */
+    /** 作品での位置を、覚えた音の中の位置に直す。動画アプリの申告は揺れるので、前後30秒のずれの中央を使う。 */
     private double remembered(double at) {
-        double best = 3, found = Double.NaN;
-        for (double[] m : marks) {
-            double d = Math.abs(m[1] - at);
-            if (d < best) {
-                best = d;
-                found = m[0] + at - m[1];
-            }
-        }
-        return found;
+        double[] gaps = new double[marks.size()];
+        int n = 0;
+        for (double[] m : marks) if (Math.abs(m[1] - at) < 30) gaps[n++] = m[0] - m[1];
+        if (n == 0) return Double.NaN;
+        Arrays.sort(gaps, 0, n);
+        return at + gaps[n / 2];
     }
 
     /** 0.05秒ごとに呼ぶ（画面のスレッド）。 */
