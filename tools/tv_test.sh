@@ -9,8 +9,15 @@ ui() { adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb shell cat /sdcar
 down() { for i in $(seq 1 "$1"); do adb shell input keyevent DPAD_DOWN; done; }
 key() { for k in "$@"; do adb shell input keyevent "$k"; done; }
 open_app() { adb shell am start -W -f 0x10008000 -n $PKG/.MainActivity; sleep 3; } # 毎回、先頭のボタンから始める
-tap() { # 文字がぴったり合うボタンを押す
-  local p; p=$(ui | tr '>' '\n' | grep -F "text=\"$1\"" | grep -o 'bounds="[^"]*"' | head -1 | grep -o '[0-9]*' | tr '\n' ' ')
+tap() { # 文字がぴったり合うボタンを押す。画面が出るまで少し待つ
+  local p='' i
+  for i in 1 2 3 4 5 6; do
+    ui > shots/ui.xml || true
+    p=$(tr '>' '\n' < shots/ui.xml | grep -F "text=\"$1\"" | grep -o 'bounds="[^"]*"' | head -1 | grep -o '[0-9]*' | tr '\n' ' ' || true)
+    [ -n "$p" ] && break
+    sleep 1
+  done
+  [ -n "$p" ] || { shot "tap_not_found"; return 1; }
   set -- $p; adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2))
 }
 prepare() { adb install -r "$1"; adb shell appops set $PKG SYSTEM_ALERT_WINDOW allow; adb shell pm grant $PKG android.permission.RECORD_AUDIO; }
@@ -129,7 +136,7 @@ adb logcat -d -v epoch -s Otojimaku OtojimakuTest OtojimakuPlayer OtojimakuClock
 python3 tools/check_sync.py shots/kept.log kept | tee shots/kept.txt
 no_crash
 adb shell am force-stop $PKG; adb shell am force-stop jp.otojimaku.testplayer # 字幕が変わり続けると、画面の文字を読み取れない
-open_app; down 3; key DPAD_CENTER; sleep 1; tap すべて消す; sleep 1; tap 消す; sleep 1
+open_app; down 3; shot 22_before_delete; key DPAD_CENTER; sleep 2; shot 23_delete_list; tap すべて消す; sleep 1; tap 消す; sleep 1
 [ -z "$(adb shell run-as $PKG ls no_backup/captions)" ]
 # 受け取りを禁じているアプリでは、理由を伝えて終わるか
 adb shell am force-stop $PKG; adb shell am force-stop jp.otojimaku.testplayer
