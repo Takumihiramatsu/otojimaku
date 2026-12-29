@@ -35,6 +35,7 @@ public final class MainActivity extends Activity {
     private static final int PROBE = 2;
     private static final int DIRECT = 3;
     private static final int PREPARE = 4;
+    private static final int WATCH = 5;
     private static final String ADB_ACCESS =
             "adb shell cmd notification allow_listener jp.otojimaku.app/jp.otojimaku.app.MediaAccess";
     private static final String ADB = "adb shell appops set jp.otojimaku.app SYSTEM_ALERT_WINDOW allow";
@@ -51,6 +52,9 @@ public final class MainActivity extends Activity {
     private Button sense;
     private Button rate;
     private Button nudge;
+    private Button kept;
+    private Button keep;
+    private String keptFile;
     private int pendingMode;
     private boolean pendingSpeech;
 
@@ -88,6 +92,13 @@ public final class MainActivity extends Activity {
             button("性能テスト（この端末でセリフの字幕が使えるか）", this::measure);
             text("A 動画アプリの音を直接受け取る（マイク不要。補聴器だけに音を出していても使える。Android 10以上）", 14, Color.LTGRAY);
             button("先に字幕化して見る（おすすめ）", v -> direct(PREPARE, true));
+            kept = button("", v -> shelf());
+            keep = button("", v -> {
+                settings.next("keep", settings.keepChoice(), Settings.KEEPS.length);
+                labels();
+                if (settings.keep()) dialog("次に作る字幕から残します", "残すのは、字幕の文字と時刻、映像に合わせるための音量の記録だけです。音声と映像は残しません。\n\n"
+                        + "動画サービスを契約している本人が、自分で見る時だけに使ってください。人には渡さないでください。");
+            });
             rate = button("", v -> { settings.next("rate", settings.rate(), Settings.RATES.length); labels(); });
             button("すぐ見る（字幕は1〜2秒遅れる）", v -> direct(DIRECT, true));
             text("B マイクで聞く（Aが使えない時）", 14, Color.LTGRAY);
@@ -121,6 +132,43 @@ public final class MainActivity extends Activity {
         if (SpeechCore.AVAILABLE) nudge = button("", v -> { settings.next("nudge", settings.nudge(), Settings.NUDGES.length); labels(); });
         labels();
         button("停止する", v -> stopService(new Intent(this, CaptionService.class)));
+    }
+
+    /** 残した字幕の一覧。選んで見るか、消す。 */
+    private void shelf() {
+        List<Shelf.Item> all = new Shelf(this).list();
+        if (all.isEmpty()) {
+            dialog("残した字幕はありません", "下の「作った字幕」を「この端末に残す」にして「先に字幕化して見る」を使うと、次からは待たずに見られます。");
+            return;
+        }
+        String[] names = new String[all.size()];
+        for (int i = 0; i < names.length; i++) names[i] = all.get(i).label();
+        new AlertDialog.Builder(this)
+                .setTitle("見る作品を選んでください")
+                .setItems(names, (d, n) -> new AlertDialog.Builder(this)
+                        .setTitle("残した字幕")
+                        .setMessage(names[n])
+                        .setPositiveButton("見る", (d2, w) -> {
+                            keptFile = all.get(n).file.getName();
+                            direct(WATCH, false);
+                        })
+                        .setNegativeButton("消す", (d2, w) -> {
+                            all.get(n).file.delete();
+                            labels();
+                        })
+                        .setNeutralButton("閉じる", null)
+                        .show())
+                .setNeutralButton("すべて消す", (d, w) -> new AlertDialog.Builder(this)
+                        .setTitle("残した字幕をすべて消しますか")
+                        .setMessage(all.size() + "作品分を消します。元には戻せません。")
+                        .setPositiveButton("消す", (d2, w2) -> {
+                            new Shelf(this).clear();
+                            labels();
+                        })
+                        .setNegativeButton("やめる", null)
+                        .show())
+                .setNegativeButton("閉じる", null)
+                .show();
     }
 
     /** マイクを用意する前に、処理の速さが足りるかを確かめる。 */
@@ -237,16 +285,18 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
-        if (request == DIRECT || request == PREPARE) {
+        if (request == DIRECT || request == PREPARE || request == WATCH) {
             if (result != RESULT_OK || data == null) {
                 dialog("許可されませんでした", "動画の音を受け取るには、画面の共有（録画・キャスト）の許可が必要です。使うのは音だけで、映像も音も保存しません。");
                 return;
             }
             startForegroundService(new Intent(this, CaptionService.class)
-                    .putExtra(CaptionService.MODE, request == DIRECT ? CaptionService.DIRECT : CaptionService.PREPARE)
+                    .putExtra(CaptionService.MODE, request == DIRECT ? CaptionService.DIRECT
+                            : request == PREPARE ? CaptionService.PREPARE : CaptionService.WATCH)
+                    .putExtra(CaptionService.FILE, keptFile)
                     .putExtra(CaptionService.SPEECH, true)
                     .putExtra(CaptionService.CODE, result).putExtra(CaptionService.DATA, data));
-        showStatus();
+            showStatus();
             Toast.makeText(this, "動画アプリに切り替えて、再生してください", Toast.LENGTH_LONG).show();
             return;
         }
@@ -271,6 +321,9 @@ public final class MainActivity extends Activity {
         place.setText("表示する場所： " + Settings.PLACES[settings.place()]);
         sense.setText("効果音の量： " + Settings.SENSES[settings.sense()]);
         if (rate == null) return;
+        int n = new Shelf(this).list().size();
+        kept.setText("残した字幕で見る" + (n > 0 ? "（" + n + "作品）" : "（まだありません）"));
+        keep.setText("作った字幕： " + Settings.KEEPS[settings.keepChoice()]);
         rate.setText("先に字幕化する時の再生速度： " + Settings.RATES[settings.rate()]);
         nudge.setText("先に作った字幕のタイミング： " + Settings.NUDGES[settings.nudge()]);
     }
@@ -299,7 +352,7 @@ public final class MainActivity extends Activity {
     public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             if (code == PROBE) probe(true);
-            else if (code == DIRECT || code == PREPARE) direct(code, true);
+            else if (code == DIRECT || code == PREPARE || code == WATCH) direct(code, true);
             else start(pendingMode, pendingSpeech);
         } else {
             dialog("マイクの許可が必要です", "端末の設定 → アプリ → おとじまく → 権限 で、マイクを許可してください。");
@@ -422,6 +475,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        labels(); // 残した字幕の数が変わっていることがある
         ui.post(refresh);
     }
 

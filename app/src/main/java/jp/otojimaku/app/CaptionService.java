@@ -49,6 +49,8 @@ public final class CaptionService extends Service {
     static final int DEMO = 4;    // 表示の確認
     static final int DIRECT = 5;  // 動画アプリの音を直接受け取り、聞きながら出す
     static final int PREPARE = 6; // 動画アプリの音を直接受け取り、先に字幕を作ってから出す
+    static final int WATCH = 7;   // 前に残した字幕を、動画アプリの音に合わせて出す
+    static final String FILE = "file";
     static final String CODE = "code";
     static final String DATA = "data";
 
@@ -110,7 +112,7 @@ public final class CaptionService extends Service {
         stopWork();
         boolean speech = SpeechCore.AVAILABLE && intent.getBooleanExtra(SPEECH, false);
         boolean mic = mode == HERE || mode == SEND;
-        boolean direct = mode == DIRECT || mode == PREPARE;
+        boolean direct = mode == DIRECT || mode == PREPARE || mode == WATCH;
         foreground(direct ? 2 : mic ? 1 : 0);
         final int id = session;
         if (mode != SEND) {
@@ -123,8 +125,8 @@ public final class CaptionService extends Service {
                     .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "otojimaku:mic");
             wake.acquire(6 * 60 * 60 * 1000L);
         }
-        if (mode == PREPARE) {
-            prepare(id);
+        if (mode == PREPARE || mode == WATCH) {
+            prepare(id, mode == WATCH ? String.valueOf(intent.getStringExtra(FILE)) : null);
         } else if (mode == HERE || direct) {
             status = "聞き取りを開始しています";
             overlay.state(speech ? "セリフの認識を準備しています" : "聞き取りを開始しました");
@@ -178,9 +180,9 @@ public final class CaptionService extends Service {
         ui.postDelayed(() -> onUi(id, this::stopSelf), 20000);
     }
 
-    private void prepare(int id) {
-        status = "先に字幕化しています";
-        prepare = new Prepare(this, projection, dict, settings, new Prepare.Listener() {
+    private void prepare(int id, String kept) {
+        status = kept != null ? "残した字幕を表示しています" : "先に字幕化しています";
+        prepare = new Prepare(this, projection, dict, settings, kept, new Prepare.Listener() {
             @Override
             public void banner(String text) {
                 onUi(id, () -> {

@@ -151,7 +151,7 @@ try {
     if (kind === 'plain' && !process.env.SLOW && !process.env.LAG) {
       const kept = await sw.evaluate(async () => JSON.stringify([await chrome.storage.local.get(null), await caches.keys(), await indexedDB.databases()]));
       const pageKept = await page.evaluate(async () => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, await caches.keys(), await indexedDB.databases()]));
-      check('文字も音も保存していない', kept === '[{},[],[]]' && pageKept === '[{},{},[],[]]', kept + pageKept);
+      check('初期設定では、文字も音も保存していない', kept === '[{},[],[]]' && pageKept === '[{},{},[],[]]', kept + pageKept);
       await tell('stop');
       check('停止で字幕が消える', !(await read(page)).on);
       // 途中で切り上げる
@@ -171,6 +171,55 @@ try {
       await page.waitForTimeout(500);
       const back = await read(page);
       check('準備中の停止で元に戻る', !back.on && back.rate === 1 && Math.abs(back.t - 30) < 0.5, JSON.stringify(back));
+      // 残す設定にすると、ページを開き直しても、準備なしで見られるか
+      await sw.evaluate(() => chrome.storage.local.set({ keep: 1 }));
+      await page.evaluate(() => { const v = document.getElementById('v'); v.pause(); v.currentTime = 0; });
+      await run('prepare');
+      const saved = await prepared(page);
+      check('字幕を残せる', saved.state.includes('このパソコンに残しました'), saved.state);
+      const box = await sw.evaluate(async () => (await chrome.storage.local.get(null)));
+      const [name, entry] = Object.entries(box).find(([k]) => k.startsWith('kept:')) ?? [];
+      check('残すのは文字と時刻だけ', !!entry && Object.keys(entry).sort().join() === 'from,length,made,shift,sounds,speech,title,to'
+        && entry.speech.every((c) => Object.values(c).every((v) => ['string', 'number', 'undefined'].includes(typeof v))), `${name} ${JSON.stringify(entry).length}文字`);
+      await run('prepare'); // 途中で切り上げても、前に残した長い字幕は消えない（60秒より短い作品なので、長さを変えて確かめる）
+      await sw.evaluate(async (k) => { const e = (await chrome.storage.local.get(k))[k]; await chrome.storage.local.set({ [k]: { ...e, from: -100 } }); }, name);
+      const older = await prepared(page);
+      check('短い字幕で上書きしない', older.state.includes('前に残した長い字幕は、そのままです'), older.state);
+      await sw.evaluate(([k, e]) => chrome.storage.local.set({ [k]: e }), [name, entry]);
+      await page.reload();
+      await page.waitForFunction(() => document.getElementById('v').readyState >= 2, null, { timeout: 15000 });
+      await run('kept');
+      const again = await read(page);
+      check('残した字幕を、待たずに読み込める', again.state.includes('残しておいた字幕を読み込みました') && !again.panel && !(await alive()), again.state);
+      await page.evaluate(() => { const v = document.getElementById('v'); v.muted = true; v.currentTime = 13; v.play(); });
+      let seenAt = NaN;
+      for (let i = 0; i < 150 && Number.isNaN(seenAt); i++) {
+        const s = await read(page);
+        if (s.speech.join('').includes('打ち上げの')) seenAt = s.t;
+        else await page.waitForTimeout(20);
+      }
+      check('残した字幕も映像に合う', Math.abs(seenAt - 14.1) < 0.5, (seenAt - 14.1).toFixed(2) + '秒');
+      // ボタンの画面：残した字幕で見る・消す
+      const popup = await ctx.newPage();
+      await popup.setViewportSize({ width: 332, height: 760 });
+      await popup.addInitScript((u) => {
+        const query = chrome.tabs.query.bind(chrome.tabs);
+        chrome.tabs.query = () => query({ url: u + '*' });
+      }, url);
+      await popup.goto(`chrome-extension://${id}/popup.html`);
+      await popup.waitForSelector('#kept:not([hidden])');
+      await popup.click('summary');
+      await popup.screenshot({ path: shots + '/7_popup_kept.png' });
+      check('ボタンの画面に、残した字幕が出る', (await popup.textContent('#shelf')).includes('テスト動画') && (await popup.inputValue('#keep')) === '1', await popup.textContent('#kept'));
+      await popup.click('#forget');
+      await popup.waitForSelector('#shelf', { state: 'hidden' });
+      check('残した字幕を消せる', (await sw.evaluate(async () => Object.keys(await chrome.storage.local.get(null)))).every((k) => !k.startsWith('kept:')) && await popup.isHidden('#kept'));
+      await popup.close();
+      await tell('stop');
+      await run('kept');
+      check('消した後は、残っていないと知らせる', (await read(page)).state.includes('残っていません'));
+      await tell('stop');
+      await sw.evaluate(() => chrome.storage.local.clear());
       // 待たずに見る方法でも、動画の音を直接使う
       await page.evaluate(() => { const v = document.getElementById('v'); v.muted = false; v.currentTime = 0; });
       await run('speech');

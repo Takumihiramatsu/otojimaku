@@ -13,15 +13,49 @@ chrome.storage.local.get({ nudge: 0 }).then(({ nudge }) => {
   });
 });
 
-chrome.storage.local.get({ size: 1, place: 0, sense: 1, from: 'start' }).then((s) => {
+chrome.storage.local.get({ size: 1, place: 0, sense: 1, from: 'start', keep: 0 }).then((s) => {
   for (const k of Object.keys(s)) {
     $(k).value = s[k];
     $(k).addEventListener('change', () => {
       chrome.storage.local.set({ [k]: k === 'from' ? $(k).value : +$(k).value });
-      $('note').textContent = LATER;
+      $('note').textContent = k === 'keep' && $(k).value === '1'
+        ? '次に作る字幕から、文字と時刻だけを残します。音声と映像は残しません。自分で見る時だけに使い、人には渡さないでください。' : LATER;
     });
   }
 });
+
+// 残した字幕があれば、待たずに見るボタンと、消すための一覧を出す
+const day = (t) => new Date(t).toLocaleDateString('ja-JP', { month: 'long', day: 'numeric' });
+async function shelf() {
+  const r = await chrome.runtime.sendMessage({ cmd: 'kept', tabId: (await current).id });
+  if (!r?.all) return;
+  const { here, all } = r;
+  $('kept').hidden = !here;
+  $('prepare').classList.toggle('more', !!here);
+  if (here) {
+    const part = here.to < here.length - 2 || here.from > 1 ? `${Math.floor(here.from / 60)}〜${Math.floor(here.to / 60)}分だけ。` : '';
+    $('prepare').querySelector('small').textContent = '初めから作り直す。2時間の作品で約40分待つ';
+    $('kept').querySelector('small').textContent = `待ち時間なし。${part}${day(here.made)}に作成`;
+  }
+  $('shelf').hidden = !all.length;
+  $('shelf').querySelector('summary').textContent = `残した字幕（${all.length}作品）`;
+  $('shelf').querySelector('ul').replaceChildren(...all.map((e) => {
+    const li = document.createElement('li'), b = document.createElement('button');
+    b.textContent = '消す';
+    b.className = 'sub';
+    b.setAttribute('aria-label', `${e.title}の字幕を消す`);
+    b.addEventListener('click', () => forget([e.key]));
+    li.append(`${e.title}（${day(e.made)}）`, b);
+    return li;
+  }));
+  $('forget').onclick = () => forget(all.map((e) => e.key));
+}
+async function forget(keys) {
+  await chrome.runtime.sendMessage({ cmd: 'forget', keys });
+  $('note').textContent = '残した字幕を消しました。';
+  shelf();
+}
+shelf();
 
 // マイクを使う場合は、許可の後に機器を選べる
 Promise.all([navigator.mediaDevices.enumerateDevices(), chrome.storage.local.get({ input: 'tab' })]).then(([devices, { input }]) => {
@@ -40,10 +74,11 @@ Promise.all([navigator.mediaDevices.enumerateDevices(), chrome.storage.local.get
 current.then((tab) => chrome.tabs.sendMessage(tab.id, { cmd: 'status' })).then((r) => {
   $('finish').hidden = !r?.preparing;
   $('prepare').hidden = !!r?.preparing;
+  if (r?.preparing) $('kept').disabled = true;
 }).catch(() => {});
 
 async function start(mode) {
-  if (mode !== 'prepare' && $('input').value !== 'tab') {
+  if (mode !== 'prepare' && mode !== 'kept' && $('input').value !== 'tab') {
     const mic = await navigator.permissions.query({ name: 'microphone' });
     if (mic.state !== 'granted') {
       chrome.tabs.create({ url: 'mic.html' }); // 許可の確認は、専用のページでしか出せない
@@ -56,7 +91,7 @@ async function start(mode) {
   else $('note').textContent = 'このページでは使えません。動画のページを開いてから押してください。';
 }
 
-for (const mode of ['prepare', 'speech', 'sound']) $(mode).addEventListener('click', () => start(mode));
+for (const mode of ['prepare', 'kept', 'speech', 'sound']) $(mode).addEventListener('click', () => start(mode));
 $('finish').addEventListener('click', async () => {
   await chrome.tabs.sendMessage((await current).id, { cmd: 'finish' });
   window.close();

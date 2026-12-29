@@ -41,6 +41,20 @@ public final class Follower {
         public float seconds() {
             return frames * (float) STEP / RATE;
         }
+
+        void write(java.io.DataOutputStream o, int skip, int fine) throws java.io.IOException {
+            o.writeInt(frames);
+            for (int i = skip * BANDS; i < frames * BANDS; i++) o.writeShort(Math.round(values[i] * fine));
+        }
+
+        static Trace read(java.io.DataInputStream in, int skip, int fine) throws java.io.IOException {
+            Trace t = new Trace();
+            t.frames = in.readInt();
+            if (t.frames < 0 || t.frames > 20 * 3600 * 12) throw new java.io.IOException("長さが正しくありません");
+            t.values = new float[Math.max(1, t.frames) * BANDS];
+            for (int i = skip * BANDS; i < t.frames * BANDS; i++) t.values[i] = in.readShort() / (float) fine;
+            return t;
+        }
     }
 
     private final float[] whole;

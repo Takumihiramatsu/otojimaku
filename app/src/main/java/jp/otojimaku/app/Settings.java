@@ -16,6 +16,7 @@ final class Settings {
     static final String[] RATES = {"1.8倍", "1.6倍", "1.4倍", "1.0倍"};
     static final double[] RATE_VALUES = {1.8, 1.6, 1.4, 1.0};
     static final String[] NUDGES = {"自動のまま", "0.2秒遅く", "0.4秒遅く", "0.4秒早く", "0.2秒早く"};
+    static final String[] KEEPS = {"見終わったら消す", "この端末に残す"};
     private static final double[] NUDGE_VALUES = {0, 0.2, 0.4, -0.4, -0.2};
 
     private final SharedPreferences p;
@@ -28,6 +29,8 @@ final class Settings {
     int place() { return p.getInt("place", 0); }
     int sense() { return p.getInt("sense", 1); }
     int rate() { return p.getInt("rate", 0); }
+    int keepChoice() { return p.getInt("keep", 0); }
+    boolean keep() { return keepChoice() == 1; }
     int nudge() { return p.getInt("nudge", 0); }
     double nudgeSeconds() { return NUDGE_VALUES[nudge()]; }
     void next(String key, int current, int count) { p.edit().putInt(key, (current + 1) % count).apply(); }

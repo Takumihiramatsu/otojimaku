@@ -9,6 +9,10 @@ ui() { adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb shell cat /sdcar
 down() { for i in $(seq 1 "$1"); do adb shell input keyevent DPAD_DOWN; done; }
 key() { for k in "$@"; do adb shell input keyevent "$k"; done; }
 open_app() { adb shell am start -W -f 0x10008000 -n $PKG/.MainActivity; sleep 3; } # 毎回、先頭のボタンから始める
+tap() { # 文字がぴったり合うボタンを押す
+  local p; p=$(ui | tr '>' '\n' | grep -F "text=\"$1\"" | grep -o 'bounds="[^"]*"' | head -1 | grep -o '[0-9]*' | tr '\n' ' ')
+  set -- $p; adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2))
+}
 prepare() { adb install -r "$1"; adb shell appops set $PKG SYSTEM_ALERT_WINDOW allow; adb shell pm grant $PKG android.permission.RECORD_AUDIO; }
 no_crash() { adb logcat -d > shots/logcat.txt; ! grep -E "FATAL EXCEPTION|開始できませんでした|Fatal signal|W Otojimaku: 音の" shots/logcat.txt; }
 mkdir -p /tmp/send && javac -encoding UTF-8 -d /tmp/send app/src/main/java/jp/otojimaku/core/*.java tools/SendTest.java
@@ -46,7 +50,7 @@ key BACK
 
 # マイク＋効果音＋セリフが、ほかの画面を開いていても動き続けるか
 open_app
-down 5; key DPAD_CENTER
+down 7; key DPAD_CENTER
 sleep 1; key HOME; sleep 1
 shot 4_preparing
 sleep 20
@@ -59,7 +63,7 @@ grep -q "マイク音量" shots/mic_status.txt
 no_crash
 
 # 3) スマホからの受信
-down 7; key DPAD_CENTER; sleep 3
+down 9; key DPAD_CENTER; sleep 3
 CODE=$(ui | grep -oP '合言葉 \K\d{4} \d{4}' | tr -d ' ')
 key HOME; sleep 1
 send 00000000 'T|1|1|0|合言葉が違う字幕（出てはいけない）'
@@ -79,7 +83,7 @@ probe() { # 名前 再生アプリへの指定
   adb shell am force-stop $PKG; adb shell am force-stop jp.otojimaku.testplayer
   adb logcat -c
   open_app
-  down 10; shot "9_probe_$1_button"; key DPAD_CENTER; sleep 4
+  down 12; shot "9_probe_$1_button"; key DPAD_CENTER; sleep 4
   adb shell am start -W -n jp.otojimaku.testplayer/.PlayerActivity --ez block "$2"; sleep 15
   shot "9_probe_$1"
   for i in $(seq 1 45); do adb logcat -d -s Otojimaku | grep -q "調査の結果" && break; sleep 2; done
@@ -100,6 +104,7 @@ player() { adb shell am start -W -n jp.otojimaku.testplayer/.PlayerActivity "$@"
 adb shell am force-stop $PKG; adb shell am force-stop jp.otojimaku.testplayer
 adb shell media volume --stream 3 --set 9 || true
 adb logcat -c
+open_app; down 4; key DPAD_CENTER; sleep 1; shot 9_keep_dialog; key BACK   # 作った字幕を、この端末に残す
 open_app; down 2; shot 10_prepare_button; key DPAD_CENTER; sleep 6
 player --ez talk true --ef speed 1.0 --ez play true; sleep 6; shot 11_ask_speed
 player --ef speed 1.8 --ei at 0; sleep 14; shot 12_cover
@@ -112,13 +117,26 @@ player --ei at 25 --ez play true; sleep 12        # 途中へ移る
 adb logcat -d -v epoch -s Otojimaku OtojimakuTest OtojimakuPlayer OtojimakuClock > shots/prepare.log
 python3 tools/check_sync.py shots/prepare.log | tee shots/sync.txt
 no_crash
+# 残した字幕で、準備なしに見られるか。残すのは、バックアップされない場所の1つのファイルだけか
+adb shell am force-stop $PKG; adb shell am force-stop jp.otojimaku.testplayer
+adb shell run-as $PKG find . -type f | tee shots/files.txt
+[ "$(grep -c '^./no_backup/captions/[0-9]*.oto' shots/files.txt)" = 1 ]
+adb logcat -c
+open_app; down 3; shot 18_kept_button; key DPAD_CENTER; sleep 1; shot 19_kept_list
+key DPAD_CENTER; sleep 1; shot 20_kept_item; tap 見る; sleep 4
+player --ez talk true --ei at 12 --ez play true; sleep 10; shot 21_kept_watch; sleep 16
+adb logcat -d -v epoch -s Otojimaku OtojimakuTest OtojimakuPlayer OtojimakuClock > shots/kept.log
+python3 tools/check_sync.py shots/kept.log kept | tee shots/kept.txt
+no_crash
+open_app; down 3; key DPAD_CENTER; sleep 1; tap すべて消す; sleep 1; tap 消す; sleep 1
+[ -z "$(adb shell run-as $PKG ls no_backup/captions)" ]
 # 受け取りを禁じているアプリでは、理由を伝えて終わるか
 adb shell am force-stop $PKG; adb shell am force-stop jp.otojimaku.testplayer
 adb logcat -c; open_app; down 2; key DPAD_CENTER; sleep 4
 player --ez talk true --ez block true --ez play true; sleep 20; shot 16_blocked
 # 直接受け取り、聞きながら出す
 adb shell am force-stop $PKG; adb shell am force-stop jp.otojimaku.testplayer
-open_app; down 4; key DPAD_CENTER; sleep 8
+open_app; down 6; key DPAD_CENTER; sleep 8
 player --ez talk true --ei at 6 --ez play true; sleep 9; shot 17_live
 open_app; ui | grep -o '状態：[^"]*' | tee shots/direct_status.txt
 grep -q "動画の音 ■" shots/direct_status.txt

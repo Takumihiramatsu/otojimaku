@@ -42,6 +42,13 @@ def first(word, part):
     return next((at for at, s in part if at is not None and word in s), None)
 
 
+if sys.argv[2:] == ['kept']:  # 残した字幕で、12秒の所から見た時
+    for word, at in (('打ち上げの', 14.1), ('はぐれた傘', 26.8), ('看板', 33.4)):
+        got = first(word, rows)
+        check(f'「{word}」のズレ', got is not None and abs(got - at) < 0.6, '出ていない' if got is None else f'{got - at:+.2f}秒')
+    check('準備をしていない', not any('準備完了' in line for line in open(sys.argv[1], encoding='utf-8', errors='replace')))
+    sys.exit(1 if bad else 0)
+
 # 音の実際の始まり（秒）：試験の音の作り方から決まる
 for word, at in (('ヤンバルクイナ', 7.09), ('打ち上げの', 14.1), ('はぐれた傘', 26.8), ('看板', 33.4)):
     got = first(word, rows[:cut])

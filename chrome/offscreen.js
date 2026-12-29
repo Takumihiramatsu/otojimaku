@@ -1,4 +1,4 @@
-// 動画の音 → 効果音の判定 → セリフの認識 → 動画のタブへ。音も文字もメモリ上だけで処理し、保存しない。
+// 動画の音 → 効果音の判定 → セリフの認識 → 動画のタブへ。音はメモリ上だけで処理し、保存しない。
 import { HOP, loudness } from './lib/core.js';
 import { Clock, Envelope, agree, lag, pickScenes, soundCaptions, speechCaptions } from './lib/captions.js';
 

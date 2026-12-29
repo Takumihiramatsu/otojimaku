@@ -15,6 +15,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 
 import jp.otojimaku.core.Caption;
 import jp.otojimaku.core.Follower;
+import jp.otojimaku.core.Kept;
 import jp.otojimaku.core.Script;
 import jp.otojimaku.core.SoundDictionary;
 import jp.otojimaku.core.SpeechFilter;
@@ -23,7 +24,7 @@ import jp.otojimaku.core.Stretch;
 
 /**
  * 作品を早送りで1回流して先に字幕を作り、できあがったら、流れている音と照らし合わせて映像に合わせて出す。
- * 音は使ったらすぐ捨てる。字幕はこのメモリの中だけにあり、停止すると消える。
+ * 音は使ったらすぐ捨てる。字幕は、停止すると消える。「この端末に残す」を選んだ時だけ、文字と時刻を残す。
  */
 @TargetApi(29)
 final class Prepare {
@@ -103,6 +104,8 @@ final class Prepare {
     private long closeAt;         // 作品の終わりの時刻。0なら、まだ
     private int drained;
     private String film = "";
+    private String title = "";
+    private final String keptName;  // 残した字幕で見る時の、ファイルの名前。準備する時はnull
 
     // 0.01秒ごとの音量（効果音の始まりを探すため）
     private float[] loud = new float[60000];
@@ -126,8 +129,9 @@ final class Prepare {
     private String shown = "";
     private String debugShown = "";
 
-    Prepare(Context context, MediaProjection projection, SoundDictionary dict, Settings settings, Listener listener) {
+    Prepare(Context context, MediaProjection projection, SoundDictionary dict, Settings settings, String keptName, Listener listener) {
         this.context = context;
+        this.keptName = keptName;
         this.projection = projection;
         this.dict = dict;
         this.settings = settings;
@@ -139,10 +143,38 @@ final class Prepare {
     }
 
     void start() {
+        if (keptName != null) {
+            listener.banner("残しておいた字幕を読み込んでいます");
+            new Thread(() -> {
+                if (open()) listen();
+            }, "KeptListen").start();
+            return;
+        }
         listener.banner("準備しています（数秒かかります）");
         new Thread(this::judge, "PrepareSounds").start();
         new Thread(this::recognize, "PrepareSpeech").start();
         new Thread(this::listen, "PrepareListen").start();
+    }
+
+    /** 前に残した字幕を読み、準備をせずに見る。 */
+    private boolean open() {
+        try {
+            Kept k = new Shelf(context).load(keptName, dict);
+            marks.addAll(k.marks);
+            film = k.head.film;
+            sounds = k.sounds;
+            lines = k.lines;
+            follower = new Follower(k.trace, k.skip);
+            back = new Stretch();
+            Log.i("Otojimaku", String.format(Locale.ROOT, "残した字幕 長さ%.1f秒 セリフ%d件 効果音%d件", k.head.seconds, lines.size(), sounds.size()));
+            listener.banner("残しておいた字幕を読み込みました。動画を等速で再生すると、映像に合わせて出ます");
+            watching = true;
+            return true;
+        } catch (Exception | OutOfMemoryError e) {
+            Log.w("Otojimaku", "残した字幕", e);
+            fail("残した字幕を読み込めませんでした。もう一度「先に字幕化して見る」を使ってください");
+            return false;
+        }
     }
 
     void stop() {
@@ -231,8 +263,11 @@ final class Prepare {
         if (told > 0) lastSpeed = told;
         else if (!player.known()) lastSpeed = setSpeed;
         double speed = lastSpeed;
-        String title = blocks % 10 == 0 ? player.film() : "";
-        if (!title.isEmpty()) film = title;
+        String known = blocks % 10 == 0 ? player.film() : "";
+        if (!known.isEmpty()) {
+            film = known;
+            title = player.title();
+        }
         rewound();
         float[] y = stretch.add(x, speed);
         trace.add(y);
@@ -469,14 +504,28 @@ final class Prepare {
         Log.i("Otojimaku", String.format(Locale.ROOT, "準備完了 長さ%.1f秒 セリフ%d件 効果音%d件", seconds() - from, l.size(), s.size()));
         follower = new Follower(trace, (int) (base / Follower.STEP));
         back = new Stretch();
+        String kept = keep(from);
         restoreVolume();
         // できる時は、動画を最初に戻して等速にする
         boolean slow = player.setSpeed(1f), first = !marks.isEmpty() && player.seek(marks.get(0)[1] < 3 ? 0 : marks.get(0)[1]);
         listener.uncover();
         listener.banner(l.isEmpty() && s.isEmpty() ? "字幕にできる音が見つかりませんでした"
                 : "字幕の準備ができました。" + (first && slow ? "再生すると、映像に合わせて出ます"
-                : (first ? "" : "動画を見たい所に戻し、") + (slow ? "" : "再生速度を1.0倍にして、") + "再生してください"));
+                : (first ? "" : "動画を見たい所に戻し、") + (slow ? "" : "再生速度を1.0倍にして、") + "再生してください") + kept);
         watching = true;
+    }
+
+    /** 「この端末に残す」を選んでいれば残し、結果を伝える文を返す。 */
+    private String keep(double from) {
+        if (!settings.keep() || lines.isEmpty() && sounds.isEmpty()) return "";
+        try {
+            new Shelf(context).save(new Kept(new Kept.Head(film, title, seconds() - from, System.currentTimeMillis()),
+                    trace, (int) (base / Follower.STEP), marks, lines, sounds));
+            return "。字幕をこの端末に残しました";
+        } catch (java.io.IOException | RuntimeException e) {
+            Log.w("Otojimaku", "字幕を残す", e);
+            return "。字幕は残せませんでした（空き容量を確かめてください）";
+        }
     }
 
     // ---- 映像に合わせて出す ----

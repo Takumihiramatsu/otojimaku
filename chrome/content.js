@@ -13,7 +13,7 @@
   chrome.storage.onChanged.addListener((c) => { if (c.nudge) nudge = c.nudge.newValue ?? 0; }); // 見ながら合わせられる
 
   chrome.runtime.onMessage.addListener((m, _from, reply) => {
-    if (m.cmd === 'start') (m.mode === 'prepare' ? prepare : live)(m);
+    if (m.cmd === 'start') ({ prepare, kept }[m.mode] ?? live)(m);
     if (m.cmd === 'stop') stop();
     if (m.cmd === 'finish') job?.finish();
     if (m.cmd === 'status') reply({ preparing: !!job });
@@ -143,20 +143,40 @@
       if (r.captions) {
         restore();
         port = null;
-        mine.disconnect(); // 音と認識の部分はここで片付ける。字幕はこのページのメモリにだけ残る
+        mine.disconnect(); // 音と認識の部分はここで片付ける
         ui.panel.hidden = true;
-        watch(video, r.captions, { from, to: reached, page, length, shift: r.shift });
+        const range = { from, to: reached, length, shift: r.shift };
+        let more = r.shift == null ? '（時刻の補正なし）' : `（時刻の補正 ${r.shift.toFixed(2)}秒）`;
+        // 「残す」を選んでいなければ、字幕はこのページのメモリにだけある
+        if (m.keep && r.captions.speech.length + r.captions.sounds.length) {
+          const mineUi = ui;
+          const k = await chrome.runtime.sendMessage({ cmd: 'keep', url: page, entry: { title: document.title, ...range, ...r.captions } })
+            .catch((e) => ({ ok: false, error: e.message }));
+          if (ui !== mineUi || !host) return; // 待つ間に停止された
+          more += !k.ok ? `。字幕は残せませんでした: ${k.error}` : k.older ? '。前に残した長い字幕は、そのままです' : '。字幕をこのパソコンに残しました';
+        }
+        watch(video, r.captions, { ...range, page, hello: '字幕の準備ができました', more });
       }
     });
     mine.postMessage({ mode: 'prepare', streamId: m.streamId, sense: m.sense, rate: FAST });
   }
 
+  /** 前に残した字幕で、準備をせずに見る。 */
+  function kept(m) {
+    stop();
+    ui = build(m);
+    const video = mainVideo(), e = m.entry;
+    if (!e) return notice('この作品の字幕は、残っていません');
+    if (!video || !Number.isFinite(video.duration)) return notice('動画が見つかりません。動画を再生してから、もう一度押してください');
+    if (Math.abs(video.duration - e.length) >= 1) return notice('残した時と動画の長さが違うため、使えません。もう一度「先に字幕化して見る」を使ってください');
+    watch(video, e, { ...e, page: location.href, hello: '残しておいた字幕を読み込みました', more: '' });
+  }
+
   /** 準備した字幕を、映像の時刻に合わせて出す。 */
-  function watch(video, { speech, sounds }, { from, to, page, length, shift }) {
+  function watch(video, { speech, sounds }, { from, to, page, length, hello: head, more }) {
     chrome.storage.local.get({ nudge: 0 }).then((s) => { nudge = s.nudge; });
     const part = to < length - 2 ? `（${clock(from)}〜${clock(to)}）` : '';
-    const fixed = shift == null ? '（時刻の補正なし）' : `（時刻の補正 ${shift.toFixed(2)}秒）`;
-    let hello = `字幕の準備ができました${part}。再生すると、映像に合わせて出ます${fixed}`;
+    let hello = `${head}${part}。再生すると、映像に合わせて出ます${more}`;
     if (!speech.length && !sounds.length) hello = '字幕にできる音が見つかりませんでした';
     let shown = '';
     const draw = () => {

@@ -116,6 +116,13 @@ final class Player {
         return d > 0 ? d / 1000.0 : 0;
     }
 
+    /** 題名。分からなければ空文字 */
+    synchronized String title() {
+        MediaMetadata m = controller == null ? null : controller.getMetadata();
+        CharSequence t = m == null ? null : m.getText(MediaMetadata.METADATA_KEY_TITLE);
+        return t == null ? "" : t.toString();
+    }
+
     /** 作品を見分けるための、題名と長さ。分からなければ空文字 */
     synchronized String film() {
         MediaMetadata m = controller == null ? null : controller.getMetadata();
