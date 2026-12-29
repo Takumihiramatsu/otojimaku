@@ -139,7 +139,7 @@ try {
       check(`${kind}: 「${w}」のズレ`, Math.abs(first(w) - at) < 0.5, (first(w) - at).toFixed(2) + '秒');
     }
     // 2人が間を置かずに話す掛け合いを、話す人ごとに分けて出しているか
-    const talk = ['おじいさん', '成功率は高い', 'あの男の話', 'およそ百億円'].map((w) => log.filter((l) => l[0] > 47).flatMap((l) => l.slice(1)).find((s) => s.includes(w)) ?? '');
+    const talk = ['おじいさん', '成功率は高い', 'あの男の話', '打ち上げ費用'].map((w) => log.filter((l) => l[0] > 47).flatMap((l) => l.slice(1)).find((s) => s.includes(w)) ?? '');
     const who = talk.map((s) => /^話者(.)/.exec(s)?.[1]);
     check(kind + ': 掛け合いを話す人ごとに分ける', new Set(talk).size === 4 && who[0] && who[1] && who[0] !== who[1] && who[2] === who[0] && who[3] === who[1], talk.join(' ／ '));
     check(kind + ': 犬', Math.abs(first('犬') - 2) < 1, first('犬').toFixed(2) + '（音は2.0秒から）');

@@ -22,7 +22,7 @@ adb install -r testapk/app.apk
 adb install -r testapk/test.apk
 adb shell am instrument -w $PKG.test/androidx.test.runner.AndroidJUnitRunner | tee shots/recognition.txt
 adb logcat -d -s RealSoundTest RealSpeechTest | tee -a shots/recognition.txt
-grep -q "^OK (4 tests)" shots/recognition.txt
+grep -q "^OK (5 tests)" shots/recognition.txt
 adb uninstall $PKG
 
 # 2) TV単体（otojimaku-android.apk）
