@@ -38,20 +38,21 @@ def check(name, ok, detail=''):
         bad.append(name)
 
 
-def first(word, part):
-    return next((at for at, s in part if at is not None and word in s), None)
+def first(word, part, near=None):
+    # 聞き間違いで一部の文字が変わることがあるので、時刻を見る時は「／」で区切った言葉のどれかが出ていればよい
+    return next((at for at, s in part if at is not None and any(w in s for w in word.split('／')) and (near is None or abs(at - near) < 5)), None)
 
 
 if sys.argv[2:] == ['kept']:  # 残した字幕で、12秒の所から見た時
-    for word, at in (('打ち上げの', 14.1), ('はぐれた傘', 26.8), ('看板', 33.4)):
-        got = first(word, rows)
+    for word, at in (('打ち上げの／成功率', 14.1), ('はぐれた／風で舞い', 26.8), ('看板／なぎ倒', 33.4)):
+        got = first(word, rows, at)
         check(f'「{word}」のズレ', got is not None and abs(got - at) < 0.6, '出ていない' if got is None else f'{got - at:+.2f}秒')
     check('準備をしていない', not any('準備完了' in line for line in open(sys.argv[1], encoding='utf-8', errors='replace')))
     sys.exit(1 if bad else 0)
 
 # 音の実際の始まり（秒）：試験の音の作り方から決まる
-for word, at in (('ヤンバルクイナ', 7.09), ('打ち上げの', 14.1), ('はぐれた傘', 26.8), ('看板', 33.4)):
-    got = first(word, rows[:cut])
+for word, at in (('ヤンバル／クイナ／出会い', 7.09), ('打ち上げの／成功率', 14.1), ('はぐれた／風で舞い', 26.8), ('看板／なぎ倒', 33.4)):
+    got = first(word, rows[:cut], at)
     check(f'「{word}」のズレ', got is not None and abs(got - at) < 0.6, '出ていない' if got is None else f'{got - at:+.2f}秒')
 talk = [next((s for at, s in rows[:cut] if at and at > 47 and w in s), '') for w in ('早くおじ', '成功率は高い', '男の話', '打ち上げ費用')]
 who = [re.search(r'([A-H]?):[^: ]*' + w, s) for w, s in zip(('早くおじ', '成功率は高い', '男の話', '打ち上げ費用'), talk)]

@@ -6,7 +6,6 @@ import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioTrack;
 import android.media.MediaMetadata;
-import android.media.PlaybackParams;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
 import android.os.Bundle;
@@ -33,6 +32,10 @@ public final class PlayerActivity extends Activity {
     private volatile boolean alive = true;
     private int start;               // trackの先頭が、音のどこに当たるか
     private float speed = 1;
+    private sonic.Sonic sonic;
+    private short[] ready;           // 書き込みを待っている音
+    private int sent;
+    private boolean ended;
     private boolean playing;
 
     @Override
@@ -112,30 +115,54 @@ public final class PlayerActivity extends Activity {
     private void feed() {
         android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO); // 実際の動画アプリと同じ
         while (alive) {
-            short[] part;
             synchronized (this) {
-                int n = playing ? Math.min(RATE / 50, talk.length - next) : 0;
-                part = n > 0 ? java.util.Arrays.copyOfRange(talk, next, next + n) : null;
-                if (part != null) {
-                    int done = track.write(part, 0, part.length, AudioTrack.WRITE_NON_BLOCKING);
-                    if (done > 0) next += done;
+                if (playing && ready == null) ready = more();
+                if (playing && ready != null) {
+                    int done = track.write(ready, sent, ready.length - sent, AudioTrack.WRITE_NON_BLOCKING);
+                    if (done > 0) sent += done;
+                    if (sent >= ready.length) ready = null;
                 }
             }
             SystemClock.sleep(5);
         }
     }
 
+    /** 次の約0.02秒。早送りは、多くの動画アプリが使うExoPlayerと同じく、アプリの中でSonicを使って行う。 */
+    private short[] more() {
+        int n = Math.min((int) (RATE / 50 * speed), talk.length - next);
+        if (n <= 0 && ended) return null;
+        sent = 0;
+        if (speed == 1) {
+            if (n <= 0) return null;
+            next += n;
+            return java.util.Arrays.copyOfRange(talk, next - n, next);
+        }
+        if (n > 0) {
+            sonic.writeShortToStream(java.util.Arrays.copyOfRange(talk, next, next + n), n);
+            next += n;
+        } else {
+            ended = true;
+            sonic.flushStream();
+        }
+        short[] out = new short[sonic.samplesAvailable()];
+        int got = out.length == 0 ? 0 : sonic.readShortFromStream(out, out.length);
+        return got == 0 ? null : java.util.Arrays.copyOf(out, got);
+    }
+
     private synchronized void speed(float v) {
+        long at = position();
         speed = v;
-        track.setPlaybackParams(new PlaybackParams().setSpeed(v).setPitch(1f).setAudioFallbackMode(PlaybackParams.AUDIO_FALLBACK_MODE_DEFAULT));
-        if (!playing) track.pause();
-        state();
+        seek(at);
     }
 
     private synchronized void seek(long ms) {
         track.pause();
         track.flush();
         start = next = (int) Math.min(talk.length, ms * RATE / 1000);
+        ready = null;
+        ended = false;
+        sonic = new sonic.Sonic(RATE, 1);
+        sonic.setSpeed(speed);
         if (playing) track.play();
         state();
     }
@@ -148,7 +175,7 @@ public final class PlayerActivity extends Activity {
     }
 
     private long position() {
-        return Math.min(talk.length, start + (track.getPlaybackHeadPosition() & 0xffffffffL)) * 1000L / RATE;
+        return (long) Math.min(talk.length, start + (track.getPlaybackHeadPosition() & 0xffffffffL) * (double) speed) * 1000L / RATE;
     }
 
     private void state() {
