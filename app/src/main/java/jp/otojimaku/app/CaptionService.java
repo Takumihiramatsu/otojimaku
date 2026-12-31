@@ -560,7 +560,6 @@ public final class CaptionService extends Service {
         Trail.add(this, "「次の話へ進める」が押された" + (away ? "（ほかのアプリを使用中）" : ""));
         carryTo = !away ? -1 : asking ? number : number + 1;
         carryUntil = SystemClock.elapsedRealtime() + 5 * 60 * 1000;
-        side = guard == null ? 0 : guard.stashed();
         if (asking) prepare.retry();
         else if (over) prepare.finish();
         if (!away) return;
@@ -568,8 +567,23 @@ public final class CaptionService extends Service {
             Intent video = prepare == null ? null : getPackageManager().getLaunchIntentForPackage(prepare.app());
             if (video != null) startActivity(video.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         };
-        if (guard != null && guard.found()) guard.expand(open);
-        else open.run();
+        final int id = session;
+        final long from = SystemClock.elapsedRealtime();
+        side = 0;
+        ui.post(new Runnable() { // 案内のカードや通知の一覧が閉じるまでは、その下の小窓が見つからない
+            @Override
+            public void run() {
+                if (id != session) return;
+                if (guard != null && guard.found()) {
+                    side = guard.stashed();
+                    guard.expand(open);
+                } else if (guard != null && SystemClock.elapsedRealtime() - from < 2500) {
+                    ui.postDelayed(this, 100);
+                } else {
+                    open.run();
+                }
+            }
+        });
     }
 
     private boolean between; // 「次のエピソード」を押すために、幕を閉めて黒い画面を外している

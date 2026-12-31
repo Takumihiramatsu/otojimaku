@@ -324,7 +324,8 @@ public final class PipGuard extends AccessibilityService {
     /** 小窓が端へ隠してあるか。@return -1 左、1 右、0 隠していない */
     int stashed() {
         Rect r = pip(), s = screen();
-        if (r == null || r.width() >= r.height()) return 0; // 画面の外の部分は数えられないので、隠すと縦長に見える
+        Log.i("Otojimaku", "小窓の場所 " + r);
+        if (r == null || !r.intersect(s) || r.width() >= r.height()) return 0; // 見えている部分が縦長なら、端に隠れている
         return r.right >= s.right - 2 ? 1 : r.left <= 2 ? -1 : 0;
     }
 

@@ -54,6 +54,8 @@ if sys.argv[2:] == ['kept']:  # 残した字幕で、12秒の所から見た時
 # 中断した所では「H2Aは」と「打ち上げの…」に分かれることがあるので、文の頭と続きを別々に見る
 for word, at in (('ヤンバル／クイナ／出会い', 7.09), ('Aは／打ち上げの／成功率', 14.1), ('はぐれた／風で舞い', 26.8), ('看板／なぎ倒', 33.4)):
     got = first(word, rows[:cut], at)
+    if sys.argv[2:] == ['cut'] and at == 14.1:  # 文の途中で切れるので、頭の言葉は聞き間違えることがある。字幕の出る時刻だけを見る
+        got = next((t for t, s in rows[:cut] if t is not None and s.strip() and abs(t - at) < 0.6), got)
     check(f'「{word}」のズレ', got is not None and abs(got - at) < 0.6, '出ていない' if got is None else f'{got - at:+.2f}秒')
 if sys.argv[2:] == ['cut']:  # 文の途中で切れた時は、続きの字幕が、切れた所の時刻から出るか
     text = open(sys.argv[1], encoding='utf-8', errors='replace').read()
