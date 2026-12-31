@@ -50,6 +50,8 @@ final class Prepare {
         boolean flows();
         /** 動画アプリの「次のエピソード」のボタンを押す。 */
         void next();
+        /** 動画が止まっている。終わりの画面が出ているかを見て、出ていればoverを呼ぶ。 */
+        void look();
         /** 次の作品を、利用者に再生してもらう。 */
         void ask(String title, String detail);
     }
@@ -306,6 +308,22 @@ final class Prepare {
         player.pause();
     }
 
+    /** 「次のエピソード」を押すのは、何回目か。 */
+    int turn() {
+        return presses;
+    }
+
+    /** 押せた。動画アプリが読み込むのを待つ。効かなければ、次は別の押し方をする。 */
+    void pressed() {
+        presses++;
+        pressedAt = SystemClock.elapsedRealtime();
+    }
+
+    /** 知らせた後で、もう一度、次の話へ進めてみる。 */
+    void retry() {
+        again = true;
+    }
+
     boolean stopped() {
         return stopped;
     }
@@ -321,9 +339,23 @@ final class Prepare {
         return holding;
     }
 
+    private volatile String guessed = "";
+    private volatile boolean over;
+
     /** 動画アプリの名前（パッケージ名）。分からなければ空文字 */
     String app() {
-        return player.app();
+        String a = player.app();
+        return a.isEmpty() ? guessed : a;
+    }
+
+    /** 再生の情報を出さない動画アプリの時に、画面から分かった名前を覚える。 */
+    void guess(String app) {
+        guessed = app;
+    }
+
+    /** 「もう一度観る」などの、終わりの画面が出ている。 */
+    void over() {
+        over = true;
     }
 
     /** 作っている作品。分からなければ空文字 */
@@ -396,7 +428,7 @@ final class Prepare {
 
     private void prepare(float[] x, boolean zero) {
         long now = SystemClock.elapsedRealtime();
-        if (!trouble.isEmpty() || !arrive(now)) return;
+        if (!trouble.isEmpty() || !arrive(now, zero)) return;
         if (ending || !pause.resting() && !pause.joining() && closing(now, zero)) {
             close();
             return;
@@ -428,6 +460,7 @@ final class Prepare {
         String known = blocks % 10 == 0 ? player.film() : "";
         // 終わり際に次の話の題名が届くことがあるので、始めのうちだけ読む
         if (!known.isEmpty() && (!covered || film.isEmpty() || seconds() - base / (double) RATE < 20)) {
+            if (film.isEmpty() && prior == null) Trail.add(context, "始まり：" + player.describe());
             film = known;
             title = player.title();
             total = player.length() > 30 ? player.length() : 0;
@@ -463,7 +496,14 @@ final class Prepare {
     /** 動画が止まったら中断し、また流れたら、続きの場所から使う。@return この音を使うか */
     private boolean goOn(long now, boolean zero, boolean active) {
         boolean free = now < peekUntil + 3000, was = pause.resting();
-        if (!free && passed()) {
+        if (!free && (passed() || turned())) {
+            close();
+            return false;
+        }
+        if (!free && passing + turning > 0) return false; // 次の話へ移ったかを見極める間。続きの場所へ戻すと、次の話を終わりまで飛ばしてしまう
+        if (over || ended()) {
+            Trail.add(context, "話の終わり：" + (over ? "終わりの画面が出た" : "止まったまま") + "　" + player.describe());
+            finished = true;
             close();
             return false;
         }
@@ -483,12 +523,36 @@ final class Prepare {
         if (pause.takeGap()) listener.banner("続きより先から再生されたため、間の字幕は抜けます");
         if (step == Interruption.Step.RUN) return true;
         idle = pause.resting() ? idle + 1 : 0;
+        if (idle % 10 == 5) listener.look();
         double length = player.length();
         // 終わりの直前で止まったままなら、そこまでを字幕にする
         if (length > 30 && pause.place() > length - 20 && idle > 100 || !pause.trusted() && !aside && idle > 9000 && seconds() > 300) close();
         else if (blocks % 5 == 0) progress(now, step);
         return false;
     }
+
+    private boolean finished;
+
+    /** 終わって止まったか。話の長さを教えない動画アプリがあるので、長さが分かる時の「終わりの直前で止まった」とは別に見る。 */
+    private boolean ended() {
+        if (!pause.resting() || seconds() - base / (double) RATE < (debug ? 20 : 300)) return false;
+        if (player.stopped() && idle > 10) return true;
+        // 小窓を隠している間は、利用者が小窓を操作できない。長く止まっているなら、終わったとみなす
+        return player.length() <= 30 && aside && PipGuard.now() != null && idle > 300;
+    }
+
+    /** 話の長さが分からないまま、次の話へ移ったか（位置が最初へ戻るか、題名が替わる）。 */
+    private boolean turned() {
+        if (total > 0 || !player.playing()) return false;
+        double at = player.seconds(), was = pause.place();
+        String now = player.film();
+        boolean t = was > (debug ? 40 : 120) && (at < (debug ? 20 : 30) || listener.more() && at < was - 60 || !now.isEmpty() && !film.isEmpty() && Interruption.other(film, now));
+        turning = t ? turning + 1 : 0;
+        if (turning == 3) Trail.add(context, "次の話へ移った（長さは不明）：" + player.describe());
+        return turning >= 3;
+    }
+
+    private int turning;
 
     /** エンディングを飛ばして、次の話へ移ったか。 */
     private boolean passed() {
@@ -501,12 +565,20 @@ final class Prepare {
     }
 
     /** 予約の2件目から：次の作品が流れ始めるのを待つ。@return もう始まっているか */
-    private boolean arrive(long now) {
+    private boolean arrive(long now, boolean zero) {
         if (begun) return true;
         String name = player.film(), next = prior.number + "件目";
         double at = player.seconds();
-        boolean moved = !name.isEmpty() && !prior.film.isEmpty() && Interruption.other(prior.film, name)
-                || at < prior.end - 10;
+        boolean other = !name.isEmpty() && !prior.film.isEmpty() && Interruption.other(prior.film, name);
+        boolean moved = other || at < prior.end - 10; // 終わると、位置だけ0に戻る動画アプリもある
+        if (again) {
+            again = asked = false;
+            waitFrom = now;
+            triedAt = pressedAt = 0;
+            tries = 0;
+            mute();
+            listener.progress(next + "へ進めています", "そのままお待ちください", -1, false);
+        }
         if (waitFrom == 0) {
             waitFrom = now;
             if (!prior.hold) {
@@ -515,7 +587,11 @@ final class Prepare {
             }
             if (!prior.link && prior.stopped) player.play(); // 終わりの直前で止めてあるので、流すと次の話へ進む
         }
-        if (moved && player.playing()) {
+        boolean blind = !player.known(); // 再生の情報を出さない動画アプリでは、止まった後に音が始まったことで決める
+        if (zero) silence++;
+        boolean sounding = blind && !aside && !zero && silence >= 5; // ほかのアプリを使っている間は、その音と見分けられない
+        if (!zero && !sounding) silence = 0;
+        if (sounding || !blind && moved && player.playing()) {
             if (at > 3 && soughtAt == 0) { // 前に途中まで見た作品は、続きから始まることがある
                 soughtAt = now;
                 player.seek(0);
@@ -524,22 +600,33 @@ final class Prepare {
             begun = heard = covered = true;
             heardAt = now;
             player.keep();
+            Trail.add(context, "次の話が始まった " + (now - waitFrom) / 1000 + "秒後");
             if (asked) mute();
             if (setSpeed > 1.05 && player.speed() < 1.05) player.setSpeed((float) setSpeed);
             Log.i("Otojimaku", String.format(Locale.ROOT, "予約の%d件目 位置%.1f 速さ%.1f %s", prior.number, at, player.speed(), name));
             return true;
         }
         long waited = now - waitFrom;
-        if (!prior.link && !asked && waited > 5000 + 4000 * nudged && !moved) { // 終わりの画面で止まっている
-            nudged++;
-            if (nudged % 3 == 0) player.next();
-            else listener.next();
+        if (!prior.link && !asked) {
+            if (other) { // 次の話に替わったのに、止まっている
+                if (waited > 3000 && now - triedAt > 4000) {
+                    triedAt = now;
+                    player.play();
+                }
+            } else if (now - Math.max(waitFrom, Math.max(triedAt, pressedAt + 4000)) > 2500) { // 終わりの画面で止まっている
+                triedAt = now;
+                tries++;
+                if (tries == 1) Trail.add(context, "終わりの画面：" + player.describe());
+                if (tries % 5 == 4 && player.next()) Trail.add(context, "再生の操作で、次へを送った");
+                else listener.next();
+            }
         }
-        if (!asked && (prior.hold || waited > (prior.link ? 15000 : moved ? 60000 : 30000))) {
+        if (!asked && (prior.hold || waited > (prior.link ? 15000 : moved && player.playing() ? 60000 : pressedAt > 0 ? 40000 : 22000))) {
             asked = true;
             restoreVolume();
+            if (!prior.link) Trail.add(context, "次の話が始まらないので、知らせた：" + player.describe());
             listener.ask(next + "を待っています", prior.hold ? "丸いボタンか通知を押すと、動画アプリで開きます" : prior.link ? "動画アプリで再生すると、自動で作り始めます"
-                    : "動画アプリで「次のエピソード」などのボタンを押すと、自動で作り始めます");
+                    : "この知らせか丸いボタンを押すと、次の話へ進めます。動画アプリで「次のエピソード」を押しても、作り始めます");
         }
         return false;
     }
@@ -566,12 +653,16 @@ final class Prepare {
 
     /** 作品の終わりで動画を止める。次の話が自動で続く時は、止めずに流しておき、あとで最初に戻す。止めると、次の話へ進まない動画アプリがある。 */
     private void halt() {
-        if (listener.flows() && player.seekable()) return;
-        stopped = true;
+        boolean flow = listener.flows() && player.seekable();
+        if (listener.more() && !told) Trail.add(context, (flow ? "終わり：流したまま　" : "終わり：止めた　") + player.describe());
+        told = true;
+        if (flow || finished) return;
+        stopped = player.playing();
         player.pause();
     }
 
     private volatile boolean stopped;
+    private boolean told;
 
     /** 覚えた長さ（秒）。 */
     private double seconds() {
@@ -628,7 +719,7 @@ final class Prepare {
                 : seeking ? "続きの場所へ進めています"
                 : holding ? "処理が追いつくまで、動画を待たせています"
                 : waiting() > FULL ? "認識が大きく遅れています。動画を一時停止して、少し待ってください"
-                : (knows ? "あと約" + Math.max(1, Math.round((span - at) / speed / 60)) + "分　" : "終わったら「ここまでで見る」を押してください　")
+                : (knows ? "あと約" + Math.max(1, Math.round((span - at) / speed / 60)) + "分　" : PipGuard.now() != null ? "話の終わりは、自動で見分けます　" : "終わったら「ここまでで見る」を押してください　")
                 + String.format(Locale.JAPAN, "再生速度 %.1f倍", speed) + (waiting > 0 ? "　認識待ち " + waiting + "分ぶん" : "");
         listener.progress(title, detail, part, rest || step == Interruption.Step.OTHER);
     }
@@ -639,7 +730,12 @@ final class Prepare {
     private final Prior prior;
     private volatile boolean begun;
     private boolean asked;
-    private int nudged;
+    private int tries;            // 次の話へ進めようとした回数
+    private long triedAt;
+    private volatile long pressedAt;
+    private volatile boolean again;
+    private int presses;
+    private int silence;
     private long waitFrom;
     private long soughtAt;
     private double total;         // 作っている作品の長さ（秒）。分からなければ0
@@ -844,7 +940,7 @@ final class Prepare {
         placeAt = SystemClock.elapsedRealtime();
         if (follower.found() && follower.seconds() > r.length * 0.95) r.watched = true;
         unknown = follower.found() || zero ? 0 : unknown + 1;
-        doubt = follower.found() && follower.score() >= 0.6 && !(Math.abs(follower.seconds() - clock) > 3) ? 0 : player.playing() && !zero ? doubt + 1 : doubt;
+        doubt = follower.found() && follower.score() >= 0.6 && !(Math.abs(follower.seconds() - clock) > 3) ? 0 : (player.playing() || blind == twins) && !zero ? doubt + 1 : doubt;
         if (doubt >= 100 && twins.size() > 1) {
             compare();
             return;
@@ -860,6 +956,22 @@ final class Prepare {
         // 題名と長さが同じまま、次の話に移ることもある
         boolean again = at < 30 && farthest > Math.max(60, player.length() * 0.85);
         if (!Double.isNaN(at)) farthest = again ? at : Math.max(farthest, at);
+        if (now.isEmpty() && !player.known() && blind == null && player.length() == 0) { // 再生の情報がない。残した字幕の中から、音で選ぶ
+            blind = new ArrayList<>();
+            blind.add(r);
+            Shelf shelf = new Shelf(context);
+            for (Shelf.Item i : shelf.list()) {
+                String name = i.file.getName();
+                if (name.equals(r.name) || !i.head.film.isEmpty() || blind.size() >= 6) continue;
+                try {
+                    blind.add(new Reel(name, shelf.load(name, dict)));
+                } catch (java.io.IOException | RuntimeException e) {
+                    Log.w("Otojimaku", "残した字幕", e);
+                }
+            }
+            twins = blind;
+            if (blind.size() > 1) compare();
+        }
         if (now.isEmpty() || now.equals(seen) && !again) return;
         seen = now;
         farthest = Double.isNaN(at) ? 0 : at;
@@ -882,8 +994,11 @@ final class Prepare {
         if (found.size() > 1) compare();
     }
 
+    private List<Reel> blind;
+
     private void compare() {
         options = twins;
+        if (blind == twins) for (Reel o : twins) o.follower.restart();
         choosing = 0;
         place = Double.NaN;
     }
@@ -902,7 +1017,7 @@ final class Prepare {
             // 同じくらい合う時は、今の字幕、新しい字幕の順に選ぶ
             if (best == null || o.score > best.score + (best == reel ? 0.15f : 0.02f)) best = o;
         }
-        if (player.playing() && ++choosing == 20) listener.banner("どの話の字幕かを、音で確かめています");
+        if ((player.playing() || blind == twins) && ++choosing == 20) listener.banner("どの話の字幕かを、音で確かめています");
         if (best == null || best.score < 0.6) return;
         options = new ArrayList<>();
         doubt = 0;

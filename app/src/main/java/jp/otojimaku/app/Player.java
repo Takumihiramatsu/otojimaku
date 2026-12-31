@@ -96,6 +96,12 @@ final class Player {
         return s != null && s.getState() == PlaybackState.STATE_PLAYING;
     }
 
+    /** 見終わって止まったか。一時停止とは別に申告する動画アプリが多い。 */
+    synchronized boolean stopped() {
+        PlaybackState s = state();
+        return s != null && s.getState() == PlaybackState.STATE_STOPPED;
+    }
+
     /** 読み込みや移動の途中か。 */
     synchronized boolean loading() {
         PlaybackState s = state();
@@ -175,9 +181,28 @@ final class Player {
 
     /** 次の話へ。@return 操作できたらtrue */
     synchronized boolean next() {
-        if (!can(PlaybackState.ACTION_SKIP_TO_NEXT)) return false;
-        controller.getTransportControls().skipToNext();
-        return true;
+        if (can(PlaybackState.ACTION_SKIP_TO_NEXT)) {
+            controller.getTransportControls().skipToNext();
+            return true;
+        }
+        PlaybackState s = state();
+        if (s != null) for (PlaybackState.CustomAction c : s.getCustomActions()) { // 動画アプリが独自に用意した「次へ」
+            String n = c.getName() + " " + c.getAction();
+            if (n.contains("次") || n.toLowerCase(java.util.Locale.ROOT).contains("next")) {
+                controller.getTransportControls().sendCustomAction(c, null);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 記録用：動画アプリの再生の様子。題名は書かない。 */
+    synchronized String describe() {
+        PlaybackState s = state();
+        if (s == null) return "再生の情報なし";
+        StringBuilder b = new StringBuilder();
+        for (PlaybackState.CustomAction c : s.getCustomActions()) b.append('[').append(c.getName()).append(']');
+        return String.format(java.util.Locale.ROOT, "状態%d 位置%.0f 長さ%.0f 速さ%.1f 操作%x%s", s.getState(), seconds(), length(), s.getPlaybackSpeed(), s.getActions(), b);
     }
 
     synchronized void play() {

@@ -41,6 +41,7 @@ public final class CaptionService extends Service {
     static final int DIRECT = 5;  // 動画アプリの音を直接受け取り、聞きながら出す
     static final int PREPARE = 6; // 動画アプリの音を直接受け取り、先に字幕を作ってから出す
     static final int WATCH = 7;   // 前に残した字幕を、動画アプリの音に合わせて出す
+    static final int NEXT = 9;    // 予約の次の話へ進める（通知を押した時）
     static final int RESUME = 8;  // 音の受け取りが切れた後、許可をもらい直して続ける
     static final String FILE = "file";
     static final String CODE = "code";
@@ -137,6 +138,11 @@ public final class CaptionService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && intent.getIntExtra(MODE, 0) == NEXT) {
+            if (mode == 0) stopSelf();
+            else carry();
+            return START_NOT_STICKY;
+        }
         if (intent != null && intent.getIntExtra(MODE, 0) == RESUME) {
             again(intent);
             return START_NOT_STICKY;
@@ -350,6 +356,14 @@ public final class CaptionService extends Service {
             }
 
             @Override
+            public void look() {
+                onUi(id, () -> {
+                    PipGuard guard = PipGuard.now();
+                    if (guard != null && prepare != null && !between && !prepare.app().isEmpty() && guard.ended(prepare.app())) prepare.over();
+                });
+            }
+
+            @Override
             public void ask(String title, String detail) {
                 onUi(id, () -> {
                     asking = true;
@@ -383,6 +397,13 @@ public final class CaptionService extends Service {
                     step = new Step(title, detail, part, resting);
                     phase = 1;
                     status = title;
+                    if (!resting && prepare.app().isEmpty() && PipGuard.now() != null) prepare.guess(PipGuard.now().video());
+                    if (carrying && !resting && !prepare.arriving() && !away) { // 次の話が始まった
+                        carrying = false;
+                        ui.postDelayed(() -> onUi(id, () -> {
+                            if (!away && !between && step != null && !step.resting) leave();
+                        }), 2500);
+                    }
                     if (away && left && !between && !resting && returned()) back(); // 動画の全画面に戻って再生した
                     paint();
                     if (stopped) say("字幕づくりを中断しました。動画アプリで再生すると、続きから作ります", 6000);
@@ -433,6 +454,7 @@ public final class CaptionService extends Service {
                 onUi(id, () -> trouble(message));
             }
         });
+        prepare.aside(away); // 次の作品に移っても、ほかのアプリを使っていることは変わらない
         prepare.start();
         if (!drawing) draw(id);
         drawing = true;
@@ -474,7 +496,7 @@ public final class CaptionService extends Service {
             return false;
         }
         String word = asking ? "次の作品を待っています" : step.title.split("　")[0];
-        return guard.cover(word, step.resting ? "押すと、続け方を選べます" : step.detail.split("　")[0], step.part, watcher);
+        return guard.cover(word, asking ? "押すと、次へ進められます" : step.resting ? "押すと、続け方を選べます" : step.detail.split("　")[0], step.part, watcher);
     }
 
     private final PipGuard.Owner watcher = new PipGuard.Owner() {
@@ -505,28 +527,53 @@ public final class CaptionService extends Service {
         guard.openLater(1000);
     }
 
-    /** 予約の次の話が始まらない時に、動画アプリの「次のエピソード」のボタンを押す。 */
+    /** 予約の次の話が始まらない時に、動画アプリの「次のエピソード」を押す。黒い画面の下は見えないので、幕を閉めて、少しの間だけ外す。 */
     private void pressNext() {
         PipGuard guard = PipGuard.now();
-        if (guard == null || prepare == null || prepare.app().isEmpty() || between) return;
-        String app = prepare.app();
-        if (guard.next(app) >= 0 || cover == null) return;
+        if (guard == null) {
+            Trail.add(this, PipGuard.allowed(this) ? "次のボタン：小窓を隠す機能が止まっている（許可を入れ直すと直る）" : "次のボタン：「作成中の小窓を隠す」の許可がないので、押せない");
+            return;
+        }
+        if (prepare == null || prepare.app().isEmpty() || between) return;
+        final Prepare p = prepare;
+        if (cover == null) {
+            if (guard.next(p.app(), p.turn())) p.pressed();
+            return;
+        }
         final int id = session;
-        between = true; // 黒い画面の下は見えないので、幕を閉めて、少しの間だけ外す
+        between = true;
         guard.close(() -> onUi(id, () -> {
-            if (!guard.closed()) { // 幕が使えない時は、映像を見せないことを優先する
-                between = false;
-                return;
-            }
-            cover.remove();
+            if (cover != null) cover.remove();
             cover = null;
-            ui.postDelayed(() -> onUi(id, () -> {
-                guard.next(app);
-                between = false;
-                paint();
-                guard.openLater(400);
-            }), 500);
+            ui.postDelayed(() -> onUi(id, () -> { // 窓の一覧が新しくなるのを待つ
+                boolean ok = guard.next(p.app(), p.turn());
+                if (ok) p.pressed();
+                ui.postDelayed(() -> onUi(id, () -> {
+                    between = false;
+                    paint();
+                    guard.openLater(300);
+                }), ok ? 900 : 50);
+            }), 450);
         }));
+    }
+
+    private boolean carrying; // 次の話が始まったら、ホームへ戻って小窓にする
+
+    /** 利用者が「次の話へ進める」を押した：小窓なら全画面に戻して「次のエピソード」を押す。始まったら、元のとおり小窓にする。 */
+    private void carry() {
+        closeCard();
+        if (prepare == null || !asking) return;
+        PipGuard guard = PipGuard.now();
+        carrying = away;
+        prepare.retry();
+        Trail.add(this, "「次の話へ進める」が押された" + (away ? "（ほかのアプリを使用中）" : ""));
+        Runnable open = () -> {
+            Intent video = prepare == null ? null : getPackageManager().getLaunchIntentForPackage(prepare.app());
+            if (video != null) startActivity(video.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        };
+        if (!away) return;
+        if (guard != null && guard.found()) guard.expand(open);
+        else open.run();
     }
 
     private boolean between; // ほかのアプリへ移っている途中。幕を閉めてあるので、黒い画面は外してよい
@@ -542,6 +589,7 @@ public final class CaptionService extends Service {
         final int id = session;
         final long from = SystemClock.elapsedRealtime();
         between = true;
+        boolean[] seen = {false}; // 小窓は、向きが変わる間、数秒だけ一覧から消えることがある
         guard.close(() -> onUi(id, () -> {
             paint(); // 全面を覆う窓があると、その下の小窓の場所が分からない
             guard.lock();
@@ -552,9 +600,10 @@ public final class CaptionService extends Service {
                     if (id != session || !between) return;
                     long t = SystemClock.elapsedRealtime() - from;
                     boolean found = guard.found(), end = step == null || PipGuard.now() != guard;
-                    boolean none = !found && t > (step != null && step.resting ? 1500 : 5000);
+                    seen[0] |= found;
+                    boolean none = !found && t > (step != null && step.resting ? 1500 : seen[0] ? 11000 : 5000);
                     boolean wrong = !found && t > (go == null ? 1500 : 3000) && Boolean.TRUE.equals(guard.shows(prepare.app())); // 動画の画面から離れていない
-                    if (!end && !none && !wrong && !guard.ready() && t < 9000) {
+                    if (!end && !none && !wrong && !guard.ready() && t < 12000) {
                         ui.postDelayed(this, 60);
                         return;
                     }
@@ -689,6 +738,10 @@ public final class CaptionService extends Service {
             closeCard();
             prepare.play();
         }));
+        if (step != null && step.resting && !cut && !asking && number + 1 < settings.reserve().size()) l.add(new Panel.Choice("この話は終わり。次の話へ進める", "", () -> {
+            closeCard();
+            prepare.finish();
+        }));
         if (cut) l.add(new Panel.Choice("続ける（もう一度許可する）", "", () -> {
             closeCard();
             startActivity(new Intent(this, MainActivity.class).putExtra(MainActivity.AGAIN, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -703,7 +756,10 @@ public final class CaptionService extends Service {
                 closeCard();
                 open(settings.reserve().get(number).url);
             }));
-        } else if (made || step != null && step.resting) {
+        } else if (asking) {
+            l.add(new Panel.Choice("次の話へ進める", "", this::carry));
+        }
+        if (!(asking && settings.reserve().size() > number && settings.reserve().get(number).link()) && !cut && (made || step != null && step.resting)) {
             Intent video = prepare == null || prepare.app().isEmpty() ? null : getPackageManager().getLaunchIntentForPackage(prepare.app());
             if (video != null) l.add(new Panel.Choice("動画アプリを開く", "", () -> {
                 closeCard();
@@ -717,7 +773,7 @@ public final class CaptionService extends Service {
                 if (video != null) startActivity(video.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             });
         }));
-        if (small && !cut && step.resting) l.add(new Panel.Choice("小窓を操作する（10秒間、映像が見えます）", "", () -> {
+        if (small && !cut && step.resting && !asking) l.add(new Panel.Choice("小窓を操作する（10秒間、映像が見えます）", "", () -> {
             closeCard();
             guard.rest(10000);
         }));
@@ -770,7 +826,7 @@ public final class CaptionService extends Service {
         if (bubble != null) bubble.remove();
         bubble = null;
         step = null;
-        between = false;
+        between = carrying = false;
         if (PipGuard.now() != null) {
             PipGuard.now().uncover();
             PipGuard.now().open();
@@ -796,6 +852,8 @@ public final class CaptionService extends Service {
     private PendingIntent openNext() {
         Reserve r = settings.reserve();
         String app = prepare == null ? "" : prepare.app();
+        if (asking && number < r.size() && !r.get(number).link()) return PendingIntent.getService(this, 3, new Intent(this, CaptionService.class).putExtra(MODE, NEXT),
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Intent i = number < r.size() && r.get(number).link() ? new Intent(Intent.ACTION_VIEW, Uri.parse(r.get(number).url)).setPackage(app.isEmpty() ? null : app)
                 : app.isEmpty() ? null : getPackageManager().getLaunchIntentForPackage(app);
         return i == null ? openMain() : PendingIntent.getActivity(this, 2, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);

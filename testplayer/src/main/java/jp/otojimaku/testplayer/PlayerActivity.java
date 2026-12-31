@@ -44,7 +44,9 @@ public final class PlayerActivity extends Activity {
     private boolean skipend;
     private boolean fragile;
     private boolean stuck;
-    private android.widget.Button button; // 終わりの画面の、次の話へ進むボタン
+    private String info = ""; // none＝再生の情報をいっさい出さない、nolength＝話の長さと題名を出さない
+    private String kind = ""; // 終わりの画面の作り。空なら、ふつうのボタン。小窓の間は出さない
+    private View button; // 終わりの画面の、次の話へ進むボタン
     private boolean slow;            // 次の話で、等速に戻る
     private boolean leaving;
     private long lastAt;
@@ -146,6 +148,8 @@ public final class PlayerActivity extends Activity {
         skipend = i.getBooleanExtra("skipend", skipend);
         slow = i.getBooleanExtra("slow", slow);
         fragile = i.getBooleanExtra("fragile", fragile);
+        if (i.hasExtra("info")) info = i.getStringExtra("info");
+        if (i.hasExtra("card")) kind = i.getStringExtra("card");
         pip = i.getBooleanExtra("pip", pip || link != null);
         full = i.getBooleanExtra("full", full || link != null);
         if (link != null) {
@@ -182,7 +186,9 @@ public final class PlayerActivity extends Activity {
             if (slow) speed = 1;
             seek(Math.max(0, ms));
         }
-        session.setMetadata(new MediaMetadata.Builder()
+        if (info.equals("none")) session.setActive(false);
+        if (!info.isEmpty()) session.setMetadata(null);
+        else session.setMetadata(new MediaMetadata.Builder()
                 .putString(MediaMetadata.METADATA_KEY_TITLE, "試験の作品" + (series == 1 || same ? "" : " 第" + episode + "話"))
                 .putLong(MediaMetadata.METADATA_KEY_DURATION, talk.length * 1000L / RATE).build());
         if (ms >= 0) play(true);
@@ -255,6 +261,7 @@ public final class PlayerActivity extends Activity {
     }
 
     private void state() {
+        if (info.equals("none")) return;
         session.setPlaybackState(new PlaybackState.Builder()
                 .setActions(PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_SEEK_TO | PlaybackState.ACTION_SET_PLAYBACK_SPEED)
                 .setState(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED, position(), speed).build());
@@ -269,17 +276,31 @@ public final class PlayerActivity extends Activity {
                 go(episode + 1, 0);
             } else if (playing && (at >= end - 50 || ended && ready == null && at == lastAt)) { // 早送りでは、位置が終わりの少し手前で止まる
                 play(false);
-                if (episode < series && (!auto || stuck)) {
-                    if (button == null) {
-                        button = new android.widget.Button(PlayerActivity.this);
-                        button.setText("次のエピソード");
-                        button.setOnClickListener(v -> {
-                            Log.i("OtojimakuTest", "ボタンで次の話へ");
-                            go(episode + 1, 0);
+                if (episode < series && (!auto || stuck) || episode == series && !kind.isEmpty()) {
+                    if (button == null && kind.isEmpty()) {
+                        android.widget.Button b = new android.widget.Button(PlayerActivity.this);
+                        b.setText("次のエピソード");
+                        b.setOnClickListener(v -> pressed());
+                        addContentView(button = b, new android.widget.FrameLayout.LayoutParams(600, 200, android.view.Gravity.CENTER));
+                    } else if (button == null) {
+                        button = new EndCard(PlayerActivity.this, kind, PlayerActivity.this::pressed, () -> {
+                            Log.i("OtojimakuTest", "もう一度観る");
+                            button.setVisibility(View.GONE);
+                            seek(0);
+                            play(true);
                         });
-                        addContentView(button, new android.widget.FrameLayout.LayoutParams(600, 200, android.view.Gravity.CENTER));
+                        addContentView(button, new android.widget.FrameLayout.LayoutParams(-1, -1));
                     }
-                    button.setVisibility(View.VISIBLE);
+                    if (button instanceof EndCard) {
+                        ((EndCard) button).last = episode == series;
+                        button.invalidate();
+                    }
+                    if (!kind.isEmpty()) { // 終わると、再生の情報は0秒に戻る
+                        start = next = 0;
+                        track.flush();
+                        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED); // 縦向きに戻る動画アプリもある
+                    }
+                    button.setVisibility(isInPictureInPictureMode() ? View.GONE : View.VISIBLE);
                 } else if (episode < series && !leaving) {
                     leaving = true;
                     ui.postDelayed(() -> {
@@ -294,6 +315,18 @@ public final class PlayerActivity extends Activity {
             ui.postDelayed(this, 1000);
         }
     };
+
+    private void pressed() {
+        Log.i("OtojimakuTest", "ボタンで次の話へ");
+        if (full) setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+        go(episode + 1, 0);
+    }
+
+    @Override
+    public void onPictureInPictureModeChanged(boolean on, android.content.res.Configuration c) {
+        super.onPictureInPictureModeChanged(on, c);
+        if (button != null && !kind.isEmpty() && !playing) button.setVisibility(on ? View.GONE : View.VISIBLE);
+    }
 
     @Override
     protected void onUserLeaveHint() {

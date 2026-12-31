@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Android 13のタブレット（1200×1920）で、予約の次の話へ進むかを確かめる。
+# 終わりの画面の作りと、再生の情報の出し方は、動画アプリや版で違うので、何通りか試す
+set -euxo pipefail
+. "$(dirname "$0")/film_lib.sh"
+boot; adb shell wm size 1200x1920; adb shell wm density 240; sleep 5
+adb install -r testapk/app.apk; adb install -r testapk/player.apk; allow
+series() { log "$1"; python3 tools/check_series.py "shots/$1.log" "${@:2}" | tee "shots/$1.txt"; }
+two() { # 2件とも作れるまで待つ。$1 名前
+  wait_n 準備完了 1 150; rec card_$1 28; wait_n 予約の2件目 1 60; seen card_$1; [ "$(tested もう一度観る)" = 0 ]; [ "$(tested ボタンで次の話へ)" = 1 ]
+  wait_n 準備完了 2 150; sleep 2; shot 71_$1; no_crash
+}
+# カードが押せる
+card compose; sleep 8; shot 70_cover; two compose
+# カードの中の絵だけが押せる。話の長さと題名は分からない
+card image --es info nolength; two image
+# 指で触った時だけ動く。再生の情報はいっさい分からない。続けて見ると、それぞれの話の字幕が出る
+card touch --es info none; two touch
+film --es info none --ei episode 1 --ei at 0 --ef speed 1 --ez play true; sleep 64; film --ei episode 2 --ei at 0 --ef speed 1 --ez play true; sleep 64; series blind 30 1 2 || BAD=1
+# 話の長さが分からないまま、動画アプリが自動で次へ進む。2話を1本にまとめない
+card compose --es info nolength --ez auto true
+wait_n 準備完了 1 150; wait_n 予約の2件目 1 40; wait_n 準備完了 2 150; sleep 2; shot 72_auto
+adb logcat -d -v raw -s Otojimaku | grep '^準備完了' | tee shots/auto.txt; [ "$(grep -c '長さ5[5-9]\|長さ6[0-2]' shots/auto.txt)" = 2 ]
+no_crash
+# 小窓の間に終わった時：黒い小窓から進める
+card compose --es info none --ez pip true; sleep 8; rec tablet_leave 9; over 'ほかのアプリを使う'; sleep 5; shot 73_small; seen tablet_leave
+wait_n 準備完了 1 200; wait_n '記録 次の話が始まらない' 1 60; sleep 2; shot 74_ask; noted 2件目を待っています
+over 小窓の覆い; shot 75_card; rec card_carry 28; over 次の話へ進める; wait_n 予約の2件目 1 40; sleep 9; shot 76_small_again; front | grep -v $FILM; seen card_carry
+wait_n 準備完了 2 200; no_crash
+# 部品をいっさい出さない動画アプリ：進められないので知らせ、理由を記録する。利用者が次の話を始めれば、続けて作る
+card mute; wait_n 準備完了 1 150; wait_n '記録 次の話が始まらない' 1 60; sleep 2; shot 77_mute; noted 2件目を待っています
+film --ei episode 2 --ei at 0 --ez play true; wait_n 予約の2件目 1 20; wait_n 準備完了 2 150
+app; tap 準備と確認; tap うまく動かない時の記録; shot 78_trail
+no_crash
+python3 tools/check_veil.py shots/card_*.mp4 shots/tablet_leave.mp4 | tee shots/veil.txt || true
+[ -z "${BAD:-}" ]

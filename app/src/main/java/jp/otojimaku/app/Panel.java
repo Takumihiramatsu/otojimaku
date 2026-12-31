@@ -89,9 +89,8 @@ final class Panel {
                 whole ? PixelFormat.OPAQUE : PixelFormat.TRANSLUCENT);
         if (whole && android.os.Build.VERSION.SDK_INT >= 30) p.setFitInsetsTypes(0); // 下の帯が出た時も、縮まずに覆う
         if (whole) p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES; // カメラの穴の横も隠す
-        if (whole && wide && PipGuard.now() != null) { // 向きが変わる間、重ねた窓は消えてしまう。ホームへ出ても、横向きのまま覆い続ける
-            p.screenOrientation = wm.getDefaultDisplay().getRotation() == android.view.Surface.ROTATION_270
-                    ? ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE;
+        if (whole && PipGuard.now() != null && (wide || android.os.Build.VERSION.SDK_INT < 34)) {
+            p.screenOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED; // 向きが変わる間、重ねた窓は消えてしまう。ホームへ出ても、今の向きのまま覆い続ける
         }
         place = p;
         wm.addView(root, p);

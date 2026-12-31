@@ -38,7 +38,7 @@ import java.util.List;
 /**
  * 字幕を作っている間、動画アプリの小窓（ピクチャーインピクチャー）を黒く隠し、進み具合を出す。先の場面を見せないため。
  * 「ユーザー補助」の許可を、小窓の場所を知る・その上に重ねる・小窓を動かす・予約の次の話のボタンを押す、の4つだけに使う。
- * 画面の中身を見るのは、予約の次の話が始まらない時に、動画アプリの「次のエピソード」のボタンを探す間だけ。ほかのアプリの中身は見ない。
+ * 画面の中身を見るのは、字幕づくりの間に動画が止まった時だけ。動画アプリの「もう一度観る」「次のエピソード」を探す。ほかのアプリの中身は見ない。
  */
 public final class PipGuard extends AccessibilityService {
     /** 小窓に起きたことの知らせ先 */
@@ -173,30 +173,139 @@ public final class PipGuard extends AccessibilityService {
         return any ? false : null;
     }
 
-    private static final String[] NEXT = {"次のエピソード", "次の話", "次話", "次を再生"};
-
-    /** 動画アプリの「次のエピソード」のボタンを押す。@return 1 押した、0 ボタンがない、-1 動画アプリの画面が見えない */
-    int next(String app) {
-        List<AccessibilityNodeInfo> roots = new ArrayList<>();
-        for (AccessibilityWindowInfo w : getWindows()) if (w.getType() == AccessibilityWindowInfo.TYPE_APPLICATION) roots.add(w.getRoot());
-        roots.add(getRootInActiveWindow());
-        int found = -1;
-        for (AccessibilityNodeInfo root : roots) {
-            if (root == null || root.getPackageName() == null || !app.contentEquals(root.getPackageName())) continue;
-            found = 0;
-            for (String word : NEXT) for (AccessibilityNodeInfo hit : root.findAccessibilityNodeInfosByText(word)) {
-                String all = hit.getText() + " " + hit.getContentDescription();
-                if (all.length() > 60 || all.contains("しない") || all.contains("キャンセル")) continue;
-                AccessibilityNodeInfo n = hit;
-                for (int i = 0; n != null && i < 5; i++, n = n.getParent()) {
-                    if (n.isClickable() && n.isEnabled() && n.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
-                        Log.i("Otojimaku", "次の話のボタンを押した");
-                        return 1;
-                    }
-                }
-            }
+    /** 今見えている動画アプリの名前。小窓があれば、その持ち主。分からなければ空文字 */
+    String video() {
+        for (AccessibilityWindowInfo w : getWindows()) {
+            if (!w.isInPictureInPictureMode()) continue;
+            AccessibilityNodeInfo n = w.getRoot();
+            if (n != null && n.getPackageName() != null) return n.getPackageName().toString();
         }
-        return found;
+        AccessibilityNodeInfo n = getRootInActiveWindow();
+        String p = n == null || n.getPackageName() == null ? "" : n.getPackageName().toString();
+        android.content.pm.ResolveInfo home = getPackageManager().resolveActivity(new android.content.Intent(android.content.Intent.ACTION_MAIN)
+                .addCategory(android.content.Intent.CATEGORY_HOME), 0);
+        return p.equals(getPackageName()) || p.equals("com.android.systemui") || home != null && p.equals(home.activityInfo.packageName) ? "" : p;
+    }
+
+    private static final String[] AGAIN = {"もう一度観", "もう一度見", "もう一度再生", "もう一度視聴"};
+
+    /** 動画アプリに、見終わった時の画面（「もう一度観る」など）が出ているか。 */
+    boolean ended(String app) {
+        List<AccessibilityNodeInfo> all = new ArrayList<>();
+        for (AccessibilityWindowInfo w : getWindows()) {
+            AccessibilityNodeInfo n = w.getType() == AccessibilityWindowInfo.TYPE_APPLICATION ? w.getRoot() : null;
+            if (n != null && n.getPackageName() != null && app.contentEquals(n.getPackageName())) gather(n, all, 0);
+        }
+        for (AccessibilityNodeInfo n : all) if (n.isVisibleToUser() && has(label(n), AGAIN)) return true;
+        return false;
+    }
+
+    private static final String[] NEXT = {"次のエピソード", "次の話", "次話", "次を再生"};
+    private static final String[] NOT = {"しない", "キャンセル", "もう一度", "閉じる", "戻る"};
+
+    /** 押し方の1つ。node がnullなら、その場所を指で触る。 */
+    private static final class Way {
+        final String name;
+        final AccessibilityNodeInfo node;
+        final int x, y;
+
+        Way(String name, AccessibilityNodeInfo node, int x, int y) {
+            this.name = name;
+            this.node = node;
+            this.x = x;
+            this.y = y;
+        }
+    }
+
+    /**
+     * 動画アプリの「次のエピソード」を押す。ボタンの作りはアプリや版で違うので、呼ぶたびに別の押し方を試す。
+     * @param turn 何回目か @return 押したか
+     */
+    boolean next(String app, int turn) {
+        List<AccessibilityNodeInfo> roots = new ArrayList<>();
+        boolean small = false;
+        for (AccessibilityWindowInfo w : getWindows()) {
+            if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+            AccessibilityNodeInfo n = w.getRoot();
+            if (n == null || n.getPackageName() == null || !app.contentEquals(n.getPackageName())) continue;
+            roots.add(n);
+            small |= w.isInPictureInPictureMode();
+        }
+        if (roots.isEmpty()) {
+            AccessibilityNodeInfo n = getRootInActiveWindow();
+            if (n != null && n.getPackageName() != null && app.contentEquals(n.getPackageName())) roots.add(n);
+        }
+        List<AccessibilityNodeInfo> all = new ArrayList<>(), hits = new ArrayList<>();
+        for (AccessibilityNodeInfo r : roots) gather(r, all, 0);
+        StringBuilder seen = new StringBuilder();
+        for (AccessibilityNodeInfo n : all) {
+            String t = label(n);
+            if (has(t, NEXT) && !has(t, NOT) && t.length() < 200) hits.add(n);
+            if (n.isClickable() && seen.length() < 90) seen.append('[').append(t.length() > 10 ? t.substring(0, 10) : t).append(']');
+        }
+        String where = roots.isEmpty() ? "動画アプリの画面が見えない" : (small ? "小窓" : "全画面") + " 部品" + all.size() + " 「次」" + hits.size() + " 押せる物" + seen;
+        List<Way> ways = new ArrayList<>();
+        for (AccessibilityNodeInfo h : hits) ways(h, ways);
+        if (ways.isEmpty()) {
+            Trail.add(this, "次のボタンなし：" + where);
+            return false;
+        }
+        Way w = ways.get(turn % ways.size());
+        boolean ok = w.node != null ? w.node.performAction(AccessibilityNodeInfo.ACTION_CLICK) : tap(w.x, w.y);
+        Trail.add(this, "次のボタン" + (turn + 1) + "回目：" + w.name + (ok ? " 押した" : " 断られた") + "　" + where);
+        return ok;
+    }
+
+    /** 文字で探す機能は、作り方によっては答えない画面があるので、部品を1つずつ見る。 */
+    private static void gather(AccessibilityNodeInfo n, List<AccessibilityNodeInfo> out, int depth) {
+        if (n == null || depth > 60 || out.size() > 1500) return;
+        out.add(n);
+        for (int i = 0; i < n.getChildCount(); i++) gather(n.getChild(i), out, depth + 1);
+    }
+
+    private static String label(AccessibilityNodeInfo n) {
+        String t = n.getText() == null ? "" : n.getText().toString(), d = n.getContentDescription() == null ? "" : n.getContentDescription().toString();
+        return t.isEmpty() ? d : d.isEmpty() || d.equals(t) ? t : t + " " + d;
+    }
+
+    private static boolean has(String s, String[] words) {
+        for (String w : words) if (s.contains(w)) return true;
+        return false;
+    }
+
+    /** 見つけた文字から、押し方を考える。①押せる部品（文字そのものか、それを包むカード） ②同じカードの中の押せる部品 ③文字とカードの真ん中を触る */
+    private void ways(AccessibilityNodeInfo hit, List<Way> out) {
+        Rect text = bounds(hit), screen = screen(), card = null;
+        if (text.isEmpty() || !Rect.intersects(text, screen)) return;
+        List<AccessibilityNodeInfo> boxes = new ArrayList<>();
+        AccessibilityNodeInfo n = hit;
+        for (int i = 0; n != null && i < 7; i++, n = n.getParent()) {
+            Rect r = bounds(n);
+            if ((long) r.width() * r.height() > (long) screen.width() * screen.height() * 2 / 5) break; // 画面いっぱいの部品は、押しても操作の表示が出るだけ
+            boxes.add(n);
+            if (card == null && r.height() > text.height() * 2) card = r;
+            if (n.isClickable() && n.isEnabled()) out.add(new Way("部品" + i, n, 0, 0));
+        }
+        if (!boxes.isEmpty()) {
+            List<AccessibilityNodeInfo> inside = new ArrayList<>();
+            gather(boxes.get(boxes.size() - 1), inside, 0);
+            for (AccessibilityNodeInfo k : inside) if (k.isClickable() && k.isEnabled() && !boxes.contains(k) && !has(label(k), NOT)) out.add(new Way("となり", k, 0, 0));
+        }
+        if (card != null) out.add(new Way("カードを触る", null, card.centerX(), card.centerY()));
+        out.add(new Way("文字を触る", null, text.centerX(), text.centerY()));
+        if (card == null) out.add(new Way("文字の上を触る", null, text.centerX(), Math.max(dp(8), text.top - dp(60))));
+    }
+
+    private static Rect bounds(AccessibilityNodeInfo n) {
+        Rect r = new Rect();
+        n.getBoundsInScreen(r);
+        return r;
+    }
+
+    private boolean tap(int x, int y) {
+        Path p = new Path();
+        p.moveTo(x, y);
+        return dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 0, 60)).build(), null, null);
     }
 
     /** 小窓を隠す。@return 隠せているか（小窓がなければfalse） */
@@ -235,6 +344,7 @@ public final class PipGuard extends AccessibilityService {
 
     // ---- 幕：画面が切り替わる間だけ、全体を黒くする ----
     // 向きが変わる間、重ねた窓はAndroidがすべて消してしまう。画面に直に付けた面は消えない（Android 14から）
+    // Android 13までは、画面の向きを止めた黒い窓で代える。触る操作は、下の動画アプリへ通る
 
     private SurfaceControl curtain;
     private Surface paper;
@@ -264,22 +374,37 @@ public final class PipGuard extends AccessibilityService {
         }
     }
 
-    /** 幕を閉め、画面が黒くなってから、次のことをする。幕が使えない時は、すぐにする。 */
+    private View sheet;
+
+    /** 幕を閉め、画面が黒くなってから、次のことをする。 */
     void close(Runnable then) {
         final int mine = ++act;
-        if (!sew() || Build.VERSION.SDK_INT < 34) {
-            then.run();
-            return;
-        }
-        closed = true;
         boolean[] once = {false};
         Runnable go = () -> {
             if (once[0]) return;
             once[0] = true;
             then.run();
         };
-        try (SurfaceControl.Transaction t = new SurfaceControl.Transaction()) {
-            t.setVisibility(curtain, true).addTransactionCommittedListener(ui::post, go::run).apply();
+        closed = true;
+        if (sew()) {
+            try (SurfaceControl.Transaction t = new SurfaceControl.Transaction()) {
+                t.setVisibility(curtain, true).addTransactionCommittedListener(ui::post, go::run).apply();
+            }
+        } else if (sheet == null) {
+            sheet = new View(this) {
+                @Override
+                protected void onDraw(Canvas c) {
+                    if (!once[0]) getViewTreeObserver().registerFrameCommitCallback(() -> ui.post(go));
+                }
+            };
+            sheet.setBackgroundColor(Ui.GROUND);
+            WindowManager.LayoutParams p = layout(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                    | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
+            p.width = p.height = WindowManager.LayoutParams.MATCH_PARENT;
+            p.screenOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED;
+            wm.addView(sheet, p);
+        } else {
+            ui.post(go);
         }
         ui.postDelayed(go, 300);
         ui.postDelayed(() -> {
@@ -287,14 +412,13 @@ public final class PipGuard extends AccessibilityService {
         }, 15000);
     }
 
-    boolean closed() {
-        return closed;
-    }
-
     void open() {
         act++;
         if (!closed) return;
         closed = false;
+        if (sheet != null) wm.removeView(sheet);
+        sheet = null;
+        if (curtain == null) return;
         try (SurfaceControl.Transaction t = new SurfaceControl.Transaction()) {
             t.setVisibility(curtain, false).apply();
         }
@@ -317,13 +441,19 @@ public final class PipGuard extends AccessibilityService {
         }, 60);
     }
 
+    private void raise() {
+        if (shade != null && !at.isEmpty() && back == 0 && !large(at) && at.bottom > floor()) moveTo(land(0, screen().height() / 5 - at.top));
+    }
+
     /** 小窓を、画面の上半分へ動かしてから、幕を開ける。文字を打つ板が出た時に、小窓が動かされて見えないように。 */
     void settle() {
         if (shade == null || at.isEmpty()) {
             openLater(0);
             return;
         }
-        if (at.bottom > floor()) moveTo(land(0, screen().height() / 5 - at.top));
+        if (tablet()) turn(ActivityInfo.SCREEN_ORIENTATION_LOCKED); // 大きな画面では、今の向きのままにする
+        raise();
+        ui.postDelayed(this::raise, 6000); // 幕が開いた後に向きが変わると、また下へ移ることがある
         final int mine = act;
         final long from = SystemClock.elapsedRealtime();
         ui.postDelayed(new Runnable() {
@@ -357,11 +487,18 @@ public final class PipGuard extends AccessibilityService {
 
     /** 作っている間、画面を縦向きに保つ。 */
     void lock() {
-        locked = getResources().getConfiguration().smallestScreenWidthDp < 600;
-        if (shade != null && locked) {
-            shadePlace.screenOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT;
-            wm.updateViewLayout(shade, shadePlace);
-        }
+        locked = !tablet();
+        if (locked) turn(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+    }
+
+    private boolean tablet() {
+        return getResources().getConfiguration().smallestScreenWidthDp >= 600;
+    }
+
+    private void turn(int way) {
+        if (shade == null) return;
+        shadePlace.screenOrientation = way;
+        wm.updateViewLayout(shade, shadePlace);
     }
 
     /** 知らせが届かなかった時のために、ときどき確かめる。動いている間は、こまかく見る。 */

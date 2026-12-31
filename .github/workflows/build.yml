@@ -95,6 +95,34 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: shots-line, path: shots, retention-days: 1 }
 
+  # Android 13のタブレットで、予約の次の話へ進むかを確かめる
+  tablet-test:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: testapk, path: testapk }
+      - run: sudo apt-get update -q && sudo apt-get install -yq ffmpeg
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          ram-size: 4096M
+          disk-size: 6G
+          disable-animations: true
+          script: timeout 2100 bash tools/tablet_test.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: shots-tablet, path: shots, retention-days: 1 }
+
   # 許可の案内と、字幕の見た目を確かめる
   phone-test:
     needs: build
@@ -123,7 +151,7 @@ jobs:
         with: { name: shots-phone, path: shots, retention-days: 1 }
 
   results:
-    needs: [film-test, line-test, phone-test]
+    needs: [film-test, line-test, tablet-test, phone-test]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -133,6 +161,8 @@ jobs:
         with: { name: shots-phone, path: shots/phone }
       - uses: actions/download-artifact@v4
         with: { name: shots-line, path: shots/line }
+      - uses: actions/download-artifact@v4
+        with: { name: shots-tablet, path: shots/tablet }
       - name: Save results to the test-results branch
         run: |
           cd shots
@@ -169,7 +199,7 @@ jobs:
         with: { name: chrome, path: dist/otojimaku-chrome.zip, compression-level: 0, retention-days: 3 }
 
   release:
-    needs: [film-test, line-test, phone-test, chrome]
+    needs: [film-test, line-test, tablet-test, phone-test, chrome]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -179,5 +209,5 @@ jobs:
       - env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           printf '%s\n' '- **パソコンのChrome・Braveで使う**：otojimaku-chrome.zip' '- **Androidスマホで使う**：otojimaku-android.apk（Android 10以上。約270MB）' '' 'Android TV版は、v1.13.44 で終わりました。TVで見る時は、パソコンをHDMIでつなぎます。' > notes.md
-          gh release create "v1.16.${{ github.run_number }}" dist/otojimaku-chrome.zip dist/otojimaku-android.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "おとじまく v1.16.${{ github.run_number }}" --notes-file notes.md
+          gh release create "v1.17.${{ github.run_number }}" dist/otojimaku-chrome.zip dist/otojimaku-android.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "おとじまく v1.17.${{ github.run_number }}" --notes-file notes.md

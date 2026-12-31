@@ -115,6 +115,13 @@ public final class Follower {
         if (moved) since = 0;
     }
 
+    /** 場所の見当を捨てて、最近の数秒の音だけで、全体から探し直す。 */
+    public void restart() {
+        place = Double.NaN;
+        sure = 0;
+        since = Math.min(since, 80);
+    }
+
     /** 新しく届いた、等速の音。 */
     public void add(float[] audio) {
         add(audio, false);

@@ -319,6 +319,8 @@ public final class MainActivity extends Activity {
         live.add(() -> {
             if (!speedText.isEmpty()) speed.sub(speedText);
         });
+        if (!Trail.read(this).isEmpty()) row("うまく動かない時の記録", "予約の次の話へ進めなかった時などに、写真に撮ってClaudeに送ると、原因を調べられます", false,
+                () -> parts.dialog("記録（この端末の中だけ）", about() + "\n\n" + recent(Trail.read(this))));
         TextView me = parts.text(list, about(), 13.5f, Ui.SUB, false);
         me.setPadding(parts.dp(4), parts.dp(16), 0, 0);
         if (unfinished() > 0 && !settings.flag("later")) {
@@ -335,6 +337,14 @@ public final class MainActivity extends Activity {
             parts.dialog("小窓を隠せるようになりました", CaptionService.mode == CaptionService.PREPARE
                     ? "動画アプリに戻って再生すると、字幕を続きから作ります。その後「ほかのアプリを使う」を押すと、小窓が黒くなります。" : "字幕を作っている間、小窓が黒くなり、進み具合が出ます。");
         });
+    }
+
+    /** 新しいものから20行。1枚の写真に収まるように。 */
+    private static String recent(String all) {
+        String[] l = all.trim().split("\n");
+        StringBuilder b = new StringBuilder();
+        for (int i = l.length - 1; i >= Math.max(0, l.length - 20); i--) b.append(l[i]).append('\n');
+        return b.toString();
     }
 
     private static String brief(String probe) {
@@ -489,7 +499,7 @@ public final class MainActivity extends Activity {
         }
         if (!making && CaptionService.mode == 0) row("この順に作り始める", r.size() < 2 ? "1件だけ作ります" : r.size() + "件を続けて作ります", true, () -> begin(true));
         parts.head(list, "連続ドラマ");
-        parts.text(list, "件数を選ぶだけです。U-NEXTの「プレーヤー設定」→「再生終了後に次話を再生」をオンにしておくと、次の話へ自動で進みます。", 14, Color.WHITE, false);
+        parts.text(list, "件数を選ぶだけです。話が終わると、動画アプリの「次のエピソード」を代わりに押して、続けて作ります（「準備と確認」の「3」の許可が要ります）。U-NEXTの「再生終了後に次話を再生」は、オフのままで大丈夫です。", 14, Color.WHITE, false);
         parts.head(list, "別々の作品");
         parts.text(list, "動画アプリやブラウザーで作品のページを開き、「共有」→「おとじまく」を選ぶと、ここに入ります。", 14, Color.WHITE, false);
         row("コピーしたリンクを足す", "作品のページのリンクをコピーしてから押します", false, () -> {
