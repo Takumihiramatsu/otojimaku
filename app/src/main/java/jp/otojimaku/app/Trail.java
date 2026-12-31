@@ -20,9 +20,17 @@ final class Trail {
         return c.getSharedPreferences("trail", Context.MODE_PRIVATE);
     }
 
-    static synchronized void add(Context c, String s) {
+    private static final java.util.concurrent.ExecutorService LATER = java.util.concurrent.Executors.newSingleThreadExecutor();
+
+    /** 音を受け取るスレッドからも呼ぶので、ここでは待たせない。待たせると、その間の音が抜けて字幕がずれる。 */
+    static void add(Context c, String s) {
         Log.i("Otojimaku", "記録 " + s);
-        String all = read(c) + new SimpleDateFormat("HH:mm:ss ", Locale.JAPAN).format(new Date()) + s + "\n";
+        final Date now = new Date();
+        LATER.execute(() -> write(c, new SimpleDateFormat("HH:mm:ss ", Locale.JAPAN).format(now) + s + "\n"));
+    }
+
+    private static void write(Context c, String line) {
+        String all = read(c) + line;
         String[] lines = all.split("\n");
         StringBuilder b = new StringBuilder();
         for (int i = Math.max(0, lines.length - 50); i < lines.length; i++) b.append(lines[i]).append('\n');

@@ -181,6 +181,7 @@ public final class PlayerActivity extends Activity {
             episode = to;
             stuck = false;
             if (button != null) button.setVisibility(View.GONE);
+            if (button instanceof EndCard) getWindow().getDecorView().setBackgroundColor(0xFFB4007A);
             talk = x;
             leaving = false;
             if (slow) speed = 1;
@@ -294,6 +295,7 @@ public final class PlayerActivity extends Activity {
                     if (button instanceof EndCard) {
                         ((EndCard) button).last = episode == series;
                         button.invalidate();
+                        getWindow().getDecorView().setBackgroundColor(0xFF00050C); // 終わりの画面には、映像を残さない
                     }
                     if (!kind.isEmpty()) { // 終わると、再生の情報は0秒に戻る
                         start = next = 0;

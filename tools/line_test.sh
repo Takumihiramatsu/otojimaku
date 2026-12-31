@@ -43,7 +43,7 @@ no_crash
 
 # 4) 自動では次の話へ進まない動画アプリ。終わりの画面の「次のエピソード」のカードを、黒い画面のまま代わりに押す。その間も、映像を見せない
 card compose; wait_n 準備完了 1 120; rec veil_next 25; wait_n 予約の2件目 1 60; seen veil_next; [ "$(tested ボタンで次の話へ)" = 1 ]
-adb logcat -d -v raw -s Otojimaku | grep '^予約の2件目 位置[0-3]\.'; python3 tools/check_veil.py --most 1 shots/veil_next.mp4 | tee shots/veil.txt # 終わりの画面が縦向きに変わる間、試験用の動画アプリの下の端が少し見えることがある
+adb logcat -d -v raw -s Otojimaku | grep '^予約の2件目 位置[0-3]\.'; python3 tools/check_veil.py shots/veil_next.mp4 | tee shots/veil.txt
 wait_n 準備完了 2 120; sleep 2; shot 55_two_done
 # 小窓の間は、カードが出ない。丸いボタンから「次の話へ進める」を選ぶと、次を始めて、また小窓に戻る。小窓を端へ隠していたら、同じ端へ隠し直す
 card compose --ez pip true; sleep 8; over 'ほかのアプリを使う'; sleep 3; other; adb shell input swipe 500 2126 1077 2126 700; sleep 3; shot 56_stashed; python3 tools/check_veil.py --most 2 shots/56_stashed.png
