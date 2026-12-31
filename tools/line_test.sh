@@ -29,8 +29,8 @@ share 'https://film.example/play/4'; shot 41_full; tap 閉じる; tap この順�
 film --ef speed 1.8 --ei at 0; sleep 10; shot 43_cover
 wait_n 予約の2件目 1 120; sleep 5; shot 44_second; front | grep -q $FILM; adb logcat -d -v raw -s Otojimaku | grep '^予約の2件目 位置[0-3]\.'
 over 'ほかのアプリを使う'; sleep 2; other
-wait_n 準備完了 2 120; sleep 6; shot 45_ask; front | grep -v $FILM; noted 3件目を待っています; volume | tee shots/volume_ask.txt
-over 小窓の覆い; shot 46_card_ask; over 3件目を開く; sleep 5; front | grep -q $FILM; wait_n 予約の3件目 1 10; sleep 3; shot 47_third
+wait_n 準備完了 2 120; sleep 10; shot 45_ask; front | grep -v $FILM; noted 3件目を待っています; volume | tee shots/volume_ask.txt
+over 丸いボタン; shot 46_card_ask; over 3件目を開く; sleep 5; front | grep -q $FILM; wait_n 予約の3件目 1 10; sleep 3; shot 47_third
 wait_n 準備完了 3 120; sleep 2; link 3; sleep 62; link 1; sleep 62; series links 5 3 1
 no_crash
 
@@ -45,11 +45,10 @@ no_crash
 card compose; wait_n 準備完了 1 120; rec veil_next 25; wait_n 予約の2件目 1 60; seen veil_next; [ "$(tested ボタンで次の話へ)" = 1 ]
 adb logcat -d -v raw -s Otojimaku | grep '^予約の2件目 位置[0-3]\.'; python3 tools/check_veil.py shots/veil_next.mp4 | tee shots/veil.txt
 wait_n 準備完了 2 120; sleep 2; shot 55_two_done
-# 小窓の間は、カードが出ない。黒い小窓を押して「次の話へ進める」を選ぶと、次を始めて、また小窓に戻る
-card compose --ez pip true; sleep 8; over 'ほかのアプリを使う'; sleep 3; other
+# 小窓の間は、カードが出ない。丸いボタンから「次の話へ進める」を選ぶと、次を始めて、また小窓に戻る。小窓を端へ隠していたら、同じ端へ隠し直す
+card compose --ez pip true; sleep 8; over 'ほかのアプリを使う'; sleep 3; other; adb shell input swipe 500 2126 1077 2126 700; sleep 3; shot 56_stashed; python3 tools/check_veil.py --most 2 shots/56_stashed.png
 wait_n 準備完了 1 120; wait_n '記録 次の話が始まらない' 1 60; sleep 2; shot 56_ask; noted 2件目を待っています
-over 小窓の覆い; shot 56_card; rec veil_carry 25; over 次の話へ進める; wait_n 予約の2件目 1 40; sleep 9; shot 57_small_again; front | grep -v $FILM; seen veil_carry
-python3 tools/check_veil.py shots/veil_carry.mp4 | tee -a shots/veil.txt
+over 丸いボタン; shot 56_card; over 次の話へ進める; wait_n 予約の2件目 1 40; wait_n '小窓を端へ隠し直した 1' 1 30; shot 57_small_again; python3 tools/check_veil.py --most 2 shots/57_small_again.png; front | grep -v $FILM
 wait_n 準備完了 2 120; [ "$(said 中断)" = 0 ]; app; tap 準備と確認; tap うまく動かない時の記録; shot 58_trail; tap 閉じる
 no_crash
 

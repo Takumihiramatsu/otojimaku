@@ -209,5 +209,5 @@ jobs:
       - env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           printf '%s\n' '- **パソコンのChrome・Braveで使う**：otojimaku-chrome.zip' '- **Androidスマホで使う**：otojimaku-android.apk（Android 10以上。約270MB）' '' 'Android TV版は、v1.13.44 で終わりました。TVで見る時は、パソコンをHDMIでつなぎます。' > notes.md
-          gh release create "v1.17.${{ github.run_number }}" dist/otojimaku-chrome.zip dist/otojimaku-android.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "おとじまく v1.17.${{ github.run_number }}" --notes-file notes.md
+          gh release create "v1.18.${{ github.run_number }}" dist/otojimaku-chrome.zip dist/otojimaku-android.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "おとじまく v1.18.${{ github.run_number }}" --notes-file notes.md

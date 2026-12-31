@@ -58,7 +58,7 @@
             android:exported="false"
             android:foregroundServiceType="mediaProjection" />
 
-        <!-- 字幕を作っている間、動画アプリの小窓を黒く隠す。画面の文字は読まない -->
+        <!-- 予約の次の話へ進める（動画アプリの「次のエピソード」を押す） -->
         <service
             android:name=".PipGuard"
             android:exported="true"

@@ -1,7 +1,6 @@
 package jp.otojimaku.app;
 
 import android.content.Context;
-import android.content.pm.ActivityInfo;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.Typeface;
@@ -43,7 +42,7 @@ final class Panel {
     private final TextView title;
     private final TextView detail;
     private final ProgressBar bar;
-    private final WindowManager.LayoutParams place;
+    private final boolean fixed;
 
     /** @param whole 全面に出すか @param close カードの外側を押した時 */
     Panel(Context context, boolean whole, String note, List<Choice> choices, Runnable close) {
@@ -82,17 +81,15 @@ final class Panel {
         }
         root = ground;
         WindowManager.LayoutParams p = new WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT,
-                WindowManager.LayoutParams.MATCH_PARENT, context instanceof PipGuard // 小窓の覆いより手前に出すため
-                ? WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY : WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                         | (whole ? WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS : 0),
                 whole ? PixelFormat.OPAQUE : PixelFormat.TRANSLUCENT);
         if (whole && android.os.Build.VERSION.SDK_INT >= 30) p.setFitInsetsTypes(0); // 下の帯が出た時も、縮まずに覆う
         if (whole) p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES; // カメラの穴の横も隠す
-        if (whole && PipGuard.now() != null && (wide || android.os.Build.VERSION.SDK_INT < 34)) {
-            p.screenOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED; // 向きが変わる間、重ねた窓は消えてしまう。ホームへ出ても、今の向きのまま覆い続ける
-        }
-        place = p;
+        // 向きが変わる間、重ねた窓は消えてしまう。それを隠す幕（PipGuard）が使えないAndroid 13までは、向きを変えさせない
+        fixed = whole && PipGuard.now() != null && android.os.Build.VERSION.SDK_INT < 34;
+        if (fixed) p.screenOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LOCKED;
         wm.addView(root, p);
     }
 
@@ -103,9 +100,9 @@ final class Panel {
         bar.setProgress(Math.round(part * 1000));
     }
 
-    /** 画面の向きを、横に保っているか。 */
+    /** 画面の向きを、今のまま保っているか。 */
     boolean fixed() {
-        return place.screenOrientation != ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
+        return fixed;
     }
 
     void remove() {

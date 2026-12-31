@@ -50,6 +50,8 @@ final class Prepare {
         boolean flows();
         /** 動画アプリの「次のエピソード」のボタンを押す。 */
         void next();
+        /** 小窓の動画が、長く止まっている。終わったのか、止めただけなのか分からない。 */
+        void stuck();
         /** 動画が止まっている。終わりの画面が出ているかを見て、出ていればoverを呼ぶ。 */
         void look();
         /** 次の作品を、利用者に再生してもらう。 */
@@ -537,8 +539,8 @@ final class Prepare {
     private boolean ended() {
         if (!pause.resting() || seconds() - base / (double) RATE < (debug ? 20 : 300)) return false;
         if (player.stopped() && idle > 10) return true;
-        // 小窓を隠している間は、利用者が小窓を操作できない。長く止まっているなら、終わったとみなす
-        return player.length() <= 30 && aside && PipGuard.now() != null && idle > 300;
+        if (idle == 200 && player.length() <= 30 && aside && PipGuard.now() != null) listener.stuck();
+        return false;
     }
 
     /** 話の長さが分からないまま、次の話へ移ったか（位置が最初へ戻るか、題名が替わる）。 */
@@ -621,7 +623,7 @@ final class Prepare {
                 else listener.next();
             }
         }
-        if (!asked && (prior.hold || waited > (prior.link ? 15000 : moved && player.playing() ? 60000 : pressedAt > 0 ? 40000 : 22000))) {
+        if (!asked && (prior.hold || waited > (prior.link ? 15000 : moved && player.playing() ? 60000 : pressedAt > 0 ? 40000 : aside ? 12000 : 22000))) { // 小窓の間は、ボタンが出ないので早めに知らせる
             asked = true;
             restoreVolume();
             if (!prior.link) Trail.add(context, "次の話が始まらないので、知らせた：" + player.describe());

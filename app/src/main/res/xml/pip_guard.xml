@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 小窓の場所を知ることと、予約の次の話が始まらない時に、動画アプリの「次のエピソード」を探して押すことに使う -->
+<!-- 予約の次の話へ進めるために、動画アプリの終わりの画面を見つけ、「次のエピソード」を押すことに使う -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityEventTypes="typeWindowsChanged"
     android:accessibilityFeedbackType="feedbackGeneric"

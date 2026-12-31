@@ -53,12 +53,12 @@ tap '許可'; shot 18_listener_on
 back; sleep 2; shot 19_projection
 back
 
-# 2.5) 作成中の小窓を隠す許可（ユーザー補助）
-home; tap 準備と確認; tap '3　作成中の小窓を隠す'; shot 19_guard_ask; tap '設定を開く'; shot 19_guard_list
+# 2.5) 予約の次の話へ進める許可（ユーザー補助）
+home; tap 準備と確認; tap '3　次の話へ自動で進める（予約を使う時だけ）'; shot 19_guard_ask; tap '設定を開く'; shot 19_guard_list
 tap 'おとじまく'; shot 19_guard_page
 tap '.*おとじまく.*(使用|を使う).*'; shot 19_guard_confirm; tap '許可'; shot 19_guard_on
 adb shell settings get secure enabled_accessibility_services | tee shots/guard.txt; grep -q PipGuard shots/guard.txt
-back; back; sleep 1; shot 19_guard_done; see '小窓を隠せるようになりました'; tap 閉じる; see 済み
+back; back; sleep 1; shot 19_guard_done; see '次の話へ進められるようになりました'; tap 閉じる; see 済み
 
 # 3) 画面と、字幕の見た目
 home; tap ほかの見方; shot 20_other; back

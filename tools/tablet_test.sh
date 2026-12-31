@@ -22,15 +22,15 @@ card compose --es info nolength --ez auto true
 wait_n 準備完了 1 150; wait_n 予約の2件目 1 40; wait_n 準備完了 2 150; sleep 2; shot 72_auto
 adb logcat -d -v raw -s Otojimaku | grep '^準備完了' | tee shots/auto.txt; [ "$(grep -c '長さ5[5-9]\|長さ6[0-2]' shots/auto.txt)" = 2 ]
 no_crash
-# 小窓の間に終わった時：黒い小窓から進める
-card compose --es info none --ez pip true; sleep 8; rec tablet_leave 9; over 'ほかのアプリを使う'; sleep 5; shot 73_small; seen tablet_leave
-wait_n 準備完了 1 200; wait_n '記録 次の話が始まらない' 1 60; sleep 2; shot 74_ask; noted 2件目を待っています
-over 小窓の覆い; shot 75_card; rec card_carry 28; over 次の話へ進める; wait_n 予約の2件目 1 40; sleep 9; shot 76_small_again; front | grep -v $FILM; seen card_carry
-wait_n 準備完了 2 200; no_crash
+# 小窓の間に終わった時：終わったのか止めただけなのか分からないので知らせる。通知を押すと、終わりの画面を見て、次の話を始め、また小窓に戻る
+card compose --es info none --ez pip true; sleep 8; key HOME; sleep 6; shot 73_small; front | grep -v $FILM; over 丸いボタン; shot 73_card; over 閉じて、ほかのアプリを使う
+wait_n '記録 小窓の動画が止まった' 1 90; sleep 1; shot 74_stuck; noted 動画が止まっています
+adb shell cmd statusbar expand-notifications; sleep 2; shot 75_notice; tap 動画が止まっています; adb shell cmd statusbar collapse; guard
+wait_n 準備完了 1 90; wait_n 予約の2件目 1 60; sleep 9; shot 76_small_again; front | grep -v $FILM; no_crash
 # 部品をいっさい出さない動画アプリ：進められないので知らせ、理由を記録する。利用者が次の話を始めれば、続けて作る
 card mute; wait_n 準備完了 1 150; wait_n '記録 次の話が始まらない' 1 60; sleep 2; shot 77_mute; noted 2件目を待っています
 film --ei episode 2 --ei at 0 --ez play true; wait_n 予約の2件目 1 20; wait_n 準備完了 2 150
 app; tap 準備と確認; tap うまく動かない時の記録; shot 78_trail
 no_crash
-python3 tools/check_veil.py shots/card_*.mp4 shots/tablet_leave.mp4 | tee shots/veil.txt || true
+python3 tools/check_veil.py shots/card_*.mp4 | tee shots/veil.txt || true
 [ -z "${BAD:-}" ]

@@ -3,17 +3,13 @@ package jp.otojimaku.app;
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.AccessibilityServiceInfo;
 import android.accessibilityservice.GestureDescription;
-import android.annotation.SuppressLint;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.pm.ActivityInfo;
 import android.graphics.Canvas;
-import android.graphics.Color;
-import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
-import android.graphics.Typeface;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -22,11 +18,9 @@ import android.provider.Settings;
 import android.util.Log;
 import android.view.Display;
 import android.view.Gravity;
-import android.view.MotionEvent;
 import android.view.Surface;
 import android.view.SurfaceControl;
 import android.view.View;
-import android.view.ViewConfiguration;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -36,44 +30,22 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 字幕を作っている間、動画アプリの小窓（ピクチャーインピクチャー）を黒く隠し、進み具合を出す。先の場面を見せないため。
- * 「ユーザー補助」の許可を、小窓の場所を知る・その上に重ねる・小窓を動かす・予約の次の話のボタンを押す、の4つだけに使う。
- * 画面の中身を見るのは、字幕づくりの間に動画が止まった時だけ。動画アプリの「もう一度観る」「次のエピソード」を探す。ほかのアプリの中身は見ない。
+ * 予約の次の話へ進めるための、「ユーザー補助」の部分。使うのは次の3つだけ。
+ * ①動画が止まった時に、動画アプリの終わりの画面（「もう一度観る」）が出ているかを見る ②「次のエピソード」を代わりに押す
+ * ③小窓（ピクチャーインピクチャー）の間に話が終わった時、利用者が押したら全画面に戻して②を行い、また小窓にする
+ * ほかのアプリの画面の中身は見ない。小窓そのものには何も重ねない（端へ隠す操作を妨げるため。2027-01-01の利用者の決定）。
+ * 名前を変えると、利用者が済ませた許可が外れるので、変えない。
  */
 public final class PipGuard extends AccessibilityService {
-    /** 小窓に起きたことの知らせ先 */
-    interface Owner {
-        /** 小窓を押した。 */
-        void pressed();
-        /** 小窓だった動画が、全画面に戻った。 */
-        void grown();
-    }
-
     private static PipGuard now;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private WindowManager wm;
-    private Shade shade;             // 画面いっぱいの透明な窓。隠す所だけを黒く塗る。窓を動かさないので、ずれて見えることがない
-    private View grip;               // 小窓と同じ場所の、触る所
-    private WindowManager.LayoutParams gripPlace;
-    private boolean wanted;
-    private WindowManager.LayoutParams shadePlace;
-    private Owner owner;
-    private boolean locked;          // 画面の向きを縦に保つ。向きが変わる間は、重ねた窓がすべて消えるため
-    private int rotation = -1;
-    private long dropped;            // 覆いを外した時刻。この後に、画面の向きが戻る
-    private long turned;             // 画面の向きが変わった時刻
+    private Runnable grown;          // 小窓だった動画が、全画面に戻った時にすること
+    private boolean small;           // 小窓があった
     private int id = -1;             // 小窓の番号。全画面に戻っても変わらない
-    private Rect at = new Rect();    // 小窓の場所
-    private Rect before = new Rect();
-    private long changed;            // 小窓が動いた時刻。動いている途中も見えないように、しばらくは前の場所も隠す
-    private long moving;             // 小窓を動かしている間。この時刻までは、触っても受けない
-    private long arrived;            // 動かした先に着いた時刻
-    private long lost;
-    private long back;               // 全画面に戻った時刻
-    private long resting;
-    private String word = "", note = "";
-    private float part = -1;
+    private int rotation = -1;
+    private long turned;             // 画面の向きが変わった時刻
 
     /** 使える時だけ返す。許可がない時はnull */
     static PipGuard now() {
@@ -97,7 +69,7 @@ public final class PipGuard extends AccessibilityService {
 
     @Override
     public boolean onUnbind(android.content.Intent i) {
-        uncover();
+        track(null);
         open();
         now = null;
         return false;
@@ -105,14 +77,14 @@ public final class PipGuard extends AccessibilityService {
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent e) {
-        if (wanted) follow();
+        follow();
     }
 
     @Override
     public void onInterrupt() {
     }
 
-    /** 字幕を作っている間だけ、窓の動きの知らせを受け取る。 */
+    /** 小窓で作っている間だけ、窓の動きの知らせを受け取る。 */
     private void listen(boolean on) {
         AccessibilityServiceInfo i = getServiceInfo();
         if (i == null) return;
@@ -123,12 +95,6 @@ public final class PipGuard extends AccessibilityService {
     /** 小窓があるか。 */
     boolean found() {
         return pip() != null;
-    }
-
-    /** 小窓が落ち着き、黒く塗り終わったか。 */
-    boolean ready() {
-        long t = SystemClock.elapsedRealtime();
-        return shade != null && back == 0 && t >= moving && shade.drawn > 0 && t - Math.max(shade.drawn, changed) > 350 && still(400) && !large(at);
     }
 
     /** 画面の向きが、しばらく変わっていないか。 */
@@ -308,38 +274,85 @@ public final class PipGuard extends AccessibilityService {
         return dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 0, 60)).build(), null, null);
     }
 
-    /** 小窓を隠す。@return 隠せているか（小窓がなければfalse） */
-    boolean cover(String word, String note, float part, Owner owner) {
-        this.owner = owner;
-        this.word = word;
-        this.note = note;
-        this.part = part;
-        if (!wanted) {
-            wanted = true;
-            listen(true);
-            ui.post(watch);
+    /** 小窓だった動画が全画面に戻るのを見張る。すぐに黒い画面を出すため。@param then nullなら、やめる */
+    void track(Runnable then) {
+        if (then == null && grown == null) return;
+        if (then != null && grown != null) {
+            grown = then;
+            return;
         }
-        follow();
-        if (shade == null) return SystemClock.elapsedRealtime() < resting;
-        grip.setContentDescription("おとじまく　" + word + (part >= 0 ? "　" + Math.round(part * 100) + "%" : ""));
-        shade.invalidate();
-        return true;
-    }
-
-    /** しばらく隠すのをやめ、小窓をそのまま操作できるようにする。 */
-    void rest(long ms) {
-        resting = SystemClock.elapsedRealtime() + ms;
-        drop();
-    }
-
-    void uncover() {
-        if (wanted) listen(false);
-        wanted = false;
+        grown = then;
+        small = false;
+        listen(then != null);
         ui.removeCallbacks(watch);
-        drop();
-        id = -1;
-        resting = 0;
-        locked = false;
+        if (then != null) ui.post(watch);
+    }
+
+    /** 知らせが届かなかった時のために、ときどき確かめる。 */
+    private final Runnable watch = new Runnable() {
+        @Override
+        public void run() {
+            ui.removeCallbacks(this);
+            follow();
+            if (grown != null) ui.postDelayed(this, 200);
+        }
+    };
+
+    private void follow() {
+        if (grown == null) return;
+        Rect r = pip();
+        boolean large = r != null && large(r);
+        if (r != null && !large) small = true;
+        if (!small || r != null && !large || r == null && !full()) return;
+        small = false;
+        Log.i("Otojimaku", "小窓から全画面へ");
+        ui.post(grown);
+    }
+
+    private Rect screen() {
+        android.graphics.Point size = new android.graphics.Point();
+        wm.getDefaultDisplay().getRealSize(size);
+        return new Rect(0, 0, size.x, size.y);
+    }
+
+    /** 小窓になる途中や、全画面へ広がる途中の、大きな小窓か。 */
+    private boolean large(Rect r) {
+        Rect s = screen();
+        return (long) r.width() * r.height() > (long) s.width() * s.height() / 2;
+    }
+
+    /** 小窓が端へ隠してあるか。@return -1 左、1 右、0 隠していない */
+    int stashed() {
+        Rect r = pip(), s = screen();
+        if (r == null || r.width() >= r.height()) return 0; // 画面の外の部分は数えられないので、隠すと縦長に見える
+        return r.right >= s.right - 2 ? 1 : r.left <= 2 ? -1 : 0;
+    }
+
+    /** 小窓が落ち着いたら、前と同じ端へ隠し直す。利用者が指で寄せるのと同じ動き。 */
+    void stash(int side) {
+        if (side == 0) return;
+        final long from = SystemClock.elapsedRealtime();
+        final Rect last = new Rect();
+        final long[] calm = {from};
+        ui.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                long t = SystemClock.elapsedRealtime();
+                Rect r = pip();
+                if (r == null || !r.equals(last) || large(r)) calm[0] = t;
+                last.set(r == null ? new Rect() : r);
+                if (t - from > 12000) return;
+                if (t - calm[0] < 900) {
+                    ui.postDelayed(this, 100);
+                    return;
+                }
+                Path p = new Path();
+                p.moveTo(side > 0 ? r.left + r.width() / 8f : r.right - r.width() / 8f, r.centerY()); // 半分より多く外へ出すと、端に隠れる
+                p.lineTo(side > 0 ? screen().right - 3 : 3, r.centerY());
+                dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 0, 700)).build(), null, null);
+                ui.postDelayed(() -> Log.i("Otojimaku", "小窓を端へ隠し直した " + stashed()), 2500);
+            }
+        }, 100);
     }
 
     // ---- 幕：画面が切り替わる間だけ、全体を黒くする ----
@@ -434,33 +447,7 @@ public final class PipGuard extends AccessibilityService {
             public void run() {
                 if (mine != act) return;
                 long t = SystemClock.elapsedRealtime() - from;
-                boolean calm = still(700) && t > least && SystemClock.elapsedRealtime() - dropped > 1000 && (back == 0 || shade == null);
-                if (calm || t > least + 5000) open();
-                else ui.postDelayed(this, 60);
-            }
-        }, 60);
-    }
-
-    private void raise() {
-        if (shade != null && !at.isEmpty() && back == 0 && !large(at) && at.bottom > floor()) moveTo(land(0, screen().height() / 5 - at.top));
-    }
-
-    /** 小窓を、画面の上半分へ動かしてから、幕を開ける。文字を打つ板が出た時に、小窓が動かされて見えないように。 */
-    void settle() {
-        if (shade == null || at.isEmpty()) {
-            openLater(0);
-            return;
-        }
-        if (tablet()) turn(ActivityInfo.SCREEN_ORIENTATION_LOCKED); // 大きな画面では、今の向きのままにする
-        raise();
-        ui.postDelayed(this::raise, 6000); // 幕が開いた後に向きが変わると、また下へ移ることがある
-        final int mine = act;
-        final long from = SystemClock.elapsedRealtime();
-        ui.postDelayed(new Runnable() {
-            @Override
-            public void run() {
-                if (mine != act) return;
-                if (ready() || SystemClock.elapsedRealtime() - from > 4000) open();
+                if (still(700) && t > least || t > least + 5000) open();
                 else ui.postDelayed(this, 60);
             }
         }, 60);
@@ -481,124 +468,8 @@ public final class PipGuard extends AccessibilityService {
                 Rect r = pip();
                 if (r != null && !large(r)) other.run();
             }, 1500);
-            openLater(6000);
+            openLater(1800);
         });
-    }
-
-    /** 作っている間、画面を縦向きに保つ。 */
-    void lock() {
-        locked = !tablet();
-        if (locked) turn(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
-    }
-
-    private boolean tablet() {
-        return getResources().getConfiguration().smallestScreenWidthDp >= 600;
-    }
-
-    private void turn(int way) {
-        if (shade == null) return;
-        shadePlace.screenOrientation = way;
-        wm.updateViewLayout(shade, shadePlace);
-    }
-
-    /** 知らせが届かなかった時のために、ときどき確かめる。動いている間は、こまかく見る。 */
-    private final Runnable watch = new Runnable() {
-        @Override
-        public void run() {
-            ui.removeCallbacks(this);
-            follow();
-            if (wanted) ui.postDelayed(this, SystemClock.elapsedRealtime() - changed < 1000 || back > 0 ? 40 : 200);
-        }
-    };
-
-    private void drop() {
-        if (shade != null) {
-            wm.removeView(shade);
-            dropped = SystemClock.elapsedRealtime();
-            wm.removeView(grip);
-        }
-        shade = null;
-        grip = null;
-        at = new Rect();
-        moving = back = lost = 0;
-    }
-
-    private Rect screen() {
-        android.graphics.Point size = new android.graphics.Point();
-        wm.getDefaultDisplay().getRealSize(size);
-        return new Rect(0, 0, size.x, size.y);
-    }
-
-    /** 小窓になりきる前の、全画面に近い大きさか。 */
-    private boolean large(Rect r) {
-        Rect s = screen();
-        return (long) r.width() * r.height() > (long) s.width() * s.height() / 2;
-    }
-
-    /** 小窓の今の場所に合わせる。 */
-    private void follow() {
-        long t = SystemClock.elapsedRealtime();
-        if (t < resting) return;
-        Rect r = pip();
-        if (r == null) {
-            if (shade == null) return;
-            if (full()) { // 押して全画面に戻った。黒い画面が出るまで、全体を隠しておく
-                if (back == 0) {
-                    back = t;
-                    Log.i("Otojimaku", "小窓から全画面へ");
-                    shade.set(screen(), null);
-                    if (owner != null) ui.post(owner::grown);
-                } else if (closed || t - back > 700) { // 幕があれば、すぐに向きの固定を外す
-                    drop();
-                }
-                return;
-            }
-            if (lost == 0) lost = t;
-            if (t - lost > 1200) drop(); // 一覧から一瞬だけ消えることがある
-            return;
-        }
-        lost = back = 0;
-        if (!r.equals(at)) {
-            boolean first = at.isEmpty();
-            if (first) before = new Rect(r);
-            else if (t >= moving) before = at; // 動かしている間は、行き先のまま
-            at = r;
-            if (first || changed == 0 || t - changed > 50) Log.i("Otojimaku", "小窓 " + r.toShortString());
-            changed = t;
-            if (!first && !closed && owner != null && large(r)) ui.post(owner::grown); // 全画面へ広がり始めた
-        }
-        if (t < moving && Math.abs(at.left - before.left) + Math.abs(at.top - before.top) < dp(24)) { // 着いて、落ち着いた
-            if (arrived == 0) arrived = t;
-            if (t - Math.max(arrived, changed) > 400) moving = 0;
-        } else {
-            arrived = 0;
-        }
-        Rect black = new Rect(at);
-        if (t - changed < 600 || t < moving) black.union(before);
-        int gap = dp(t < moving ? 48 : 3); // 動く間は、勢いで少し行き過ぎる
-        black.inset(-gap, -gap); // 縁の影のすき間から見えないように
-        boolean touch = t >= moving;
-        int flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-                | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS | (touch ? 0 : WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
-        if (shade == null) {
-            shade = new Shade(this);
-            WindowManager.LayoutParams all = shadePlace = layout(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-                    | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
-                    | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-            all.width = all.height = WindowManager.LayoutParams.MATCH_PARENT;
-            if (locked) all.screenOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT;
-            wm.addView(shade, all);
-            gripPlace = layout(flags);
-            put(gripPlace, at);
-            grip = new Grip(this);
-            Ui.tell(grip, "小窓の覆い");
-            wm.addView(grip, gripPlace);
-        } else if (gripPlace.x != at.left || gripPlace.y != at.top || gripPlace.width != at.width() || gripPlace.height != at.height() || gripPlace.flags != flags) {
-            put(gripPlace, at);
-            gripPlace.flags = flags;
-            wm.updateViewLayout(grip, gripPlace);
-        }
-        shade.set(black, t < moving ? before : at);
     }
 
     private static WindowManager.LayoutParams layout(int flags) {
@@ -611,166 +482,7 @@ public final class PipGuard extends AccessibilityService {
         return p;
     }
 
-    private static void put(WindowManager.LayoutParams p, Rect r) {
-        p.x = r.left;
-        p.y = r.top;
-        p.width = r.width();
-        p.height = r.height();
-    }
-
-    /** 小窓を置ける、いちばん下。これより下だと、文字を打つ板が出た時に動かされ、映像が一瞬見える。 */
-    private int floor() {
-        return Math.round(screen().height() * 0.54f);
-    }
-
-    /** 動かした先で、小窓が落ち着く場所。小窓は左右の端に付く。真ん中の下へ落とすと閉じてしまうので、端へ運ぶ。 */
-    private Rect land(int x, int y) {
-        Rect screen = screen();
-        int half = at.width() / 2, gap = dp(8), high = at.height();
-        int toX = at.centerX() + x < screen.centerX() ? half + gap : screen.width() - half - gap;
-        int top = Math.max(dp(40), Math.min(floor() - high, at.top + y));
-        return new Rect(toX - half, top, toX + half, top + high);
-    }
-
-    /** 下にある小窓を動かす。動いている間は、通り道ごと隠す。 */
-    private void moveTo(Rect to) {
-        before = to;
-        int toX = to.centerX(), toY = to.centerY();
-        moving = SystemClock.elapsedRealtime() + 5000; // 着くまで。長くても5秒
-        arrived = 0;
-        changed = 0;
-        follow();
-        Path way = new Path();
-        way.moveTo(at.centerX(), at.centerY());
-        way.lineTo(toX, toY);
-        Path rest = new Path();
-        rest.moveTo(toX, toY);
-        GestureDescription.StrokeDescription go = new GestureDescription.StrokeDescription(way, 0, 300, true);
-        ui.postDelayed(() -> dispatchGesture(new GestureDescription.Builder().addStroke(go).build(), new GestureResultCallback() {
-            @Override
-            public void onCompleted(GestureDescription d) { // 止めてから離す。勢いで飛ばさないため
-                dispatchGesture(new GestureDescription.Builder().addStroke(go.continueStroke(rest, 0, 120, false)).build(), null, null);
-            }
-        }, null), 150); // 覆いが、触れない状態に変わるのを待つ
-    }
-
     private int dp(float v) {
         return Math.round(v * getResources().getDisplayMetrics().density);
-    }
-
-    /** 隠す所を黒く塗り、進み具合を書く。 */
-    private final class Shade extends View {
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final int[] origin = new int[2];
-        private Rect black = new Rect();
-        private Rect card;               // 進み具合を書く所
-        private Rect goal;               // 動かしている間、移る先
-        private long drawn;              // はじめて塗り終えた時刻
-
-        Shade(Context c) {
-            super(c);
-            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        }
-
-        void set(Rect black, Rect card) {
-            if (this.black.equals(black) && java.util.Objects.equals(this.card, card)) return;
-            this.black = new Rect(black);
-            this.card = card == null ? null : new Rect(card);
-            invalidate();
-        }
-
-        void goal(Rect r) {
-            goal = r;
-            invalidate();
-        }
-
-        @Override
-        protected void onDraw(Canvas c) {
-            getLocationOnScreen(origin);
-            c.translate(-origin[0], -origin[1]);
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(Ui.GROUND);
-            c.drawRect(black, paint);
-            if (card != null && !large(card)) write(c);
-            if (goal != null) {
-                paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(dp(3));
-                paint.setColor(Ui.AMBER);
-                c.drawRoundRect(goal.left, goal.top, goal.right, goal.bottom, dp(14), dp(14), paint);
-            }
-            if (drawn == 0 && !black.isEmpty()) getViewTreeObserver().registerFrameCommitCallback(() -> ui.post(() -> {
-                if (drawn == 0) drawn = SystemClock.elapsedRealtime();
-            }));
-        }
-
-        private void write(Canvas c) {
-            float w = card.width(), h = card.height(), u = Math.min(w / 228f, h / 128f), x = card.exactCenterX(), y = card.exactCenterY();
-            paint.setTextAlign(Paint.Align.CENTER);
-            line(c, word, x, y - (part >= 0 ? 34 : 6) * u, 14.5f * u, Color.WHITE, w - 16 * u);
-            if (part >= 0) {
-                line(c, Math.round(part * 100) + "%", x, y + 4 * u, 31 * u, Ui.AMBER, w);
-                float half = Math.min(w / 2 - 18 * u, 90 * u), top = y + 15 * u, r = 3 * u;
-                paint.setColor(Ui.LINE);
-                c.drawRoundRect(x - half, top, x + half, top + 2 * r, r, r, paint);
-                paint.setColor(Ui.AMBER);
-                c.drawRoundRect(x - half, top, x - half + 2 * half * part, top + 2 * r, r, r, paint);
-            }
-            line(c, note, x, y + (part >= 0 ? 42 : 18) * u, 12.5f * u, Ui.SUB, w - 16 * u);
-        }
-
-        private void line(Canvas c, String s, float x, float y, float size, int color, float most) {
-            paint.setTypeface(Typeface.DEFAULT_BOLD);
-            paint.setColor(color);
-            paint.setTextSize(size);
-            float wide = paint.measureText(s);
-            if (wide > most) paint.setTextSize(size * most / wide);
-            c.drawText(s, x, y, paint);
-        }
-    }
-
-    /** 押すと案内を開き、引くと小窓を動かす。 */
-    private final class Grip extends View {
-        private float downX, downY;
-        private boolean moved;
-
-        Grip(Context c) {
-            super(c);
-        }
-
-        @SuppressLint("ClickableViewAccessibility") // performClickは、動かさなかった時に呼ぶ
-        @Override
-        public boolean onTouchEvent(MotionEvent e) {
-            int x = Math.round(e.getRawX() - downX), y = Math.round(e.getRawY() - downY);
-            switch (e.getActionMasked()) {
-                case MotionEvent.ACTION_DOWN:
-                    downX = e.getRawX();
-                    downY = e.getRawY();
-                    moved = false;
-                    break;
-                case MotionEvent.ACTION_MOVE:
-                    moved |= Math.hypot(x, y) > ViewConfiguration.get(getContext()).getScaledTouchSlop();
-                    if (moved && shade != null) {
-                        shade.goal(land(x, y));
-                    }
-                    break;
-                case MotionEvent.ACTION_UP:
-                    if (shade != null) shade.goal(null);
-                    if (moved && !at.isEmpty()) moveTo(land(x, y));
-                    else performClick();
-                    break;
-                case MotionEvent.ACTION_CANCEL:
-                    if (shade != null) shade.goal(null);
-                    break;
-                default:
-            }
-            return true;
-        }
-
-        @Override
-        public boolean performClick() {
-            super.performClick();
-            if (owner != null) owner.pressed();
-            return true;
-        }
     }
 }
