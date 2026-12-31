@@ -5,9 +5,6 @@ import android.content.SharedPreferences;
 
 import jp.otojimaku.core.Band;
 
-import java.security.SecureRandom;
-import java.util.Locale;
-
 /** 端末内だけに保存する設定。 */
 final class Settings {
     static final String[] SIZES = {"小", "中", "大", "特大"};
@@ -46,35 +43,15 @@ final class Settings {
     boolean flag(String key) { return p.getBoolean(key, false); }
     void set(String key) { p.edit().putBoolean(key, true).apply(); }
 
-    /** 補聴器とスピーカーを確かめた結果。 */
-    String soundCheck() { return p.getString("soundCheck", ""); }
-    int heard() { return p.getInt("heard", -1); }
-    void saveSound(int heard, String text) { p.edit().putInt("heard", heard).putString("soundCheck", text).apply(); }
-
     /** 速さを測った結果。 */
     String speed() { return p.getString("speed", ""); }
     void saveSpeed(String text) { p.edit().putString("speed", text).apply(); }
 
-    /** 続けて開く動画アプリ。決めていない時はnull、開かない時は空文字 */
-    String videoApp() { return p.getString("videoApp", null); }
-    void saveVideoApp(String pkg) { p.edit().putString("videoApp", pkg).apply(); }
-
-    /** TV側の合言葉（初回に自動生成）。 */
-    String myCode() {
-        String code = p.getString("myCode8", null);
-        if (code == null) {
-            code = String.format(Locale.ROOT, "%08d", new SecureRandom().nextInt(100000000));
-            p.edit().putString("myCode8", code).apply();
-        }
-        return code;
-    }
+    /** 前に「動画アプリを開く」で選んだアプリ。一覧の先頭に出すためだけに使う */
+    String lastVideo() { return p.getString("lastVideo", ""); }
+    void saveLastVideo(String pkg) { p.edit().putString("lastVideo", pkg).apply(); }
 
     /** 動画アプリの音と再生位置を調べた結果。 */
     String probe() { return p.getString("probe", ""); }
     void saveProbe(String text) { p.edit().putString("probe", text).apply(); }
-
-    /** スマホ側で入力した送信先。 */
-    String tvCode() { return p.getString("tvCode8", ""); }
-    String tvIp() { return p.getString("tvIp", ""); }
-    void saveTv(String code, String ip) { p.edit().putString("tvCode8", code).putString("tvIp", ip).apply(); }
 }

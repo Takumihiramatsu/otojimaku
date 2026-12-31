@@ -1,7 +1,6 @@
 package jp.otojimaku.core;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Before;
@@ -115,45 +114,6 @@ public class CoreTest {
     }
 
     @Test
-    public void soundsSurviveTheTripAndBrokenOnesAreRejected() {
-        step(-25f, "Rain", 0.9f);
-        String msg = Wire.sounds(step(-25f, "Rain", 0.9f));
-        assertEquals("water>rain", Wire.readSounds(msg, dict).get(0).entry.id);
-        assertNull(Wire.readSpeech(msg));
-        assertNull(Wire.readSounds("S|dog,7,0", dict));
-        assertNull(Wire.readSounds("garbage", dict));
-    }
-
-    @Test
-    public void speechSurvivesTheTrip() {
-        SpeechLine l = Wire.readSpeech(Wire.speech(new SpeechLine(42, true, 1, "右|左、どっち？\n")));
-        assertEquals("右|左、どっち？", l.text);
-        assertEquals("B", l.speakerName());
-        assertEquals(42, l.id);
-        assertTrue(l.fin);
-        assertNull(Wire.readSpeech("T|x|1|0|a"));
-        assertNull(Wire.readSpeech("T|1|1|99|a"));
-    }
-
-    @Test
-    public void longestSpeechFitsInOnePacket() throws Exception {
-        char[] c = new char[500];
-        java.util.Arrays.fill(c, '漢');
-        String msg = Wire.speech(new SpeechLine(Long.MAX_VALUE, true, 7, new String(c)));
-        assertTrue(new Seal("12345678").seal(msg).length <= Wire.MAX_PACKET);
-    }
-
-    @Test
-    public void onlyTheSameCodeCanRead() throws Exception {
-        byte[] data = new Seal("12345678").seal("S|rain,1,0");
-        assertEquals("S|rain,1,0", new Seal("12345678").open(data, data.length));
-        assertNull(new Seal("12345679").open(data, data.length));
-        data[20] ^= 1;
-        assertNull(new Seal("12345678").open(data, data.length));
-        assertNull(new Seal("12345678").open(new byte[5], 5));
-    }
-
-    @Test
     public void speechGrowsThenStaysLongEnoughToRead() {
         SpeechScreen s = new SpeechScreen();
         s.update(new SpeechLine(1, false, -1, "おじい"), 0);
@@ -234,6 +194,5 @@ public class CoreTest {
         assertEquals("－消えてもらおう\n－簡単に消せるかな", SpeechFilter.tidy("・消えてもらおう・簡単に消せるかな"));
         assertEquals("それまでだ", SpeechFilter.tidy("・それまでだ"));
         assertEquals("レオナルド・ダ・ヴィンチの絵", SpeechFilter.tidy("レオナルド・ダ・ヴィンチの絵"));
-        assertEquals("－a\n－b", Wire.readSpeech(Wire.speech(new SpeechLine(1, true, -1, "－a\n－b"))).text);
     }
 }

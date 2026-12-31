@@ -51,9 +51,13 @@ if sys.argv[2:] == ['kept']:  # 残した字幕で、12秒の所から見た時
     sys.exit(1 if bad else 0)
 
 # 音の実際の始まり（秒）：試験の音の作り方から決まる
-for word, at in (('ヤンバル／クイナ／出会い', 7.09), ('打ち上げの／成功率', 14.1), ('はぐれた／風で舞い', 26.8), ('看板／なぎ倒', 33.4)):
+# 中断した所では「H2Aは」と「打ち上げの…」に分かれることがあるので、文の頭と続きを別々に見る
+for word, at in (('ヤンバル／クイナ／出会い', 7.09), ('Aは／打ち上げの／成功率', 14.1), ('はぐれた／風で舞い', 26.8), ('看板／なぎ倒', 33.4)):
     got = first(word, rows[:cut], at)
     check(f'「{word}」のズレ', got is not None and abs(got - at) < 0.6, '出ていない' if got is None else f'{got - at:+.2f}秒')
+if sys.argv[2:] == ['cut']:
+    got = first('打ち上げの／成功率', rows[:cut], 14.8)
+    check('つなぎ目の続きのズレ', got is not None and -0.7 - 0.6 < got - 15.2 < 0.6, '出ていない' if got is None else f'{got - 15.2:+.2f}秒')
 talk = [next((s for at, s in rows[:cut] if at and at > 47 and w in s), '') for w in ('早くおじ', '成功率は高い', '男の話', '打ち上げ費用')]
 who = [re.search(r'([A-H]?):[^: ]*' + w, s) for w, s in zip(('早くおじ', '成功率は高い', '男の話', '打ち上げ費用'), talk)]
 who = [m[1] if m else '?' for m in who]

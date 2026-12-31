@@ -1,7 +1,9 @@
 package jp.otojimaku.testplayer;
 
 import android.app.Activity;
+import android.app.PictureInPictureParams;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioTrack;
@@ -12,6 +14,8 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.SystemClock;
 import android.util.Log;
+import android.util.Rational;
+import android.view.View;
 
 import java.io.DataInputStream;
 import java.io.IOException;
@@ -21,6 +25,7 @@ import java.nio.ByteOrder;
 /**
  * 動画アプリの代わりに音を鳴らす。block=true なら、音の受け取りを禁じる。
  * talk=true なら会話の音を流し、再生速度・位置の移動・一時停止ができる（声の高さは変えない）。
+ * full=true なら横向きの全画面。ホームへ出た時は、pip=true なら小窓になり、そうでなければ止まる（実際の動画アプリと同じ）。
  */
 public final class PlayerActivity extends Activity {
     private static final int RATE = 48000;
@@ -37,6 +42,8 @@ public final class PlayerActivity extends Activity {
     private int sent;
     private boolean ended;
     private boolean playing;
+    private boolean pip;
+    private boolean full;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -62,7 +69,8 @@ public final class PlayerActivity extends Activity {
                 throw new IllegalStateException(e);
             }
             track = t.setTransferMode(AudioTrack.MODE_STREAM).setBufferSizeInBytes(RATE).build();
-            session.setMetadata(new MediaMetadata.Builder().putLong(MediaMetadata.METADATA_KEY_DURATION, talk.length * 1000L / RATE).build());
+            session.setMetadata(new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, "試験の作品")
+                    .putLong(MediaMetadata.METADATA_KEY_DURATION, talk.length * 1000L / RATE).build());
             session.setCallback(new MediaSession.Callback() {
                 @Override
                 public void onPlay() {
@@ -110,6 +118,14 @@ public final class PlayerActivity extends Activity {
 
     /** 人の操作の代わり。 */
     private void command(Intent i) {
+        pip = i.getBooleanExtra("pip", pip);
+        full = i.getBooleanExtra("full", full);
+        if (full) {
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+            getWindow().getDecorView().setBackgroundColor(0xFF2B5A7A);
+            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                    | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+        }
         if (i.hasExtra("speed")) speed(i.getFloatExtra("speed", 1));
         if (i.hasExtra("at")) seek(i.getIntExtra("at", 0) * 1000L);
         if (i.hasExtra("play")) play(i.getBooleanExtra("play", true));
@@ -197,6 +213,18 @@ public final class PlayerActivity extends Activity {
             ui.postDelayed(this, 1000);
         }
     };
+
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        if (pip && playing) enterPictureInPictureMode(new PictureInPictureParams.Builder().setAspectRatio(new Rational(16, 9)).build());
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (full && talk != null && playing) play(false);
+    }
 
     @Override
     protected void onDestroy() {

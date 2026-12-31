@@ -25,11 +25,10 @@ jobs:
       - run: |
           mkdir -p testplayer/src/main/assets
           bash chrome/test/make_wav.sh /tmp/e2e.wav && ffmpeg -loglevel error -y -i /tmp/e2e.wav -ac 1 -ar 48000 -f s16le testplayer/src/main/assets/talk.pcm
-      - run: gradle --no-daemon testTvReleaseUnitTest assembleTvRelease assembleSumahoRelease assembleSumahoDebug assembleSumahoDebugAndroidTest :testplayer:assembleDebug
+      - run: gradle --no-daemon testSumahoReleaseUnitTest assembleSumahoRelease assembleSumahoDebug assembleSumahoDebugAndroidTest :testplayer:assembleDebug
       - run: |
           mkdir -p dist testapk
           O=app/build/outputs/apk
-          cp $O/tv/release/app-tv-release.apk dist/otojimaku-tv-light.apk
           cp $O/sumaho/release/app-sumaho-release.apk dist/otojimaku-android.apk
           cp $O/sumaho/debug/app-sumaho-debug.apk testapk/app.apk
           cp $O/androidTest/sumaho/debug/app-sumaho-debug-androidTest.apk testapk/test.apk
@@ -40,14 +39,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: testapk, path: testapk, compression-level: 0, retention-days: 1 }
 
-  tv-test:
+  # AQUOS sense10と同じAndroid 16のスマホで、字幕づくりを通しで動かす
+  film-test:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { name: dist, path: dist }
       - uses: actions/download-artifact@v4
         with: { name: testapk, path: testapk }
       - name: Enable KVM
@@ -56,19 +54,19 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 31
-          target: android-tv
-          arch: x86
-          profile: tv_1080p
-          ram-size: 3072M
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          ram-size: 4096M
           disk-size: 6G
           disable-animations: true
-          script: timeout 1300 bash tools/tv_test.sh
+          script: timeout 2100 bash tools/film_test.sh
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: shots-tv, path: shots, retention-days: 1 }
+        with: { name: shots-film, path: shots, retention-days: 1 }
 
-  # AQUOS sense10と同じAndroid 16のスマホで、許可の案内と帯の設定を確かめる
+  # 許可の案内と、字幕の見た目を確かめる
   phone-test:
     needs: build
     runs-on: ubuntu-latest
@@ -95,46 +93,15 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: shots-phone, path: shots, retention-days: 1 }
 
-  # 利用者のTVと同じAndroid 9
-  tv9-test:
-    needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { name: dist, path: dist }
-      - uses: actions/download-artifact@v4
-        with: { name: testapk, path: testapk }
-      - name: Enable KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
-          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 28
-          target: android-tv
-          arch: x86
-          profile: tv_1080p
-          ram-size: 2048M
-          disk-size: 6G
-          disable-animations: true
-          script: timeout 900 bash tools/tv9_test.sh dist/otojimaku-tv-light.apk
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: shots-tv9, path: shots, retention-days: 1 }
-
   results:
-    needs: [tv-test, tv9-test, phone-test]
+    needs: [film-test, phone-test]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
-        with: { name: shots-tv, path: shots }
+        with: { name: shots-film, path: shots }
       - uses: actions/download-artifact@v4
         with: { name: shots-phone, path: shots/phone }
-      - uses: actions/download-artifact@v4
-        with: { name: shots-tv9, path: shots/tv9 }
       - name: Save results to the test-results branch
         run: |
           cd shots
@@ -170,7 +137,7 @@ jobs:
         with: { name: chrome, path: dist/otojimaku-chrome.zip, compression-level: 0, retention-days: 3 }
 
   release:
-    needs: [tv-test, tv9-test, phone-test, chrome]
+    needs: [film-test, phone-test, chrome]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -179,6 +146,6 @@ jobs:
         with: { name: chrome, path: dist }
       - env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          printf '%s\n' '- **パソコンのChrome・Braveで使う（先に字幕化して、映像にぴったり合わせる）**：otojimaku-chrome.zip' '- **Android TV・Androidスマホで使う**：otojimaku-android.apk（1台で完結。約270MB）' '- TVの空き容量が足りない時だけ：otojimaku-tv-light.apk（約10MB。セリフはスマホで聞き取る）' '' 'TVとスマホを組み合わせる場合は、同じ版をそろえてください。手順は README にあります。' > notes.md
-          gh release create "v1.13.${{ github.run_number }}" dist/otojimaku-chrome.zip dist/otojimaku-tv-light.apk dist/otojimaku-android.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "おとじまく v1.13.${{ github.run_number }}" --notes-file notes.md
+          printf '%s\n' '- **パソコンのChrome・Braveで使う**：otojimaku-chrome.zip' '- **Androidスマホで使う**：otojimaku-android.apk（Android 10以上。約270MB）' '' 'Android TV版は、v1.13.44 で終わりました。TVで見る時は、パソコンをHDMIでつなぎます。' > notes.md
+          gh release create "v1.14.${{ github.run_number }}" dist/otojimaku-chrome.zip dist/otojimaku-android.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "おとじまく v1.14.${{ github.run_number }}" --notes-file notes.md

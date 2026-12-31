@@ -1,7 +1,6 @@
 package jp.otojimaku.app;
 
 import android.annotation.SuppressLint;
-import android.annotation.TargetApi;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioPlaybackCaptureConfiguration;
@@ -14,7 +13,6 @@ import jp.otojimaku.core.Downsample;
  * 動画アプリが鳴らしている音を、マイクを通さず直接受け取る。録音はせず、その場で使って捨てる。
  * 相手のアプリが禁じている場合は無音になる（その制限は回避しない）。
  */
-@TargetApi(29)
 final class DirectInput implements AutoCloseable {
     static final int BLOCK = 1600;                 // 0.1秒（16kHz）
     private static final int FRAMES = BLOCK * 3;   // 48kHz

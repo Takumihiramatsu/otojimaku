@@ -12,7 +12,6 @@ import android.content.res.Configuration;
 import android.media.AudioManager;
 import android.media.projection.MediaProjection;
 import android.media.projection.MediaProjectionManager;
-import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
@@ -21,35 +20,25 @@ import android.os.PowerManager;
 import android.os.SystemClock;
 
 import java.io.IOException;
-import java.net.DatagramPacket;
-import java.net.DatagramSocket;
-import java.net.InetAddress;
-import java.net.InetSocketAddress;
-import java.net.SocketException;
-import java.security.GeneralSecurityException;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 import jp.otojimaku.core.Caption;
-import jp.otojimaku.core.Seal;
 import jp.otojimaku.core.SoundDictionary;
 import jp.otojimaku.core.SoundPicker;
 import jp.otojimaku.core.SpeechLine;
 import jp.otojimaku.core.SpeechScreen;
-import jp.otojimaku.core.Wire;
 
-/** 字幕の表示・聞き取り・送受信を、他のアプリの利用中も続ける。 */
+/** 字幕の表示と聞き取りを、他のアプリの利用中も続ける。 */
 public final class CaptionService extends Service {
     static final String MODE = "mode";
     static final String SPEECH = "speech";
     static final int HERE = 1;    // この端末で聞き、この画面に出す
-    static final int RECEIVE = 2; // スマホから受け取り、この画面に出す
-    static final int SEND = 3;    // この端末で聞き、TVへ送る
     static final int DEMO = 4;    // 表示の確認
     static final int DIRECT = 5;  // 動画アプリの音を直接受け取り、聞きながら出す
     static final int PREPARE = 6; // 動画アプリの音を直接受け取り、先に字幕を作ってから出す
     static final int WATCH = 7;   // 前に残した字幕を、動画アプリの音に合わせて出す
+    static final int RESUME = 8;  // 音の受け取りが切れた後、許可をもらい直して続ける
     static final String FILE = "file";
     static final String CODE = "code";
     static final String DATA = "data";
@@ -57,12 +46,16 @@ public final class CaptionService extends Service {
     static volatile String status = "停止中";
     /** 動いている方法。止まっていれば0 */
     static volatile int mode;
+    /** 「おとじまく」の画面が開いているか */
+    static volatile boolean inside;
+    /** 画面の共有を止めた時などに音の受け取りが切れ、続けるには許可がもう一度要る */
+    static volatile boolean cut;
     private final android.content.SharedPreferences.OnSharedPreferenceChangeListener looks = (p, key) -> {
         if ("size".equals(key) || "place".equals(key)) rebuild();
     };
 
     private static final int NOTE_ID = 1;
-    private static final long NET_TIMEOUT_MS = 2500;
+    private static final int DONE_ID = 3;
     private static final long TICK_MS = 300;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -73,12 +66,34 @@ public final class CaptionService extends Service {
     private SoundEngine engine;
     private SpeechEngine speechEngine;
     private volatile String speechState = "";
-    private DatagramSocket socket;
     private MediaProjection projection;
     private Prepare prepare;
-    private Cover cover;
+    private Panel cover;         // 早送りの映像を隠す、全面の黒い画面
+    private Panel card;          // 丸いボタンを押した時の案内
+    private Bubble bubble;
+    private Step step;           // 字幕づくりの今の様子。作っていない時はnull
+    private boolean made;        // 字幕ができて、まだ見始めていない
+    private boolean away;        // 利用者が、ほかのアプリを使っている。黒い画面を出さない
+    private boolean left;        // 動画の全画面から離れた
+    private boolean full = true; // 前に出ているアプリが、全画面で動いているか
+    private boolean wasFull;
+    private boolean indoors;     // 「おとじまく」の画面が開いている
+    private String noted = "";
+
+    private static final class Step {
+        final String title;
+        final String detail;
+        final float part;
+        final boolean resting;
+
+        Step(String title, String detail, float part, boolean resting) {
+            this.title = title;
+            this.detail = detail;
+            this.part = part;
+            this.resting = resting;
+        }
+    }
     private String banner = "";
-    private WifiManager.MulticastLock multicast;
     private PowerManager.WakeLock wake;
     /** 開始し直した後に、古いスレッドの結果が表示されるのを防ぐ番号。 */
     private volatile int session;
@@ -110,6 +125,10 @@ public final class CaptionService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && intent.getIntExtra(MODE, 0) == RESUME) {
+            again(intent);
+            return START_NOT_STICKY;
+        }
         mode = intent == null ? 0 : intent.getIntExtra(MODE, 0);
         if (mode == 0) {
             stopSelf();
@@ -117,14 +136,12 @@ public final class CaptionService extends Service {
         }
         stopWork();
         boolean speech = SpeechCore.AVAILABLE && intent.getBooleanExtra(SPEECH, false);
-        boolean mic = mode == HERE || mode == SEND;
+        boolean mic = mode == HERE;
         boolean direct = mode == DIRECT || mode == PREPARE || mode == WATCH;
         foreground(direct ? 2 : mic ? 1 : 0);
         final int id = session;
-        if (mode != SEND) {
-            overlay = new Overlay(this, settings);
-            tick(id);
-        }
+        overlay = new Overlay(this, settings, this::front);
+        tick(id);
         if (direct && !project(intent, id)) return START_NOT_STICKY;
         if (mic || direct) {
             wake = ((PowerManager) getSystemService(Context.POWER_SERVICE))
@@ -141,14 +158,6 @@ public final class CaptionService extends Service {
             }), 4000);
             startEngines(id, c -> onUi(id, () -> showSounds(c)),
                     speech ? l -> onUi(id, () -> showSpeech(l)) : null);
-        } else if (mode == RECEIVE) {
-            String code = settings.myCode();
-            status = "スマホからの受信待ち　合言葉 " + code.substring(0, 4) + " " + code.substring(4);
-            overlay.state("スマホからの受信を待っています");
-            startReceiver(id);
-        } else if (mode == SEND) {
-            status = "聞き取りを開始しています";
-            startSender(id, speech);
         } else {
             status = "表示テスト中";
             demo(id, 0);
@@ -159,25 +168,63 @@ public final class CaptionService extends Service {
     /** 動画アプリの音を受け取る許可を使う。 */
     private boolean project(Intent intent, int id) {
         try {
-            projection = getSystemService(MediaProjectionManager.class)
+            final MediaProjection now = projection = getSystemService(MediaProjectionManager.class)
                     .getMediaProjection(intent.getIntExtra(CODE, 0), intent.getParcelableExtra(DATA));
             projection.registerCallback(new MediaProjection.Callback() {
                 @Override
                 public void onStop() {
-                    onUi(id, () -> trouble("音の受け取りが終わりました。続ける時は、もう一度始めてください"));
+                    onUi(id, () -> lost(now));
                 }
             }, ui);
             return true;
         } catch (RuntimeException e) {
-            trouble("音を受け取る許可を使えませんでした: " + e.getMessage());
+            if (cut) say("音を受け取る許可を使えませんでした。もう一度お試しください", 8000);
+            else trouble("音を受け取る許可を使えませんでした: " + e.getMessage());
             return false;
         }
     }
 
+    /** 音の受け取りが切れた。利用者が「共有を停止」を押した時や、機種によっては画面をロックした時。作った字幕は残して、続きを待つ。 */
+    private void lost(MediaProjection which) {
+        if (which != projection) return;
+        projection = null;
+        if (prepare == null) {
+            trouble("音の受け取りが止まりました。もう一度始めてください");
+            return;
+        }
+        cut = true;
+        prepare.cut();
+        android.util.Log.i("Otojimaku", "音の受け取りが切れた");
+        status = prepare.watching() ? "音の受け取りが止まったため、字幕を止めています" : "音の受け取りが止まったため、字幕づくりを中断しています";
+        if (step == null) step = new Step(status, "", -1, true);
+        else step = new Step(status, step.detail, step.part, true);
+        paint();
+    }
+
+    /** 許可をもらい直して、続きから始める。 */
+    private void again(Intent intent) {
+        if (prepare == null) {
+            if (mode == 0) stopSelf();
+            return;
+        }
+        foreground(2);
+        final int id = session;
+        if (!project(intent, id)) return;
+        cut = false;
+        prepare.resume(projection);
+        if (prepare.watching()) {
+            step = null;
+            say("動画を再生すると、字幕が続きから出ます", 8000);
+        } else {
+            status = "字幕づくりを続けられます。動画アプリで再生してください";
+            step = new Step("字幕づくりを中断しています", "動画アプリで再生すると、続きから作ります", step == null ? -1 : step.part, true);
+        }
+        paint();
+    }
+
     /** 続けられなくなった時：理由を20秒見せて終わる。 */
     private void trouble(String message) {
-        if (cover != null) cover.remove();
-        cover = null;
+        closeAll();
         if (prepare != null) prepare.stop();
         prepare = null;
         status = message;
@@ -199,35 +246,36 @@ public final class CaptionService extends Service {
             }
 
             @Override
-            public void cover(String title, String detail, float part) {
+            public void progress(String title, String detail, float part, boolean resting) {
                 onUi(id, () -> {
-                    if (prepare == null) return;
-                    if (cover == null) cover = new Cover(CaptionService.this, new Cover.Listener() {
-                        @Override
-                        public void finish() {
-                            prepare.finish();
-                        }
-
-                        @Override
-                        public void peek() {
-                            prepare.peek();
-                        }
-
-                        @Override
-                        public void cancel() {
-                            stopSelf();
-                        }
-                    });
-                    cover.show(title, detail, part);
+                    if (prepare == null || cut) return;
+                    boolean stopped = resting && (step == null || !step.resting);
+                    step = new Step(title, detail, part, resting);
                     status = title;
+                    if (away && left && video() && !resting) away(false); // 動画の全画面に戻って再生した
+                    paint();
+                    if (stopped) say("字幕づくりを中断しました。動画アプリで再生すると、続きから作ります", 6000);
                 });
             }
 
             @Override
             public void uncover() {
                 onUi(id, () -> {
-                    if (cover != null) cover.remove();
-                    cover = null;
+                    step = null;
+                    paint();
+                });
+            }
+
+            @Override
+            public void ready(String text) {
+                onUi(id, () -> {
+                    boolean elsewhere = away || !video() && wasFull;
+                    step = null;
+                    away(false);
+                    made = elsewhere;
+                    paint();
+                    if (elsewhere) finished();
+                    banner(text);
                 });
             }
 
@@ -236,6 +284,10 @@ public final class CaptionService extends Service {
                 if (overlay == null) return;
                 overlay.showSpeech(speech);
                 overlay.showSounds(sounds);
+                if (made && !speech.isEmpty()) { // 見始めた
+                    made = false;
+                    paint();
+                }
             }
 
             @Override
@@ -247,9 +299,194 @@ public final class CaptionService extends Service {
         draw(id);
     }
 
+    /** 今の様子に合わせて、黒い画面・丸いボタン・通知を出し分ける。 */
+    private void paint() {
+        boolean hide = step != null && !step.resting && !away && !indoors;
+        if (hide) {
+            if (cover == null) cover = new Panel(this, true, elsewhere(), coverChoices(), null);
+            cover.show(step.title, step.detail, step.part);
+        } else if (cover != null) {
+            cover.remove();
+            cover = null;
+        }
+        boolean round = !hide && !indoors && (step != null || made || cut); // 「おとじまく」の画面には、同じことが書いてある
+        if (round) {
+            if (bubble == null) bubble = new Bubble(this, this::openCard);
+            boolean rest = step != null && step.resting;
+            bubble.show(made ? "完成" : rest ? "中断中" : "作成中", made ? 1 : step == null ? -1 : step.part, made ? Ui.GOOD : rest ? 0xFFFF9F6B : Ui.AMBER, !rest && !made);
+        } else if (bubble != null) {
+            bubble.remove();
+            bubble = null;
+        }
+        if (card != null) {
+            if (round) fillCard();
+            else closeCard();
+        }
+        note();
+    }
+
+    private String elsewhere() {
+        String how = "jp.unext.mediaplayer".equals(prepare == null ? "" : prepare.app())
+                ? "U-NEXTの「アプリ設定」→「プレーヤー設定」で、ピクチャーインピクチャーをオンにしておくと" : "動画アプリが小窓（ピクチャーインピクチャー）に対応していれば";
+        return "LINEやメールを使えます。" + how + "、作りながら使えます。小窓にならない時は中断し、戻って再生すると続きから作ります。";
+    }
+
+    private List<Panel.Choice> coverChoices() {
+        List<Panel.Choice> l = new ArrayList<>();
+        l.add(new Panel.Choice("ほかのアプリを使う", "", this::leave));
+        l.add(new Panel.Choice("ここまでで見る", "", () -> prepare.finish()));
+        l.add(new Panel.Choice("動画の画面を20秒見せる（再生速度を変える時）", "", () -> prepare.peek()));
+        l.add(new Panel.Choice("やめる", "もう一度押すと、作った字幕を消して終わります", this::stopSelf));
+        return l;
+    }
+
+    /** 黒い画面を外して、ホーム画面へ出る。動画が小窓になれば、そのまま作り続ける。 */
+    private void leave() {
+        away(true);
+        paint();
+        try {
+            startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (RuntimeException e) {
+            android.util.Log.w("Otojimaku", "ホーム画面", e);
+        }
+        tellAway();
+    }
+
+    private void tellAway() {
+        final int id = session;
+        ui.postDelayed(() -> onUi(id, () -> {
+            if (away && step != null && !step.resting) say("小窓のまま、字幕を作り続けています。小窓は画面の端へ寄せられます", 7000);
+        }), 4000);
+    }
+
+    private void away(boolean on) {
+        away = on;
+        left = on && !video();
+        if (prepare != null) prepare.aside(on);
+    }
+
+    /** 動画の画面が前に出ているとみなせるか。止めた時に時計の帯が出る動画アプリもあるので、横向きの間も動画とみなす。 */
+    private boolean video() {
+        return full || getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
+    }
+
+    /** 前に出ているアプリが、全画面かどうかが変わった。動画の全画面から離れたら、ほかのアプリを使えるようにする。 */
+    private void front(boolean on) {
+        full = on;
+        ui.removeCallbacks(settle);
+        ui.postDelayed(settle, 700);
+    }
+
+    private final Runnable settle = () -> {
+        if (prepare == null) return;
+        if (video()) {
+            wasFull = true;
+        } else {
+            if (away) left = true;
+            else if (wasFull && cover != null && !prepare.holding()) {
+                away(true);
+                paint();
+                tellAway();
+            }
+        }
+        prepare.front(video() || !wasFull); // ほかのアプリの上に、止めた場面の字幕を残さない
+    };
+
+    /** 丸いボタンを押した時の案内。 */
+    private void openCard() {
+        if (card != null) return;
+        List<Panel.Choice> l = new ArrayList<>();
+        if (cut) l.add(new Panel.Choice("続ける（もう一度許可する）", "", () -> {
+            closeCard();
+            startActivity(new Intent(this, MainActivity.class).putExtra(MainActivity.AGAIN, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        }));
+        else if (step != null && !step.resting && video()) l.add(new Panel.Choice("映像を隠して続ける", "", () -> {
+            closeCard();
+            away(false);
+            paint();
+        }));
+        else if (made || step != null && step.resting) {
+            Intent video = prepare == null || prepare.app().isEmpty() ? null : getPackageManager().getLaunchIntentForPackage(prepare.app());
+            if (video != null) l.add(new Panel.Choice("動画アプリを開く", "", () -> {
+                closeCard();
+                startActivity(video.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            }));
+        }
+        l.add(new Panel.Choice(step != null && !step.resting && !cut ? "閉じて、ほかのアプリを使う" : "閉じる", "", this::closeCard));
+        if (step != null && !cut) l.add(new Panel.Choice("ここまでで見る", "", () -> {
+            closeCard();
+            prepare.finish();
+        }));
+        l.add(new Panel.Choice(made ? "字幕を消して終わる" : "やめる", "もう一度押すと、作った字幕を消して終わります", this::stopSelf));
+        card = new Panel(this, false, "", l, this::closeCard);
+        shownCard = cardKind();
+        fillCard();
+    }
+
+    private int shownCard;
+
+    private int cardKind() {
+        return cut ? 1 : made ? 2 : step != null && step.resting ? 3 : 4;
+    }
+
+    private void fillCard() {
+        if (shownCard != cardKind()) { // 出しているボタンが、今の様子と合わなくなった
+            closeCard();
+            return;
+        }
+        if (cut) card.show(status, "画面の共有を止めると、音の受け取りも止まります。作った字幕は残っています", step == null ? -1 : step.part);
+        else if (made) card.show("字幕ができました", "動画アプリで最初から再生すると、映像に合わせて出ます", 1);
+        else if (step.resting) card.show(step.title, step.detail, step.part);
+        else card.show(step.title, step.detail + "\n早送りの音を消しているので、ほかのアプリの音も出ません", step.part);
+    }
+
+    private void closeCard() {
+        if (card != null) card.remove();
+        card = null;
+    }
+
+    private void closeAll() {
+        closeCard();
+        if (cover != null) cover.remove();
+        cover = null;
+        if (bubble != null) bubble.remove();
+        bubble = null;
+        step = null;
+        made = away = left = wasFull = cut = false;
+        noted = "";
+    }
+
+    /** 短いお知らせを、しばらく出す。 */
+    private void say(String text, long ms) {
+        if (overlay == null) return;
+        overlay.state(text);
+        final int id = session;
+        ui.postDelayed(() -> onUi(id, () -> overlay.clear(text)), ms);
+    }
+
+    /** ほかのアプリを使っている間に字幕ができたことを、振動と通知で知らせる。 */
+    private void finished() {
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        NotificationChannel c = new NotificationChannel("done", "字幕ができた時", NotificationManager.IMPORTANCE_HIGH);
+        c.enableVibration(true);
+        nm.createNotificationChannel(c);
+        nm.notify(DONE_ID, new Notification.Builder(this, "done").setSmallIcon(android.R.drawable.ic_btn_speak_now)
+                .setContentTitle("字幕ができました").setContentText("動画アプリで最初から再生すると、映像に合わせて出ます")
+                .setContentIntent(openMain()).setAutoCancel(true).build());
+    }
+
+    private PendingIntent openMain() {
+        return PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+    }
+
     /** 先に作った字幕を、映像に合わせて出す。 */
     private void draw(int id) {
         if (id != session || prepare == null) return;
+        overlay.quiet(inside);
+        if (indoors != inside) {
+            indoors = inside;
+            paint();
+        }
         prepare.draw();
         ui.postDelayed(() -> draw(id), 50);
     }
@@ -310,104 +547,6 @@ public final class CaptionService extends Service {
         return "■■■■■".substring(0, n) + "□□□□□".substring(n) + (n == 0 ? "（音が入っていません）" : "");
     }
 
-    private void startSender(int id, boolean speech) {
-        final String code = settings.tvCode();
-        final String ip = settings.tvIp();
-        try {
-            socket = new DatagramSocket();
-            socket.setBroadcast(true);
-        } catch (SocketException e) {
-            status = "送信を開始できません: " + e.getMessage();
-            return;
-        }
-        final DatagramSocket out = socket;
-        new Thread(() -> {
-            try {
-                final Seal seal = new Seal(code);
-                final InetAddress to = InetAddress.getByName(ip.isEmpty() ? "255.255.255.255" : ip);
-                ui.post(() -> {
-                    if (id != session) return;
-                    startEngines(id, c -> send(id, out, to, seal, Wire.sounds(c), 1),
-                            // 確定したセリフは、通信の取りこぼしに備えて2回送る（TV側は1回だけ表示する）
-                            speech ? l -> send(id, out, to, seal, Wire.speech(l), l.fin ? 2 : 1) : null);
-                });
-            } catch (GeneralSecurityException | IOException e) {
-                if (id == session) status = "送信を開始できません: " + e.getMessage();
-            }
-        }, "Sender").start();
-    }
-
-    private void send(int id, DatagramSocket out, InetAddress to, Seal seal, String text, int times) {
-        try {
-            for (int i = 0; i < times; i++) {
-                byte[] data = seal.seal(text);
-                out.send(new DatagramPacket(data, data.length, to, Wire.PORT));
-            }
-        } catch (GeneralSecurityException | IOException e) {
-            if (id == session) status = "TVに送れません。同じWi-Fiにつながっているか確認してください。";
-        }
-    }
-
-    private void startReceiver(int id) {
-        final String code = settings.myCode();
-        WifiManager wifi = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
-        if (wifi != null) {
-            multicast = wifi.createMulticastLock("otojimaku");
-            multicast.acquire();
-        }
-        try {
-            socket = new DatagramSocket(null);
-            socket.setReuseAddress(true);
-            socket.bind(new InetSocketAddress(Wire.PORT));
-        } catch (SocketException e) {
-            status = "受信を開始できません: " + e.getMessage();
-            overlay.state(status);
-            return;
-        }
-        final DatagramSocket in = socket;
-        final Runnable clear = () -> {
-            if (id == session && overlay != null) overlay.showSounds(Collections.emptyList());
-        };
-        new Thread(() -> {
-            final Seal seal;
-            try {
-                seal = new Seal(code);
-            } catch (GeneralSecurityException e) {
-                if (id == session) status = "受信を開始できません: " + e.getMessage();
-                return;
-            }
-            byte[] buf = new byte[Wire.MAX_PACKET];
-            while (!in.isClosed()) {
-                DatagramPacket p = new DatagramPacket(buf, buf.length);
-                try {
-                    in.receive(p);
-                } catch (IOException e) {
-                    break;
-                }
-                String msg = seal.open(p.getData(), p.getLength());
-                if (msg == null) {
-                    if (id == session && status.startsWith("スマホからの受信待ち") && !status.endsWith("います")) {
-                        status += "　※合言葉が違うスマホから届いています";
-                    }
-                    continue;
-                }
-                final List<Caption> captions = Wire.readSounds(msg, dict);
-                final SpeechLine line = Wire.readSpeech(msg);
-                onUi(id, () -> {
-                    status = "スマホから受信中";
-                    overlay.state("");
-                    if (line != null) showSpeech(line);
-                    if (captions != null) {
-                        showSounds(captions);
-                        // 通信が途切れた時に、古い字幕を残さない
-                        ui.removeCallbacks(clear);
-                        ui.postDelayed(clear, NET_TIMEOUT_MS);
-                    }
-                });
-            }
-        }, "Receiver").start();
-    }
-
     private void showSounds(List<Caption> captions) {
         boolean talking = !speechScreen.visible(SystemClock.elapsedRealtime()).isEmpty();
         if (overlay != null) overlay.showSounds(SoundPicker.forScreen(captions, talking));
@@ -422,6 +561,7 @@ public final class CaptionService extends Service {
     /** 読み終わる時間が過ぎたセリフを消す。 */
     private void tick(int id) {
         if (id != session || overlay == null || prepare != null) return;
+        overlay.quiet(inside);
         overlay.showSpeech(speechScreen.visible(SystemClock.elapsedRealtime()));
         ui.postDelayed(() -> tick(id), TICK_MS);
     }
@@ -438,7 +578,12 @@ public final class CaptionService extends Service {
             stopSelf();
             return;
         }
-        overlay.showSounds(Wire.readSounds("S|" + sounds[step], dict));
+        List<Caption> tops = new ArrayList<>();
+        for (String one : sounds[step].split(";")) {
+            String[] f = one.split(",");
+            tops.add(new Caption(dict.get(f[0]), Integer.parseInt(f[1]), Integer.parseInt(f[2])));
+        }
+        overlay.showSounds(tops);
         showSpeech(speech[step]);
         ui.postDelayed(() -> demo(id, step + 1), 3000);
     }
@@ -447,6 +592,7 @@ public final class CaptionService extends Service {
     public void onConfigurationChanged(Configuration c) {
         super.onConfigurationChanged(c);
         rebuild(); // スマホの縦横が変わったら、画面の幅に合わせて作り直す
+        front(full);
     }
 
     /** 画面の幅や、文字の大きさ・場所に合わせて作り直す。出ている字幕はそのまま残す。 */
@@ -454,8 +600,15 @@ public final class CaptionService extends Service {
         if (overlay == null) return;
         Overlay old = overlay;
         old.remove();
-        overlay = new Overlay(this, settings);
+        overlay = new Overlay(this, settings, this::front);
         overlay.copy(old);
+        if (prepare == null) return;
+        closeCard();
+        if (cover != null) cover.remove();
+        cover = null;
+        if (bubble != null) bubble.remove();
+        bubble = null;
+        paint();
     }
 
     private void onUi(int id, Runnable r) {
@@ -464,20 +617,31 @@ public final class CaptionService extends Service {
         });
     }
 
+    private Notification running() {
+        Notification.Builder b = new Notification.Builder(this, "run")
+                .setContentTitle(step == null ? "おとじまく 動作中" : step.title)
+                .setContentText(step == null ? "押すと操作の画面が開きます。音声は保存していません" : step.detail)
+                .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+                .setContentIntent(openMain())
+                .setOnlyAlertOnce(true)
+                .setOngoing(true);
+        if (step != null && step.part >= 0) b.setProgress(100, Math.round(step.part * 100), false);
+        return b.addAction(new Notification.Action.Builder(null, "停止する", PendingIntent.getService(this, 1,
+                new Intent(this, CaptionService.class).putExtra(MODE, 0), PendingIntent.FLAG_IMMUTABLE)).build()).build();
+    }
+
+    /** 通知の中身を、進み具合に合わせる。 */
+    private void note() {
+        String now = step == null ? "" : step.title + step.resting;
+        if (now.equals(noted)) return;
+        noted = now;
+        getSystemService(NotificationManager.class).notify(NOTE_ID, running());
+    }
+
     /** @param kind 0=表示だけ 1=マイク 2=動画アプリの音 */
     private void foreground(int kind) {
-        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-        nm.createNotificationChannel(new NotificationChannel("run", "動作中", NotificationManager.IMPORTANCE_LOW));
-        Notification n = new Notification.Builder(this, "run")
-                .setContentTitle("おとじまく 動作中")
-                .setContentText("押すと操作の画面が開きます。音声は保存していません")
-                .addAction(new Notification.Action.Builder(null, "停止する", PendingIntent.getService(this, 1,
-                        new Intent(this, CaptionService.class).putExtra(MODE, 0), PendingIntent.FLAG_IMMUTABLE)).build())
-                .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-                .setContentIntent(PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class),
-                        PendingIntent.FLAG_IMMUTABLE))
-                .setOngoing(true)
-                .build();
+        getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("run", "動作中", NotificationManager.IMPORTANCE_LOW));
+        Notification n = running();
         if (Build.VERSION.SDK_INT >= 34) {
             startForeground(NOTE_ID, n, kind == 2 ? ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
                     : kind == 1 ? ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE : ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
@@ -501,15 +665,10 @@ public final class CaptionService extends Service {
         speechScreen = new SpeechScreen();
         if (prepare != null) prepare.stop();
         prepare = null;
-        if (cover != null) cover.remove();
-        cover = null;
+        closeAll();
         banner = "";
         if (projection != null) projection.stop();
         projection = null;
-        if (socket != null) socket.close();
-        socket = null;
-        if (multicast != null && multicast.isHeld()) multicast.release();
-        multicast = null;
         if (wake != null && wake.isHeld()) wake.release();
         wake = null;
         if (overlay != null) overlay.remove();

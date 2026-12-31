@@ -6,13 +6,13 @@ android {
     defaultConfig {
         applicationId 'jp.otojimaku.app'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
-        minSdk 26
+        minSdk 29
         targetSdk 34
         versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int)
-        versionName "1.13.${System.getenv('GITHUB_RUN_NUMBER') ?: '0'}"
+        versionName "1.14.${System.getenv('GITHUB_RUN_NUMBER') ?: '0'}"
     }
     signingConfigs {
-        // 個人のTVに入れるための固定鍵。上書き更新できるように毎回同じ鍵で署名する。
+        // 個人の端末に入れるための固定鍵。上書き更新できるように毎回同じ鍵で署名する。
         sideload {
             storeFile file('sideload.keystore')
             storePassword 'otojimaku'
@@ -29,8 +29,7 @@ android {
     }
     flavorDimensions = ['device']
     productFlavors {
-        tv { dimension 'device' }          // 軽量版：効果音の認識と表示だけ
-        sumaho { dimension 'device' }      // 標準版（TV・スマホ共通）：日本語セリフの認識モデル入り
+        sumaho { dimension 'device' }      // 日本語セリフの認識モデル入り
     }
     packaging {
         jniLibs {

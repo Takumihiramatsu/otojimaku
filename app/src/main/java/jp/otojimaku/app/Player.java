@@ -1,23 +1,21 @@
 package jp.otojimaku.app;
 
-import android.annotation.TargetApi;
 import android.content.ComponentName;
 import android.content.Context;
 import android.media.MediaMetadata;
 import android.media.session.MediaController;
 import android.media.session.MediaSessionManager;
 import android.media.session.PlaybackState;
-import android.os.Build;
 import android.os.SystemClock;
 
 import java.util.Collections;
 import java.util.List;
 
 /** 動画アプリの再生位置・速さを読み、許される範囲で操作する。「通知へのアクセス」が許可されている時だけ使える。 */
-@TargetApi(29)
 final class Player {
     private final Context context;
     private MediaController controller;
+    private String only = "";     // このアプリだけを見る。空なら、再生中のアプリを探す
     private long rawAt = -1;      // 最後に知らされた位置と、その時刻
     private long rawTime;
     private long playingSince = -1;
@@ -40,6 +38,7 @@ final class Player {
         MediaController found = null;
         for (MediaController c : all) {
             if (c.getPackageName().equals(context.getPackageName()) || c.getPlaybackState() == null) continue;
+            if (!only.isEmpty() && !only.equals(c.getPackageName())) continue;
             boolean same = controller != null && c.getSessionToken().equals(controller.getSessionToken());
             boolean playing = c.getPlaybackState().getState() == PlaybackState.STATE_PLAYING;
             if (playing || same && found == null) found = c;
@@ -87,6 +86,25 @@ final class Player {
     synchronized boolean playing() {
         PlaybackState s = state();
         return s != null && s.getState() == PlaybackState.STATE_PLAYING;
+    }
+
+    /** 読み込みや移動の途中か。 */
+    synchronized boolean loading() {
+        PlaybackState s = state();
+        if (s == null) return false;
+        int n = s.getState();
+        return n == PlaybackState.STATE_BUFFERING || n == PlaybackState.STATE_CONNECTING
+                || n == PlaybackState.STATE_FAST_FORWARDING || n == PlaybackState.STATE_REWINDING;
+    }
+
+    /** 今のアプリだけを見る。途中でほかのアプリが音を鳴らしても、取り違えない。 */
+    synchronized void keep() {
+        if (controller != null && only.isEmpty()) only = controller.getPackageName();
+    }
+
+    /** 動画アプリの名前（パッケージ名）。分からなければ空文字 */
+    synchronized String app() {
+        return !only.isEmpty() ? only : controller == null ? "" : controller.getPackageName();
     }
 
     /** 再生速度。分からなければ0 */
@@ -156,7 +174,7 @@ final class Player {
 
     /** @return 操作できたらtrue */
     synchronized boolean setSpeed(float speed) {
-        if (Build.VERSION.SDK_INT < 29 || !can(PlaybackState.ACTION_SET_PLAYBACK_SPEED)) return false;
+        if (!can(PlaybackState.ACTION_SET_PLAYBACK_SPEED)) return false;
         controller.getTransportControls().setPlaybackSpeed(speed);
         return true;
     }

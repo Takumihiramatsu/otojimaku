@@ -59,7 +59,7 @@ tap 設定; shot 20_tune; tap '＋ 遅く'; tap '＋ 遅く'; see '0.2秒 遅く
 tap 字幕の見た目; shot 21_look
 tap 白; shot 22_white; tap 紺; tap '− 濃く'; tap '− 濃く'; tap '− 濃く'; tap '− 濃く'; see '20%'; tap 大; tap 右上; shot 23_navy
 tap 黒; for i in 1 2 3; do tap '＋ 薄く'; done; see '50%'; tap 中; tap 左上; back
-home; tap 準備と確認; tap 補聴器とスピーカー; shot 24_sound; back
+home; tap 準備と確認
 tap '1　字幕を動画に重ねる'; sleep 4; shot 24_demo_app
 adb shell am start -W -a android.settings.SETTINGS; sleep 3; shot 25_demo_light
 adb logcat -d > shots/logcat.txt; ! grep -E "FATAL EXCEPTION|開始できませんでした" shots/logcat.txt

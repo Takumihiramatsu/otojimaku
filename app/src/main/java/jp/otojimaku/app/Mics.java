@@ -4,7 +4,7 @@ import android.content.Context;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
 
-/** 使えるマイクを調べる。TVではUSBマイクを優先する。 */
+/** 使えるマイクを調べる。USBマイクがあれば優先する。 */
 final class Mics {
     private Mics() {}
 

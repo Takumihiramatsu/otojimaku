@@ -1,6 +1,5 @@
 package jp.otojimaku.app;
 
-import android.annotation.TargetApi;
 import android.content.Context;
 import android.media.AudioManager;
 import android.media.projection.MediaProjection;
@@ -14,7 +13,9 @@ import java.util.Locale;
 import java.util.concurrent.LinkedBlockingQueue;
 
 import jp.otojimaku.core.Caption;
+import jp.otojimaku.core.Clock;
 import jp.otojimaku.core.Follower;
+import jp.otojimaku.core.Interruption;
 import jp.otojimaku.core.Kept;
 import jp.otojimaku.core.Script;
 import jp.otojimaku.core.SoundDictionary;
@@ -24,16 +25,19 @@ import jp.otojimaku.core.Stretch;
 
 /**
  * 作品を早送りで1回流して先に字幕を作り、できあがったら、流れている音と照らし合わせて映像に合わせて出す。
+ * 途中で動画を止めたら中断し、また再生したら、続きから作る。
  * 音は使ったらすぐ捨てる。字幕は、停止すると消える。「この端末に残す」を選んだ時だけ、文字と時刻を残す。
  */
-@TargetApi(29)
 final class Prepare {
     interface Listener {
         /** 画面の上に出すお知らせ。空文字なら消す。 */
         void banner(String text);
-        /** 映像を隠して、進み具合を出す。partは0〜1、分からなければ-1 */
-        void cover(String title, String detail, float part);
+        /** 進み具合。partは0〜1、分からなければ-1。restingは、動画が止まっていて中断している時 */
+        void progress(String title, String detail, float part, boolean resting);
+        /** 映像を隠すのをやめる。 */
         void uncover();
+        /** 字幕ができた。 */
+        void ready(String text);
         void show(List<SpeechLine> speech, List<Caption> sounds);
         void failed(String message);
     }
@@ -63,7 +67,9 @@ final class Prepare {
     private static final Piece END = new Piece(null, 0, null, 1);
 
     private final Context context;
-    private final MediaProjection projection;
+    private volatile MediaProjection projection;
+    private volatile int turn;    // 音を受け取り直した回数。古いスレッドを終わらせるため
+    private Thread listening;
     private final SoundDictionary dict;
     private final Settings settings;
     private final Listener listener;
@@ -77,6 +83,10 @@ final class Prepare {
     private volatile boolean watching;
     private volatile boolean ending;
     private volatile String trouble = "";
+    private final Interruption pause = new Interruption();
+    private volatile boolean aside;  // 利用者が、ほかのアプリを使っている
+    private volatile boolean front = true; // 動画が前に出ているか（分からない時もtrue）
+    private boolean needSound;       // 音量を0にすると、音を受け取れない機種
 
     // 準備（音を受け取るスレッドだけが使う）
     private final Stretch stretch = new Stretch();
@@ -94,7 +104,7 @@ final class Prepare {
     private int errors;
     private int blocks;
     private boolean covered;
-    private long peekUntil;
+    private volatile long peekUntil;
     private long heardAt;
     private volatile boolean holding;
     private int volume = -1;
@@ -146,14 +156,14 @@ final class Prepare {
         if (keptName != null) {
             listener.banner("残しておいた字幕を読み込んでいます");
             new Thread(() -> {
-                if (open()) listen();
+                if (open()) hear();
             }, "KeptListen").start();
             return;
         }
         listener.banner("準備しています（数秒かかります）");
         new Thread(this::judge, "PrepareSounds").start();
         new Thread(this::recognize, "PrepareSpeech").start();
-        new Thread(this::listen, "PrepareListen").start();
+        hear();
     }
 
     /** 前に残した字幕を読み、準備をせずに見る。 */
@@ -185,6 +195,52 @@ final class Prepare {
         restoreVolume();
     }
 
+    private synchronized void hear() {
+        final Thread before = listening;
+        final int mine = ++turn;
+        listening = new Thread(() -> {
+            try {
+                if (before != null) before.join(3000); // 同じ記録を、2つのスレッドで触らない
+            } catch (InterruptedException e) {
+                return;
+            }
+            listen(mine);
+        }, "PrepareListen");
+        listening.start();
+    }
+
+    /** 画面の共有を止めるなどして、音の受け取りが切れた。作った字幕はそのまま残す。 */
+    void cut() {
+        turn++;
+        restoreVolume();
+        if (!watching && !done) pause.cut();
+    }
+
+    /** もう一度許可をもらって、続きから始める。 */
+    void resume(MediaProjection p) {
+        projection = p;
+        hear();
+    }
+
+    /** @param on 利用者が、ほかのアプリを使っているか */
+    void aside(boolean on) {
+        aside = on;
+    }
+
+    /** @param on 動画が前に出ているか。出ていない時は、止めた場面の字幕を隠す */
+    void front(boolean on) {
+        front = on;
+    }
+
+    boolean holding() {
+        return holding;
+    }
+
+    /** 動画アプリの名前（パッケージ名）。分からなければ空文字 */
+    String app() {
+        return player.app();
+    }
+
     /** 「ここまでで見る」 */
     void finish() {
         ending = true;
@@ -203,11 +259,12 @@ final class Prepare {
 
     // ---- 音を受け取る ----
 
-    private void listen() {
+    private void listen(int mine) {
         android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_AUDIO);
         try (DirectInput in = new DirectInput(projection)) {
-            while (running) {
+            while (running && mine == turn) {
                 float[] x = in.block();
+                if (mine != turn) return;
                 if (blocks++ % 5 == 0) player.refresh();
                 boolean zero = true;
                 for (float v : x) if (v != 0) {
@@ -224,30 +281,30 @@ final class Prepare {
             }
         } catch (RuntimeException e) {
             Log.w("Otojimaku", "音の受け取り", e);
-            if (running) fail("動画アプリの音を受け取れませんでした: " + e.getMessage());
+            SystemClock.sleep(1500); // 共有を止めて切れた時は、この間にcutが呼ばれる
+            if (running && mine == turn) fail("動画アプリの音を受け取れませんでした: " + e.getMessage());
         }
     }
 
-    private boolean done;
+    private volatile boolean done;
     private double lastSpeed = 1;
 
     private void prepare(float[] x, boolean zero) {
         long now = SystemClock.elapsedRealtime();
         if (!trouble.isEmpty()) return;
-        boolean playing = audio.isMusicActive();
-        if (ending || closing(now, zero)) {
+        if (ending || !pause.resting() && !pause.joining() && closing(now, zero)) {
             close();
             return;
         }
-        if (zero && !playing) { // 一時停止や読み込み待ち
+        boolean active = audio.isMusicActive();
+        if (covered) {
+            if (!goOn(now, zero, active)) return;
+        } else if (zero && !active) { // 一時停止や読み込み待ち
             silent = 0;
             idle++;
             if (!heard && idle % 10 == 0) {
-                listener.banner("動画アプリで作品を最初から再生し、再生速度を " + Settings.RATES[settings.rate()] + " にしてください");
+                listener.banner("動画アプリを開き、作品を最初から再生して、再生速度を " + Settings.RATES[settings.rate()] + " にしてください");
             }
-            // 作品が終わって止まったままなら、そこまでを字幕にする
-            if (heard && !holding && idle > 900 && seconds() > 300) close();
-            else if (heard && idle % 5 == 0) progress(now);
             return;
         }
         if (zero && !heard) {
@@ -268,7 +325,8 @@ final class Prepare {
             film = known;
             title = player.title();
         }
-        rewound();
+        if (!covered) pause.learn(!zero, player.playing(), player.seconds(), known);
+        rewound(!covered || now < peekUntil + 3000);
         float[] y = stretch.add(x, speed);
         trace.add(y);
         for (float v : x) {
@@ -292,7 +350,33 @@ final class Prepare {
         muteCheck(zero);
         cover(now, speed);
         hold();
-        if (blocks % 5 == 0) progress(now);
+        if (blocks % 5 == 0) progress(now, Interruption.Step.RUN);
+    }
+
+    /** 動画が止まったら中断し、また流れたら、続きの場所から使う。@return この音を使うか */
+    private boolean goOn(long now, boolean zero, boolean active) {
+        boolean free = now < peekUntil + 3000, was = pause.resting();
+        Interruption.Step step = pause.step(player.playing(), player.loading(), !zero, active, player.seconds(), player.film(),
+                player.length(), holding, aside, free);
+        if (was != pause.resting()) {
+            Log.i("Otojimaku", String.format(Locale.ROOT, "%s 位置%.1f 作り終えた所%.1f", was ? "続きから" : "中断", player.seconds(), pause.place()));
+            if (was) {
+                mute();
+                if (setSpeed > 1.05 && player.speed() > 0 && player.speed() < 1.05) player.setSpeed((float) setSpeed); // 開き直すと、等速に戻るアプリがある
+            } else {
+                restoreVolume(); // 中断している間は、ほかのアプリの音が聞こえるようにする
+            }
+        }
+        if (step == Interruption.Step.SEEK && !player.seek(pause.place())) pause.cannotSeek();
+        if (pause.takeJoin() && !marks.isEmpty()) marks.add(new double[] {seconds(), Clock.JOIN});
+        if (pause.takeGap()) listener.banner("続きより先から再生されたため、間の字幕は抜けます");
+        if (step == Interruption.Step.RUN) return true;
+        idle = pause.resting() ? idle + 1 : 0;
+        double length = player.length();
+        // 終わりの直前で止まったままなら、そこまでを字幕にする
+        if (length > 30 && pause.place() > length - 20 && idle > 100 || !pause.trusted() && !aside && idle > 9000 && seconds() > 300) close();
+        else if (blocks % 5 == 0) progress(now, step);
+        return false;
     }
 
     private void offer(double speed) {
@@ -321,9 +405,9 @@ final class Prepare {
     }
 
     /** 始めてすぐに動画を最初へ戻した時は、そこから覚え直す。 */
-    private void rewound() {
+    private void rewound(boolean free) {
         double at = player.seconds();
-        if (!Double.isNaN(at) && !Double.isNaN(before) && at < before - 5 && seconds() - base / (double) RATE < 300) {
+        if (free && !Double.isNaN(at) && !Double.isNaN(before) && at < before - 5 && seconds() - base / (double) RATE < 300) {
             base = Math.round(seconds() * RATE);
             marks.clear();
         }
@@ -342,31 +426,40 @@ final class Prepare {
             return;
         }
         covered = true;
+        player.keep();
         listener.banner("");
         mute();
-        progress(now);
+        progress(now, Interruption.Step.RUN);
     }
 
-    private void progress(long now) {
+    private void progress(long now, Interruption.Step step) {
         if (now < peekUntil || !covered) return;
         if (peekUntil > 0) {
             peekUntil = 0;
             listener.banner("");
         }
-        double got = seconds() - base / (double) RATE, length = player.length(), at = player.seconds();
-        boolean knows = length > 30 && !Double.isNaN(at);
-        float part = knows ? (float) Math.min(1, at / length) : -1;
+        boolean rest = step == Interruption.Step.REST, seeking = pause.joining() && !rest;
+        double got = seconds() - base / (double) RATE, length = player.length();
+        double at = rest || seeking || Double.isNaN(player.seconds()) ? pause.place() : player.seconds();
+        if (length > 30) span = length; // 中断中に動画アプリが閉じても、進み具合を出し続ける
+        boolean knows = span > 30 && !Double.isNaN(at);
+        float part = knows ? (float) Math.min(1, at / span) : -1;
         double told = player.speed(), speed = told > 0 ? told : setSpeed;
         int waiting = waiting() * HOP / RATE / 60;
-        String title = knows ? String.format(Locale.JAPAN, "字幕を準備しています　%d%%", Math.round(part * 100))
-                : String.format(Locale.JAPAN, "字幕を準備しています　%d分%02d秒ぶん", (int) got / 60, (int) got % 60);
-        String detail = holding ? "処理が追いつくまで、動画を待たせています"
+        String many = knows ? String.format(Locale.JAPAN, "%d%%", Math.round(part * 100))
+                : String.format(Locale.JAPAN, "%d分%02d秒ぶん", (int) got / 60, (int) got % 60);
+        String title = (rest ? "字幕づくりを中断しています　" : "字幕を準備しています　") + many;
+        String detail = rest ? "動画アプリで再生すると、続きから作ります"
+                : step == Interruption.Step.OTHER ? "別の作品が流れています。元の作品に戻すと、続きから作ります"
+                : seeking ? "続きの場所へ進めています"
+                : holding ? "処理が追いつくまで、動画を待たせています"
                 : waiting() > FULL ? "認識が大きく遅れています。動画を一時停止して、少し待ってください"
-                : idle > 20 ? "動画が止まっています。続ける時は再生し、終わったら「ここまでで見る」を押してください"
-                : (knows ? "あと約" + Math.max(1, Math.round((length - at) / speed / 60)) + "分　" : "終わったら「ここまでで見る」を押してください　")
+                : (knows ? "あと約" + Math.max(1, Math.round((span - at) / speed / 60)) + "分　" : "終わったら「ここまでで見る」を押してください　")
                 + String.format(Locale.JAPAN, "再生速度 %.1f倍", speed) + (waiting > 0 ? "　認識待ち " + waiting + "分ぶん" : "");
-        listener.cover(title, detail, part);
+        listener.progress(title, detail, part, rest || step == Interruption.Step.OTHER);
     }
+
+    private double span;
 
     /** 認識が大きく遅れた時は、動画を待たせる。 */
     private void hold() {
@@ -382,15 +475,15 @@ final class Prepare {
     private void free() {
         if (!holding || waiting() >= FREE) return;
         holding = false;
-        player.play();
+        if (!pause.resting()) player.play();
     }
 
     /** 早送りの音を、スピーカーや補聴器から出さない。 */
     private void mute() {
         try {
             volume = audio.getStreamVolume(AudioManager.STREAM_MUSIC);
-            if (volume > 0) audio.setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0);
-            mutedAt = blocks;
+            if (volume > 0) audio.setStreamVolume(AudioManager.STREAM_MUSIC, needSound ? 1 : 0, 0);
+            mutedAt = needSound ? 0 : blocks;
             quietAfterMute = 0;
         } catch (SecurityException e) {
             volume = -1;
@@ -403,6 +496,7 @@ final class Prepare {
         if (blocks - mutedAt > 5 && zero) quietAfterMute++;
         if (quietAfterMute >= 15) {
             Log.i("Otojimaku", "音量を0にすると音を受け取れないため、小さな音で続けます");
+            needSound = true;
             try {
                 audio.setStreamVolume(AudioManager.STREAM_MUSIC, 1, 0);
             } catch (SecurityException ignored) {
@@ -414,7 +508,7 @@ final class Prepare {
         }
     }
 
-    private void restoreVolume() {
+    private synchronized void restoreVolume() {
         if (volume <= 0) return;
         try {
             audio.setStreamVolume(AudioManager.STREAM_MUSIC, volume, 0);
@@ -429,7 +523,7 @@ final class Prepare {
         done = true;
         player.pause();
         if (filled > 0) offer(lastSpeed); // 残りは無音のまま
-        listener.cover("字幕を整えています", "まもなく終わります", 1);
+        listener.progress("字幕を整えています", "まもなく終わります", 1, false);
         heardQueue.offer(END);
     }
 
@@ -508,8 +602,7 @@ final class Prepare {
         restoreVolume();
         // できる時は、動画を最初に戻して等速にする
         boolean slow = player.setSpeed(1f), first = !marks.isEmpty() && player.seek(marks.get(0)[1] < 3 ? 0 : marks.get(0)[1]);
-        listener.uncover();
-        listener.banner(l.isEmpty() && s.isEmpty() ? "字幕にできる音が見つかりませんでした"
+        listener.ready(l.isEmpty() && s.isEmpty() ? "字幕にできる音が見つかりませんでした"
                 : "字幕の準備ができました。" + (first && slow ? "再生すると、映像に合わせて出ます"
                 : (first ? "" : "動画を見たい所に戻し、") + (slow ? "" : "再生速度を1.0倍にして、") + "再生してください") + kept);
         watching = true;
@@ -540,7 +633,7 @@ final class Prepare {
             String now = player.film();
             same = film.isEmpty() || now.isEmpty() || film.equals(now);
         }
-        double clock = same && player.playing() ? remembered(at) - lag : Double.NaN;
+        double clock = same && player.playing() ? Clock.learned(marks, at) - lag : Double.NaN;
         if (!Double.isNaN(clock) && (jumped || !follower.found() && blocks % 20 == 0)) follower.hint(clock, jumped);
         if (!Double.isNaN(at)) before = at;
         follower.add(y, player.playing());
@@ -560,16 +653,6 @@ final class Prepare {
         if (unknown == 250) listener.banner("字幕を準備していない所か、別の作品です");
     }
 
-    /** 作品での位置を、覚えた音の中の位置に直す。動画アプリの申告は揺れるので、前後30秒のずれの中央を使う。 */
-    private double remembered(double at) {
-        double[] gaps = new double[marks.size()];
-        int n = 0;
-        for (double[] m : marks) if (Math.abs(m[1] - at) < 30) gaps[n++] = m[0] - m[1];
-        if (n == 0) return Double.NaN;
-        Arrays.sort(gaps, 0, n);
-        return at + gaps[n / 2];
-    }
-
     /** 0.05秒ごとに呼ぶ（画面のスレッド）。 */
     void draw() {
         if (!watching) return;
@@ -580,6 +663,7 @@ final class Prepare {
             if (drawn > t && drawn - t < 1) t = drawn; // 時刻の細かい直しで、字幕をちらつかせない
             drawn = t;
         }
+        if (paused && !front) t = Double.NaN; // 止めてほかのアプリを使う時は、止めた場面の字幕を残さない
         List<SpeechLine> now = new ArrayList<>();
         List<Caption> tops = new ArrayList<>();
         StringBuilder key = new StringBuilder();

@@ -26,14 +26,12 @@ final class Permit {
     private static final int LISTENER = 2;
 
     private final Activity a;
-    private final boolean phone;
     private int asking;        // 設定画面でオンにしてもらっている許可。0はなし
     private boolean unlocking; // 「制限付き設定」を解除しに行っている
     private Runnable next;     // 許可された後に続けること
 
-    Permit(Activity a, boolean phone, Bundle saved) {
+    Permit(Activity a, Bundle saved) {
         this.a = a;
-        this.phone = phone;
         if (saved == null) return;
         asking = saved.getInt("asking");
         unlocking = saved.getBoolean("unlocking");
@@ -49,7 +47,7 @@ final class Permit {
         next = then;
         new AlertDialog.Builder(a)
                 .setTitle("「他のアプリの上に重ねて表示」を許可してください")
-                .setMessage(howTo(OVERLAY) + (phone ? "" : "\n\n設定画面が開かない場合は、パソコンから次のコマンドを実行してください。\n" + ADB))
+                .setMessage(howTo(OVERLAY))
                 .setPositiveButton("設定を開く", (d, w) -> openSwitch(OVERLAY))
                 .setNegativeButton("閉じる", null)
                 .show();
@@ -60,14 +58,13 @@ final class Permit {
         next = then;
         new AlertDialog.Builder(a)
                 .setTitle(title)
-                .setMessage(why + "\n\n" + howTo(LISTENER) + (phone ? "" : "\n\n設定画面がない機種では、パソコンから次のコマンドで許可できます。\n" + ADB_LISTENER))
+                .setMessage(why + "\n\n" + howTo(LISTENER))
                 .setPositiveButton("設定を開く", (d, w) -> openSwitch(LISTENER))
                 .setNegativeButton(without, (d, w) -> skip.run())
                 .show();
     }
 
     private String howTo(int what) {
-        if (!phone) return "次の画面で「おとじまく」をオンにして、戻るボタンで戻ってください。";
         return (what == OVERLAY ? "次の画面の一覧で「おとじまく」を選び、「他のアプリの上に重ねて表示できるようにする」をオンにします。"
                 : "次の画面で「通知へのアクセスを許可」をオンにします。") + "\n終わったら、戻るボタンで、この画面まで戻ってください。"
                 + (guarded() ? "\n\n「アクセスを拒否されました」と出た時は、「閉じる」を押し、この画面まで戻ってください。続けて、解除のしかたを案内します。" : "");
@@ -166,8 +163,8 @@ final class Permit {
                 .show();
     }
 
-    /** 「制限付き設定」があり得る機種か（Android 13以上のスマホ）。 */
+    /** 「制限付き設定」があり得る機種か（Android 13以上）。 */
     private boolean guarded() {
-        return phone && Build.VERSION.SDK_INT >= 33;
+        return Build.VERSION.SDK_INT >= 33;
     }
 }

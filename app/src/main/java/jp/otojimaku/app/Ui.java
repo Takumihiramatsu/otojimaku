@@ -2,24 +2,24 @@ package jp.otojimaku.app;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.content.pm.PackageManager;
+import android.content.pm.ApplicationInfo;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
 
-/** 画面の部品。スマホの指と、TVのリモコン（上下左右と決定）の両方で使える形にそろえる。 */
+/** 画面の部品。 */
 final class Ui {
     static final int GROUND = 0xFF10141C;
     static final int CARD = 0xFF1D2536;
@@ -30,14 +30,20 @@ final class Ui {
     static final int GOOD = 0xFF8FE3AE;
 
     final Activity a;
-    /** TVか（リモコンで操作し、離れて見る） */
-    final boolean tv;
-    /** 選んでいる項目の説明を出す所（TVの右側） */
-    Consumer<CharSequence> hint = s -> { };
 
     Ui(Activity a) {
         this.a = a;
-        tv = a.getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK);
+    }
+
+    /** 試験用の版だけ：重ねたボタンの場所を、試験の道具に知らせる。 */
+    static void tell(View v, String name) {
+        if ((v.getContext().getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) == 0) return;
+        v.addOnLayoutChangeListener((w, a, b, c, d, e, f, g, h) -> w.post(() -> {
+            if (!w.isAttachedToWindow()) return;
+            int[] at = new int[2];
+            w.getLocationOnScreen(at);
+            Log.i("OtojimakuUi", (at[0] + w.getWidth() / 2) + " " + (at[1] + w.getHeight() / 2) + " " + name);
+        }));
     }
 
     int dp(float v) {
@@ -77,7 +83,7 @@ final class Ui {
     }
 
     private Drawable touch(Drawable d) {
-        return tv ? d : new RippleDrawable(ColorStateList.valueOf(0x40FFFFFF), d, null);
+        return new RippleDrawable(ColorStateList.valueOf(0x40FFFFFF), d, null);
     }
 
     /** 押せる項目。1行目に名前、2行目に短い説明、右に今の設定。 */
@@ -86,14 +92,13 @@ final class Ui {
         final TextView sub;
         final TextView value;
         private final boolean main;
-        private CharSequence detail = "";
 
         private Row(String name, boolean main) {
             super(a);
             this.main = main;
             setGravity(Gravity.CENTER_VERTICAL);
             setPadding(dp(16), dp(10), dp(14), dp(10));
-            setMinimumHeight(dp(tv ? 50 : 58));
+            setMinimumHeight(dp(58));
             setFocusable(true);
             setClickable(true);
             LinearLayout words = column();
@@ -107,15 +112,12 @@ final class Ui {
             value.setPadding(dp(10), 0, 0, 0);
             value.setMaxWidth(dp(150));
             addView(value);
-            setOnFocusChangeListener((v, on) -> {
-                paint(on);
-                if (on) hint.accept(detail);
-            });
+            setOnFocusChangeListener((v, on) -> paint(on));
             paint(false);
         }
 
         private void paint(boolean on) {
-            boolean lit = on || main && !tv; // TVでは、黄色は「今選んでいる所」だけに使う
+            boolean lit = on || main;
             setBackground(touch(shape(lit ? AMBER : CARD, main ? AMBER : LINE, dp(main ? 2 : 1), dp(12))));
             title.setTextColor(lit ? DARK : Color.WHITE);
             sub.setTextColor(lit ? 0xFF3B3310 : SUB);
@@ -132,12 +134,6 @@ final class Ui {
             if (!android.text.TextUtils.equals(s, value.getText())) value.setText(s);
             return this;
         }
-
-        /** TVの右側に出す、くわしい説明。 */
-        Row detail(CharSequence s) {
-            detail = s;
-            return this;
-        }
     }
 
     Row row(ViewGroup parent, String name, boolean main, Runnable action) {
@@ -150,11 +146,11 @@ final class Ui {
     }
 
     /** 横に並んだ選択肢。押すとすぐに変わる。 */
-    void chips(ViewGroup parent, String name, String[] names, int[] fills, IntSupplier now, IntConsumer pick, String detail) {
+    void chips(ViewGroup parent, String name, String[] names, int[] fills, IntSupplier now, IntConsumer pick) {
         head(parent, name);
         LinearLayout row = null;
         TextView[] all = new TextView[names.length];
-        int line = names.length > 4 && !tv ? 3 : names.length;
+        int line = names.length > 4 ? 3 : names.length;
         Runnable show = () -> {
             for (int i = 0; i < all.length; i++) face(all[i], i == now.getAsInt(), fills == null ? 0 : fills[i]);
         };
@@ -164,13 +160,13 @@ final class Ui {
             all[i] = chip(row, names[i], 1, () -> {
                 pick.accept(n);
                 show.run();
-            }, detail, show);
+            }, show);
         }
         show.run();
     }
 
     /** 数を増減する。 */
-    void stepper(ViewGroup parent, String name, String less, String more, java.util.function.Supplier<String> now, IntConsumer move, String detail) {
+    void stepper(ViewGroup parent, String name, String less, String more, java.util.function.Supplier<String> now, IntConsumer move) {
         head(parent, name);
         LinearLayout row = new LinearLayout(a);
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -180,7 +176,7 @@ final class Ui {
         TextView l = chip(row, less, 1, () -> {
             move.accept(-1);
             value.setText(now.get());
-        }, detail, () -> show[0].run());
+        }, () -> show[0].run());
         value.setText(now.get());
         value.setTextSize(16);
         value.setTypeface(Typeface.DEFAULT_BOLD);
@@ -190,7 +186,7 @@ final class Ui {
         TextView m = chip(row, more, 1, () -> {
             move.accept(1);
             value.setText(now.get());
-        }, detail, () -> show[0].run());
+        }, () -> show[0].run());
         show[0] = () -> {
             face(l, false, 0);
             face(m, false, 0);
@@ -198,7 +194,7 @@ final class Ui {
         show[0].run();
     }
 
-    TextView chip(LinearLayout row, String s, float weight, Runnable action, String detail, Runnable show) {
+    TextView chip(LinearLayout row, String s, float weight, Runnable action, Runnable show) {
         TextView t = new TextView(a);
         t.setText(s);
         t.setTextSize(15);
@@ -209,10 +205,7 @@ final class Ui {
         t.setFocusable(true);
         t.setClickable(true);
         t.setOnClickListener(v -> action.run());
-        t.setOnFocusChangeListener((v, on) -> {
-            show.run();
-            if (on) hint.accept(detail);
-        });
+        t.setOnFocusChangeListener((v, on) -> show.run());
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, weight);
         lp.setMargins(dp(3), dp(3), dp(3), dp(3));
         row.addView(t, lp);
@@ -221,10 +214,9 @@ final class Ui {
 
     /** @param fill 色を選ぶ時の、その色。0ならふつうの色 */
     private void face(TextView t, boolean chosen, int fill) {
-        boolean on = t.isFocused() && tv;
-        int back = fill != 0 ? fill : on ? AMBER : chosen ? 0xFF4A3C12 : CARD;
-        t.setBackground(touch(shape(back, on || chosen ? AMBER : LINE, dp(on && fill != 0 ? 4 : chosen || on ? 2 : 1), dp(10))));
-        t.setTextColor(on && fill == 0 || fill == Color.WHITE ? DARK : chosen && fill == 0 ? AMBER : Color.WHITE);
+        int back = fill != 0 ? fill : chosen ? 0xFF4A3C12 : CARD;
+        t.setBackground(touch(shape(back, chosen ? AMBER : LINE, dp(chosen ? 2 : 1), dp(10))));
+        t.setTextColor(fill == Color.WHITE ? DARK : chosen && fill == 0 ? AMBER : Color.WHITE);
         t.setSelected(chosen);
         String s = t.getText().toString().replace("✓ ", "");
         t.setText(chosen ? "✓ " + s : s);

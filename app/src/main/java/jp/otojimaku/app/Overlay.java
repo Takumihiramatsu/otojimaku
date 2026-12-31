@@ -2,11 +2,11 @@ package jp.otojimaku.app;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.content.pm.PackageManager;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
 import android.graphics.Typeface;
+import android.os.Build;
 import android.graphics.drawable.GradientDrawable;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
@@ -18,12 +18,14 @@ import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
+import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 import jp.otojimaku.core.Band;
 import jp.otojimaku.core.Caption;
@@ -49,10 +51,12 @@ final class Overlay {
     private final SharedPreferences.OnSharedPreferenceChangeListener changed;
     private Band band;
     private String lastState = "";
+    private boolean quiet;
     private List<Caption> lastSounds = new ArrayList<>();
     private List<SpeechLine> lastSpeech = new ArrayList<>();
 
-    Overlay(Context context, Settings s) {
+    /** @param front 前に出ているアプリが、全画面かどうかを知らせる */
+    Overlay(Context context, Settings s, Consumer<Boolean> front) {
         this.context = context;
         settings = s;
         band = s.band();
@@ -62,14 +66,18 @@ final class Overlay {
         int side = s.place() == 0 ? Gravity.START : s.place() == 1 ? Gravity.END : Gravity.CENTER_HORIZONTAL;
 
         top = column(side);
-        state = line(top, Math.round(sp * 0.7f), 1);
+        state = line(top, Math.round(sp * 0.7f), 3);
         for (int i = 0; i < sounds.length; i++) sounds[i] = line(top, sp, 1);
         bottom = column(Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM);
         for (int i = 0; i < speech.length; i++) speech[i] = line(bottom, sp, 2);
 
+        top.setOnApplyWindowInsetsListener((v, insets) -> {
+            front.accept(Build.VERSION.SDK_INT >= 30 ? !insets.isVisible(WindowInsets.Type.statusBars()) : insets.getSystemWindowInsetTop() == 0);
+            return insets;
+        });
         wm.addView(bottom, params(0.9f, height(sp, 1.45f, 2) * speech.length, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 0));
         wm.addView(top, params(0.7f, height(sp, 1.9f, 1) * (sounds.length + 1), Gravity.TOP | side,
-                side == Gravity.CENTER_HORIZONTAL ? 0 : dp(40))); // TVの端で切れないように余白を取る
+                side == Gravity.CENTER_HORIZONTAL ? 0 : dp(40)));
         // 帯の色と透過は、字幕を見ながら変えられる
         changed = (p, key) -> {
             if (key == null || !key.startsWith("band")) return;
@@ -84,10 +92,8 @@ final class Overlay {
         s.watch(changed);
     }
 
-    /** 画面に重ねる窓の濃さ。スマホでは、これより濃いと、Android 12以降で下のアプリのタッチ操作が無効になる。 */
-    static float window(Context c) {
-        return c.getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK) ? 1f : 0.8f;
-    }
+    /** 画面に重ねる窓の濃さ。これより濃いと、Android 12以降で下のアプリのタッチ操作が無効になる。 */
+    static final float WINDOW = 0.8f;
 
     void showSounds(List<Caption> captions) {
         lastSounds = captions;
@@ -132,7 +138,19 @@ final class Overlay {
     /** 準備中や不具合のお知らせ。空文字なら消す。 */
     void state(String text) {
         lastState = text;
-        set(state, text.isEmpty() ? null : speech(band, -1, "", "おとじまく：" + text));
+        set(state, text.isEmpty() || quiet ? null : speech(band, -1, "", "おとじまく：" + text));
+    }
+
+    /** 「おとじまく」の画面を開いている間は、お知らせを重ねない（同じことが画面に書いてある）。 */
+    void quiet(boolean on) {
+        if (quiet == on) return;
+        quiet = on;
+        state(lastState);
+    }
+
+    /** 出しているのがこのお知らせなら消す。 */
+    void clear(String text) {
+        if (lastState.equals(text)) state("");
     }
 
     /** 出ている字幕を引き継ぐ。 */
@@ -166,13 +184,13 @@ final class Overlay {
     }
 
     private Line line(LinearLayout parent, int sp, int maxLines) {
-        Line t = new Line(context, sp, window(context));
+        Line t = new Line(context, sp, WINDOW);
         t.band(band);
         if (maxLines == 1) {
             t.setSingleLine(true);
         } else {
             t.setMaxLines(maxLines);
-            t.setEllipsize(TextUtils.TruncateAt.START);
+            t.setEllipsize(maxLines == 3 ? TextUtils.TruncateAt.END : TextUtils.TruncateAt.START);
         }
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -249,7 +267,7 @@ final class Overlay {
         p.gravity = gravity;
         p.x = x;
         p.y = dp(28);
-        p.alpha = window(context);
+        p.alpha = WINDOW;
         return p;
     }
 
