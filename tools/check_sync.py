@@ -60,7 +60,10 @@ if sys.argv[2:] == ['cut']:  # 文の途中で切れた時は、続きの字幕�
     at = float(re.search(r'中断 位置[\d.]+ 作り終えた所([\d.]+)', text)[1])
     got = first('打ち上げの／成功率', rows[:cut], 14.8)
     gap = None if got is None else min(got - 14.1, got - at, key=abs)
-    check(f'つなぎ目（{at:.1f}秒）の続きのズレ', gap is not None and abs(gap) < 0.6, '出ていない' if gap is None else f'{gap:+.2f}秒')
+    # 言葉の途中で切れると、続きの字幕は次の言葉から始まる（その言葉の時刻に出る）
+    check(f'つなぎ目（{at:.1f}秒）の続きのズレ', gap is not None and -0.6 < gap < 1.0, '出ていない' if gap is None else f'{gap:+.2f}秒')
+    got = first('高額／課題', rows[:cut], 21.2)
+    check('つなぎ目の次のセリフのズレ', got is not None and abs(got - 21.2) < 0.6, '出ていない' if got is None else f'{got - 21.2:+.2f}秒')
 talk = [next((s for at, s in rows[:cut] if at and at > 47 and w in s), '') for w in ('早くおじ', '成功率は高い', '男の話', '打ち上げ費用')]
 who = [re.search(r'([A-H]?):[^: ]*' + w, s) for w, s in zip(('早くおじ', '成功率は高い', '男の話', '打ち上げ費用'), talk)]
 who = [m[1] if m else '?' for m in who]
