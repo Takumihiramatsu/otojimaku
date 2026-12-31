@@ -60,6 +60,8 @@ public final class MainActivity extends Activity {
     static final String AGAIN = "again";
     /** 予約の画面を開く */
     static final String RESERVED = "reserved";
+    /** 小窓を隠す許可の案内を開く */
+    static final String GUARD = "guard";
     private static final String UNEXT = "jp.unext.mediaplayer";
 
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -111,6 +113,11 @@ public final class MainActivity extends Activity {
             show(LINE, null);
             reserve(text == null ? "" : text.toString(), i.getStringExtra(Intent.EXTRA_SUBJECT));
             return;
+        }
+        if (i.getBooleanExtra(GUARD, false)) {
+            i.removeExtra(GUARD);
+            show(CHECK, null);
+            guard();
         }
         if (i.getBooleanExtra(RESERVED, false)) {
             i.removeExtra(RESERVED);
@@ -226,7 +233,7 @@ public final class MainActivity extends Activity {
     private void home() {
         if (CaptionService.mode != 0) running();
         boolean todo = unfinished() > 0 && !settings.flag("later"), busy = CaptionService.mode != 0;
-        if (todo) row("準備と確認", "あと" + unfinished() + "つ。はじめに1回だけ、3分ほどです", !busy, () -> show(CHECK, null));
+        if (todo) row("準備と確認", "あと" + unfinished() + "つ。はじめに1回だけ、5分ほどです", !busy, () -> show(CHECK, null));
         int kept = making() ? 0 : new Shelf(this).list().size();
         if (kept > 0) row("残した字幕で見る", kept + "作品。待たずに見られます", !todo && !busy, this::shelf);
         if (!making()) row("先に字幕化して見る", "おすすめ。映像にぴったり合います。はじめに、作品の長さの半分ほど待ちます", !todo && !busy && kept == 0, () -> begin(false));
@@ -291,7 +298,8 @@ public final class MainActivity extends Activity {
 
     /** 終わっていない準備の数。 */
     private int unfinished() {
-        return (android.provider.Settings.canDrawOverlays(this) ? 0 : 1) + (settings.probe().isEmpty() ? 1 : 0);
+        return (android.provider.Settings.canDrawOverlays(this) ? 0 : 1) + (settings.probe().isEmpty() ? 1 : 0)
+                + (PipGuard.allowed(this) || settings.flag("seePip") ? 0 : 1);
     }
 
     // ---- 準備と確認 ----
@@ -304,6 +312,9 @@ public final class MainActivity extends Activity {
         row("2　動画アプリの音と再生位置", probe.isEmpty() ? "まだです。動画を再生しながら、約1分調べます" : brief(probe),
                 drawn && probe.isEmpty(), () -> probe(true))
                 .value(probe.isEmpty() ? "まだ" : probe.contains("音の受け取り：受け取れる") ? "使える" : probe.contains("再生位置：分かる") ? "位置だけ" : "使えない");
+        boolean guarded = PipGuard.allowed(this);
+        row("3　作成中の小窓を隠す", guarded ? "許可できています。ほかのアプリを使う間、早送りの映像を隠します" : "ほかのアプリを使う間、早送りの映像を黒く隠し、先の場面を見せません",
+                drawn && !probe.isEmpty() && !guarded, this::guard).value(guarded ? "済み" : "まだ");
         Ui.Row speed = row("この端末の速さ", settings.speed().isEmpty() ? "セリフの字幕に足りる速さかを測ります。1分ほどです" : settings.speed(), false, this::measure);
         live.add(() -> {
             if (!speedText.isEmpty()) speed.sub(speedText);
@@ -316,6 +327,14 @@ public final class MainActivity extends Activity {
                 show(HOME, null);
             });
         }
+    }
+
+    private void guard() {
+        permit.guard(() -> {
+            show(page, null);
+            parts.dialog("小窓を隠せるようになりました", CaptionService.mode == CaptionService.PREPARE
+                    ? "動画アプリに戻って再生すると、字幕を続きから作ります。その後「ほかのアプリを使う」を押すと、小窓が黒くなります。" : "字幕を作っている間、小窓が黒くなり、進み具合が出ます。");
+        });
     }
 
     private static String brief(String probe) {

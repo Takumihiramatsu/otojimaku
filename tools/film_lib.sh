@@ -25,12 +25,16 @@ front() { adb shell dumpsys activity activities | grep -m1 -E "topResumedActivit
 volume() { adb shell cmd media_session volume --stream 3 --get 2>/dev/null | grep -o 'volume is [0-9]*' | grep -o '[0-9]*$' || echo 不明; }
 fresh() { adb shell am force-stop $PKG; adb shell am force-stop $FILM; adb shell cmd media_session volume --stream 3 --set 9 >/dev/null 2>&1 || true; adb logcat -c; }
 no_crash() { adb logcat -d > shots/logcat.txt; ! grep -E "FATAL EXCEPTION|開始できませんでした|Fatal signal .*otojimaku|W Otojimaku: 音の" shots/logcat.txt; }
+noted() { adb shell dumpsys notification --noredact | grep -q "$1"; }
 log() { adb logcat -d -v epoch -s Otojimaku OtojimakuTest OtojimakuPlayer OtojimakuClock > "shots/$1.log"; }
 other() { adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.APP_MESSAGING >/dev/null; } # 「設定」は、重ねた表示を隠すので使わない
 begin() { # 準備を始めて、黒い画面が出るまで進める
   app; tap 先に字幕化して見る; [ -z "${SHARE:-}" ] || tap 画面を共有; sleep 3
   film --ez talk true --ez full true "$@" --ef speed 1.8 --ei at 0 --ez play true; sleep 8
 }
+guard() { adb shell settings put secure enabled_accessibility_services $PKG/$PKG.PipGuard; adb shell settings put secure accessibility_enabled 1; sleep 2; } # アプリを強制終了すると、オフに戻る
+rec() { adb shell screenrecord --time-limit "$2" "/sdcard/$1.mp4" & sleep 1.5; } # 画面を録画する
+seen() { local n; wait; for n in "$@"; do adb pull "/sdcard/$n.mp4" "shots/$n.mp4" >/dev/null; done; }
 watch() { film --ei at 0 --ez play true; sleep 62; film --ei at 25 --ez play true; sleep 12; log "$1"; python3 tools/check_sync.py "shots/$1.log" ${2:-} | tee "shots/$1.txt"; }
 
 boot() {

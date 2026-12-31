@@ -46,6 +46,10 @@ final class Prepare {
         boolean more();
         /** 続けて作る予約があり、この作品の字幕を残し終えた。 */
         void made();
+        /** 次の作品へは、動画アプリが自分で進むか（リンクで開く時はfalse）。 */
+        boolean flows();
+        /** 動画アプリの「次のエピソード」のボタンを押す。 */
+        void next();
         /** 次の作品を、利用者に再生してもらう。 */
         void ask(String title, String detail);
     }
@@ -58,8 +62,12 @@ final class Prepare {
         final boolean link;  // 次の作品を、リンクで開く
         final boolean hold;  // 勝手に進めず、利用者が開くのを待つ
         final int number;    // これから作るのが、何件目か
+        final boolean stopped; // 終わりの直前で、動画を止めたか
+        final int volume;    // 消してある音量の、元の大きさ。消していなければ-1
 
-        Prior(String film, double end, String app, boolean link, boolean hold, int number) {
+        Prior(String film, double end, String app, boolean link, boolean hold, int number, boolean stopped, int volume) {
+            this.stopped = stopped;
+            this.volume = volume;
             this.film = film;
             this.end = end;
             this.app = app;
@@ -205,6 +213,7 @@ final class Prepare {
         audio = context.getSystemService(AudioManager.class);
         this.prior = prior;
         begun = prior == null;
+        if (prior != null) volume = prior.volume;
         player = new Player(context, prior == null ? "" : prior.app);
         setSpeed = Settings.RATE_VALUES[settings.rate()];
         debug = (context.getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
@@ -286,6 +295,26 @@ final class Prepare {
     /** @param on 動画が前に出ているか。出ていない時は、止めた場面の字幕を隠す */
     void front(boolean on) {
         front = on;
+    }
+
+    /** 小窓で止まっている動画を、続きから流す。 */
+    void play() {
+        player.play();
+    }
+
+    void pause() {
+        player.pause();
+    }
+
+    boolean stopped() {
+        return stopped;
+    }
+
+    /** 音を消したまま、次の作品に引き継ぐ。@return 元の音量。消していなければ-1 */
+    synchronized int hand() {
+        int v = volume;
+        volume = -1;
+        return v;
     }
 
     boolean holding() {
@@ -484,7 +513,7 @@ final class Prepare {
                 mute();
                 listener.progress(next + "へ進めています", "そのままお待ちください", -1, false);
             }
-            if (!prior.link) player.play(); // 終わりの直前で止めてあるので、流すと次の話へ進む
+            if (!prior.link && prior.stopped) player.play(); // 終わりの直前で止めてあるので、流すと次の話へ進む
         }
         if (moved && player.playing()) {
             if (at > 3 && soughtAt == 0) { // 前に途中まで見た作品は、続きから始まることがある
@@ -501,14 +530,16 @@ final class Prepare {
             return true;
         }
         long waited = now - waitFrom;
-        if (!prior.link && waited > 20000 && !nudged) {
-            nudged = true;
-            player.next();
+        if (!prior.link && !asked && waited > 5000 + 4000 * nudged && !moved) { // 終わりの画面で止まっている
+            nudged++;
+            if (nudged % 3 == 0) player.next();
+            else listener.next();
         }
-        if (!asked && (prior.hold || waited > (prior.link ? 15000 : 40000))) {
+        if (!asked && (prior.hold || waited > (prior.link ? 15000 : moved ? 60000 : 30000))) {
             asked = true;
             restoreVolume();
-            listener.ask(next + "を待っています", prior.hold ? "丸いボタンか通知を押すと、動画アプリで開きます" : "動画アプリで再生すると、自動で作り始めます");
+            listener.ask(next + "を待っています", prior.hold ? "丸いボタンか通知を押すと、動画アプリで開きます" : prior.link ? "動画アプリで再生すると、自動で作り始めます"
+                    : "動画アプリで「次のエピソード」などのボタンを押すと、自動で作り始めます");
         }
         return false;
     }
@@ -529,9 +560,18 @@ final class Prepare {
         }
         if (at < length - 10) return true; // もう次の話に移っている
         if (now < closeAt) return false;
-        if (drained == 0) player.pause();
+        if (drained == 0) halt();
         return ++drained > 6 || drained > 1 && zero; // 途中にたまっている音も受け取る
     }
+
+    /** 作品の終わりで動画を止める。次の話が自動で続く時は、止めずに流しておき、あとで最初に戻す。止めると、次の話へ進まない動画アプリがある。 */
+    private void halt() {
+        if (listener.flows() && player.seekable()) return;
+        stopped = true;
+        player.pause();
+    }
+
+    private volatile boolean stopped;
 
     /** 覚えた長さ（秒）。 */
     private double seconds() {
@@ -599,7 +639,7 @@ final class Prepare {
     private final Prior prior;
     private volatile boolean begun;
     private boolean asked;
-    private boolean nudged;
+    private int nudged;
     private long waitFrom;
     private long soughtAt;
     private double total;         // 作っている作品の長さ（秒）。分からなければ0
@@ -625,7 +665,7 @@ final class Prepare {
     /** 早送りの音を、スピーカーや補聴器から出さない。 */
     private void mute() {
         try {
-            volume = audio.getStreamVolume(AudioManager.STREAM_MUSIC);
+            if (volume <= 0) volume = audio.getStreamVolume(AudioManager.STREAM_MUSIC); // もう消してある時は、元の大きさを忘れない
             if (volume > 0) audio.setStreamVolume(AudioManager.STREAM_MUSIC, needSound ? 1 : 0, 0);
             mutedAt = needSound ? 0 : blocks;
             quietAfterMute = 0;
@@ -665,7 +705,7 @@ final class Prepare {
     /** 音の受け取りを終えて、残りの認識を待つ。 */
     private void close() {
         done = true;
-        player.pause();
+        halt();
         if (filled > 0) offer(lastSpeed); // 残りは無音のまま
         listener.progress("字幕を整えています" + listener.tag(), "まもなく終わります", 1, false);
         heardQueue.offer(END);

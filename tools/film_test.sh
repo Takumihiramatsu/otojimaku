@@ -44,20 +44,44 @@ app; tap 残した字幕で見る; tap '試験の作品.*に作成.*' || tap '.*
 film --ez talk true --ez full true --ei at 12 --ez play true; sleep 26; log kept; python3 tools/check_sync.py shots/kept.log kept | tee shots/kept.txt
 no_crash
 
-# 4) 小窓：「ほかのアプリを使う」を押しても、作り続ける
+# 4) 小窓を隠す許可がない時：映像が見えることを先に知らせる。選べば、作り続ける。小窓を画面の端に隠しても止まらない
 fresh; begin --ez pip true; shot 12_cover_pip
-over 'ほかのアプリを使う'; sleep 2; shot 13_pip_home
+over 'ほかのアプリを使う'; shot 13_warn; over 映像が見えてもよい; sleep 2; shot 13_pip_home
 other; sleep 4; shot 14_pip_other_app
 over 丸いボタン; shot 15_card_making; over 閉じて、ほかのアプリを使う
+adb shell input swipe 800 2050 1075 2050 700; sleep 3; shot 15_stashed; [ "$(said 中断)" = 0 ]
 wait_for 準備完了 180; sleep 3; shot 16_pip_done
-[ "$(said 中断)" = 0 ]; adb shell dumpsys notification --noredact | grep -q 字幕ができました
+[ "$(said 中断)" = 0 ]; noted 字幕ができました
 over 丸いボタン; shot 17_card_done; over 閉じる
 film --ei at 0; sleep 2; watch pip
+no_crash
+# 許可がある時：小窓へ移る間も、文字を打つ間も、動かす間も、向きを変える間も、全画面へ戻る間も、映像を1コマも見せない
+grab() { set -- $(adb logcat -d -v raw -s OtojimakuUi | grep -F " 小窓の覆い" | tail -1); adb shell input swipe "$1" "$2" $(($1 - 450)) $(($2 - 900)) 600; } # 黒い小窓を、左上へ動かす
+adb shell settings put secure show_ime_with_hard_keyboard 1
+fresh; guard; begin --ez pip true
+rec veil_leave 9; over 'ほかのアプリを使う'; sleep 3; other; seen veil_leave; shot 18_veil
+adb shell am start -W -a android.intent.action.INSERT -t vnd.android.cursor.dir/contact >/dev/null; sleep 1
+rec veil_type 9; adb shell input tap 540 955; sleep 3; shot 18_veil_type; key BACK; seen veil_type; [ "$(said 中断)" = 0 ]
+fresh; guard; begin --ez pip true
+rec veil_home 7; key HOME; seen veil_home; shot 18_veil_home
+rec veil_move 6; grab; seen veil_move; shot 18_veil_moved; [ "$(said 中断)" = 0 ]
+adb shell cmd media_session dispatch play-pause; sleep 3; shot 18_veil_rest; [ "$(said 中断)" = 1 ]
+over 小窓の覆い; shot 18_veil_card; over 続きを作る; sleep 3; [ "$(said 続きから)" = 1 ]
+wait_for 準備完了 180; sleep 3; shot 18_veil_done; noted 字幕ができました
+fresh; guard; begin --ez pip true; over 'ほかのアプリを使う'; other; sleep 2
+rec veil_turn 9; adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3; shot 18_veil_turn; adb shell settings put system user_rotation 0; seen veil_turn
+over 小窓の覆い; shot 18_veil_menu; rec veil_back 8; over 動画の画面に戻る; sleep 4; front | tee shots/front_back.txt; seen veil_back; shot 18_veil_back; grep -q $FILM shots/front_back.txt; [ "$(said 中断)" = 0 ]
+wait_for 準備完了 180
+adb logcat -d -v raw -s Otojimaku | grep '^小窓' | tee shots/veil_places.txt
+python3 tools/check_veil.py shots/veil_*.mp4 | tee shots/veil.txt
+# 動画アプリのアイコンから戻った時は、前もって分からないので、一瞬は見えうる。どれだけ見えるかを記録する
+fresh; guard; begin --ez pip true; over 'ほかのアプリを使う'; other; sleep 3
+rec icon_back 7; film --ez play true; seen icon_back; python3 tools/check_veil.py shots/icon_back.mp4 | tee shots/icon.txt || true; shot 18_icon_back
 no_crash
 
 # 5) 小窓にならない時：中断し、戻って再生すると続きから作る。ホームへ出るだけでも中断になる
 fresh; begin
-key HOME; sleep 4; shot 18_rest_home; [ "$(said 中断)" = 1 ]; volume | tee shots/volume_rest.txt
+key HOME; sleep 4; shot 19_rest_home; [ "$(said 中断)" = 1 ]; volume | tee shots/volume_rest.txt
 other; sleep 6
 over 丸いボタン; shot 19_card_rest; over 動画アプリを開く; sleep 3; front | grep -q $FILM
 film --ez play true; sleep 5; shot 20_again; [ "$(said 続きから)" = 1 ]
@@ -77,7 +101,7 @@ no_crash
 # 7) 「共有を停止」で音の受け取りが切れても、許可し直せば続きから作る。動画アプリは、最初からに戻ってしまった場合
 stop_sharing() { # 画面の上の、共有の印を押して止める。印の高さは、画面の向きが変わった直後だけ少し違う
   local y; key HOME; sleep 3
-  for y in 30 70 30 70; do adb shell input tap 190 $y; sleep 2; [ -n "$(at '共有を停止')" ] && break; done
+  for y in 30 70 30 70; do adb shell input tap 250 $y; sleep 2; [ -n "$(at '共有を停止')" ] && break; done
   shot "$1"; tap 共有を停止; wait_for 音の受け取りが切れた 8; sleep 1
 }
 fresh; begin; stop_sharing 23_chip; adb shell am force-stop $FILM; over 丸いボタン; shot 23_card_cut

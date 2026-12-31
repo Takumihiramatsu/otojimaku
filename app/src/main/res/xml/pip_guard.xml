@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 小窓の場所を知るためだけに使う。画面の文字や中身を読む処理は、アプリの中にない -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowsChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagRetrieveInteractiveWindows"
+    android:canPerformGestures="true"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/pip_guard_about"
+    android:isAccessibilityTool="true"
+    android:notificationTimeout="0"
+    android:summary="@string/pip_guard_summary" />

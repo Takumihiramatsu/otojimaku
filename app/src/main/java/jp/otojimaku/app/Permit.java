@@ -24,6 +24,8 @@ final class Permit {
     static final String ADB_LISTENER = "adb shell cmd notification allow_listener jp.otojimaku.app/jp.otojimaku.app.MediaAccess";
     private static final int OVERLAY = 1;
     private static final int LISTENER = 2;
+    private static final int GUARD = 3;
+    static final String ADB_GUARD = "adb shell settings put secure enabled_accessibility_services jp.otojimaku.app/jp.otojimaku.app.PipGuard";
 
     private final Activity a;
     private int asking;        // 設定画面でオンにしてもらっている許可。0はなし
@@ -64,8 +66,22 @@ final class Permit {
                 .show();
     }
 
+    /** 作成中の小窓を隠すための「ユーザー補助」を許可してもらう。なくても使える。 */
+    void guard(Runnable then) {
+        next = then;
+        new AlertDialog.Builder(a)
+                .setTitle("小窓を黒く隠せるようにします")
+                .setMessage(howTo(GUARD) + "\n\n確認画面の「フル コントロール」は、この種の許可でいつも出る言葉です。「おとじまく」が使うのは、次の4つだけです。"
+                        + "\n・小窓の場所を知る\n・小窓を黒く隠す\n・小窓を動かす\n・予約の次の話が始まらない時に、動画アプリの「次のエピソード」を押す"
+                        + "\nほかのアプリの画面の中身は読みません。\n\n銀行などのアプリが警告を出す時は、同じ画面でオフにしてください。")
+                .setPositiveButton("設定を開く", (d, w) -> openSwitch(GUARD))
+                .setNegativeButton("閉じる", null)
+                .show();
+    }
+
     private String howTo(int what) {
-        return (what == OVERLAY ? "次の画面の一覧で「おとじまく」を選び、「他のアプリの上に重ねて表示できるようにする」をオンにします。"
+        return (what == GUARD ? "次の画面で「おとじまく」を選び、「おとじまくを使用」をオンにして「許可」を押します。"
+                : what == OVERLAY ? "次の画面の一覧で「おとじまく」を選び、「他のアプリの上に重ねて表示できるようにする」をオンにします。"
                 : "次の画面で「通知へのアクセスを許可」をオンにします。") + "\n終わったら、戻るボタンで、この画面まで戻ってください。"
                 + (guarded() ? "\n\n「アクセスを拒否されました」と出た時は、「閉じる」を押し、この画面まで戻ってください。続けて、解除のしかたを案内します。" : "");
     }
@@ -76,6 +92,8 @@ final class Permit {
         if (what == OVERLAY) {
             ways.add(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + a.getPackageName())));
             ways.add(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION));
+        } else if (what == GUARD) {
+            ways.add(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
         } else {
             if (Build.VERSION.SDK_INT >= 30) {
                 ways.add(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
@@ -88,7 +106,7 @@ final class Permit {
             unlocking = false;
         } else {
             new AlertDialog.Builder(a).setTitle("この機種には設定画面がありません")
-                    .setMessage("パソコンから次のコマンドを実行してください。\n" + (what == OVERLAY ? ADB : ADB_LISTENER))
+                    .setMessage("パソコンから次のコマンドを実行してください。\n" + (what == OVERLAY ? ADB : what == GUARD ? ADB_GUARD : ADB_LISTENER))
                     .setPositiveButton("閉じる", null).show();
         }
     }
@@ -111,7 +129,7 @@ final class Permit {
         int what = asking;
         if (what == 0) return;
         asking = 0;
-        if (what == OVERLAY ? Settings.canDrawOverlays(a) : ProbeService.allowed(a)) {
+        if (what == OVERLAY ? Settings.canDrawOverlays(a) : what == GUARD ? PipGuard.allowed(a) : ProbeService.allowed(a)) {
             Runnable then = next;
             next = null;
             if (then != null) then.run();

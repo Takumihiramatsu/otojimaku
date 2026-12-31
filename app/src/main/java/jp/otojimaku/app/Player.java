@@ -163,6 +163,10 @@ final class Player {
         return s != null && (s.getActions() & action) != 0;
     }
 
+    synchronized boolean seekable() {
+        return can(PlaybackState.ACTION_SEEK_TO);
+    }
+
     synchronized boolean pause() {
         if (controller == null) return false;
         controller.getTransportControls().pause();

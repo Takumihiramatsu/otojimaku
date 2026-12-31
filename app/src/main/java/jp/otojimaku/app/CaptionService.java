@@ -273,10 +273,11 @@ public final class CaptionService extends Service {
         }
         r.mark(++number, Reserve.State.MAKE, "");
         settings.saveReserve(r);
+        int volume = old.hand();
         old.stop();
         boolean link = r.get(number).link();
         // ほかのアプリを使っている間は、勝手に画面を切り替えない
-        prepare(id, null, new Prepare.Prior(old.film(), old.end(), old.app(), link, link && away, number + 1));
+        prepare(id, null, new Prepare.Prior(old.film(), old.end(), old.app(), link, link && away, number + 1, old.stopped(), volume));
         if (link && !away) open(r.get(number).url);
     }
 
@@ -338,6 +339,17 @@ public final class CaptionService extends Service {
             }
 
             @Override
+            public boolean flows() {
+                Reserve r = settings.reserve();
+                return more() && !r.get(number + 1).link();
+            }
+
+            @Override
+            public void next() {
+                onUi(id, () -> pressNext());
+            }
+
+            @Override
             public void ask(String title, String detail) {
                 onUi(id, () -> {
                     asking = true;
@@ -371,7 +383,7 @@ public final class CaptionService extends Service {
                     step = new Step(title, detail, part, resting);
                     phase = 1;
                     status = title;
-                    if (away && left && video() && !resting) away(false); // 動画の全画面に戻って再生した
+                    if (away && left && !between && !resting && returned()) back(); // 動画の全画面に戻って再生した
                     paint();
                     if (stopped) say("字幕づくりを中断しました。動画アプリで再生すると、続きから作ります", 6000);
                 });
@@ -428,7 +440,8 @@ public final class CaptionService extends Service {
 
     /** 今の様子に合わせて、黒い画面・丸いボタン・通知を出し分ける。 */
     private void paint() {
-        boolean hide = step != null && !step.resting && !away && !indoors;
+        boolean hide = step != null && !step.resting && !indoors && !away;
+        boolean veiled = veil() || between; // 小窓を先に隠してから、黒い画面を外す
         if (hide) {
             if (cover == null) cover = new Panel(this, true, elsewhere(), coverChoices(), null);
             cover.show(step.title, step.detail, step.part);
@@ -436,7 +449,7 @@ public final class CaptionService extends Service {
             cover.remove();
             cover = null;
         }
-        boolean round = !hide && !indoors && (step != null || made || cut); // 「おとじまく」の画面には、同じことが書いてある
+        boolean round = !hide && !indoors && !veiled && (step != null || made || cut); // 「おとじまく」の画面には、同じことが書いてある
         if (round) {
             if (bubble == null) bubble = new Bubble(this, this::openCard);
             boolean rest = step != null && step.resting;
@@ -446,10 +459,115 @@ public final class CaptionService extends Service {
             bubble = null;
         }
         if (card != null) {
-            if (round) fillCard();
+            if (round || veiled || shownCard == 9 && hide) fillCard();
             else closeCard();
         }
         note();
+    }
+
+    /** 作っている間は、動画アプリの小窓も隠す。@return 隠せているか */
+    private boolean veil() {
+        PipGuard guard = PipGuard.now();
+        if (guard == null) return false;
+        if (step == null) {
+            guard.uncover();
+            return false;
+        }
+        String word = asking ? "次の作品を待っています" : step.title.split("　")[0];
+        return guard.cover(word, step.resting ? "押すと、続け方を選べます" : step.detail.split("　")[0], step.part, watcher);
+    }
+
+    private final PipGuard.Owner watcher = new PipGuard.Owner() {
+        @Override
+        public void pressed() {
+            openCard();
+        }
+
+        @Override
+        public void grown() {
+            back();
+        }
+    };
+
+    /** 小窓だった動画が、全画面に戻った。作っている途中なら、すぐに黒い画面を出す。 */
+    private void back() {
+        if (step == null || step.resting || prepare == null || between || !away) return;
+        PipGuard guard = PipGuard.now();
+        if (guard == null) {
+            away(false);
+            paint();
+            return;
+        }
+        guard.close(() -> {
+        });
+        away(false);
+        paint();
+        guard.openLater(1000);
+    }
+
+    /** 予約の次の話が始まらない時に、動画アプリの「次のエピソード」のボタンを押す。 */
+    private void pressNext() {
+        PipGuard guard = PipGuard.now();
+        if (guard == null || prepare == null || prepare.app().isEmpty() || between) return;
+        String app = prepare.app();
+        if (guard.next(app) >= 0 || cover == null) return;
+        final int id = session;
+        between = true; // 黒い画面の下は見えないので、幕を閉めて、少しの間だけ外す
+        guard.close(() -> onUi(id, () -> {
+            if (!guard.closed()) { // 幕が使えない時は、映像を見せないことを優先する
+                between = false;
+                return;
+            }
+            cover.remove();
+            cover = null;
+            ui.postDelayed(() -> onUi(id, () -> {
+                guard.next(app);
+                between = false;
+                paint();
+                guard.openLater(400);
+            }), 500);
+        }));
+    }
+
+    private boolean between; // ほかのアプリへ移っている途中。幕を閉めてあるので、黒い画面は外してよい
+
+    /** 動画が小窓になり、その上を隠し終えるまで、幕を閉めておく。移る途中の映像を見せないため。@param go 幕を閉めた後にすること */
+    private void slip(Runnable go) {
+        PipGuard guard = PipGuard.now();
+        if (guard == null || between) {
+            paint();
+            if (go != null) go.run();
+            return;
+        }
+        final int id = session;
+        final long from = SystemClock.elapsedRealtime();
+        between = true;
+        guard.close(() -> onUi(id, () -> {
+            paint(); // 全面を覆う窓があると、その下の小窓の場所が分からない
+            guard.lock();
+            if (go != null) go.run();
+            ui.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    if (id != session || !between) return;
+                    long t = SystemClock.elapsedRealtime() - from;
+                    boolean found = guard.found(), end = step == null || PipGuard.now() != guard;
+                    boolean none = !found && t > (step != null && step.resting ? 1500 : 5000);
+                    boolean wrong = !found && t > (go == null ? 1500 : 3000) && Boolean.TRUE.equals(guard.shows(prepare.app())); // 動画の画面から離れていない
+                    if (!end && !none && !wrong && !guard.ready() && t < 9000) {
+                        ui.postDelayed(this, 60);
+                        return;
+                    }
+                    android.util.Log.i("Otojimaku", "移るまで " + t + "ミリ秒 小窓" + found + " 動画のまま" + wrong);
+                    between = false;
+                    left = true;
+                    if (wrong && !step.resting) away(false);
+                    paint();
+                    if (found && !end) guard.settle();
+                    else guard.openLater(300);
+                }
+            }, 60);
+        }));
     }
 
     private String elsewhere() {
@@ -479,20 +597,46 @@ public final class CaptionService extends Service {
 
     /** 黒い画面を外して、ホーム画面へ出る。動画が小窓になれば、そのまま作り続ける。 */
     private void leave() {
-        away(true);
-        paint();
-        try {
-            startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        } catch (RuntimeException e) {
-            android.util.Log.w("Otojimaku", "ホーム画面", e);
+        if (PipGuard.now() == null && !settings.flag("seePip")) {
+            warn();
+            return;
         }
+        away(true);
+        slip(() -> {
+            try {
+                startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            } catch (RuntimeException e) {
+                android.util.Log.w("Otojimaku", "ホーム画面", e);
+            }
+        });
         tellAway();
+    }
+
+    /** 小窓を隠す許可がない時は、映像が見えてしまうことを先に伝える。 */
+    private void warn() {
+        if (card != null) return;
+        List<Panel.Choice> l = new ArrayList<>();
+        l.add(new Panel.Choice("隠せるように設定する（最初の1回だけ）", "", () -> {
+            closeCard();
+            prepare.pause(); // 設定の間に、先の場面を見せない
+            startActivity(new Intent(this, MainActivity.class).putExtra(MainActivity.GUARD, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        }));
+        l.add(new Panel.Choice("映像が見えてもよい", "", () -> {
+            closeCard();
+            settings.set("seePip");
+            leave();
+        }));
+        l.add(new Panel.Choice("戻る", "", this::closeCard));
+        card = new Panel(this, false, "", l, this::closeCard);
+        shownCard = 9;
+        card.show("小窓に、早送りの映像が映ります", "先の場面が見えてしまいます。小窓を黒く隠すには、許可が1つ要ります。設定の間は、動画を一時停止します", -1);
     }
 
     private void tellAway() {
         final int id = session;
         ui.postDelayed(() -> onUi(id, () -> {
-            if (away && step != null && !step.resting && !prepare.arriving()) say("小窓のまま、字幕を作り続けています。小窓は画面の端へ寄せられます", 7000);
+            if (away && step != null && !step.resting && !prepare.arriving()) say(PipGuard.now() == null ? "小窓のまま、字幕を作り続けています。映像を見たくない時は、小窓を画面の端へ寄せてください"
+                    : "小窓を隠したまま、字幕を作り続けています。黒い小窓は、画面の上半分の中で動かせます", 7000);
         }), 4000);
     }
 
@@ -504,7 +648,13 @@ public final class CaptionService extends Service {
 
     /** 動画の画面が前に出ているとみなせるか。止めた時に時計の帯が出る動画アプリもあるので、横向きの間も動画とみなす。 */
     private boolean video() {
+        if (cover != null && cover.fixed()) return full; // 横向きなのは、黒い画面が保っているため
         return full || getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
+    }
+
+    private boolean returned() {
+        PipGuard guard = PipGuard.now();
+        return guard == null ? video() : Boolean.TRUE.equals(guard.shows(prepare.app()));
     }
 
     /** 前に出ているアプリが、全画面かどうかが変わった。動画の全画面から離れたら、ほかのアプリを使えるようにする。 */
@@ -515,14 +665,14 @@ public final class CaptionService extends Service {
     }
 
     private final Runnable settle = () -> {
-        if (prepare == null) return;
+        if (prepare == null || between) return;
         if (video()) {
             wasFull = true;
         } else {
             if (away) left = true;
             else if (wasFull && cover != null && !prepare.holding()) {
                 away(true);
-                paint();
+                slip(null);
                 tellAway();
             }
         }
@@ -533,6 +683,12 @@ public final class CaptionService extends Service {
     private void openCard() {
         if (card != null) return;
         List<Panel.Choice> l = new ArrayList<>();
+        PipGuard guard = PipGuard.now();
+        boolean small = guard != null && step != null && guard.found();
+        if (small && step.resting && !cut && !asking) l.add(new Panel.Choice("続きを作る", "", () -> {
+            closeCard();
+            prepare.play();
+        }));
         if (cut) l.add(new Panel.Choice("続ける（もう一度許可する）", "", () -> {
             closeCard();
             startActivity(new Intent(this, MainActivity.class).putExtra(MainActivity.AGAIN, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -554,6 +710,17 @@ public final class CaptionService extends Service {
                 startActivity(video.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             }));
         }
+        if (small && !cut && !step.resting) l.add(new Panel.Choice("動画の画面に戻る（黒い画面のまま）", "", () -> {
+            closeCard();
+            guard.expand(() -> {
+                Intent video = prepare == null ? null : getPackageManager().getLaunchIntentForPackage(prepare.app());
+                if (video != null) startActivity(video.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            });
+        }));
+        if (small && !cut && step.resting) l.add(new Panel.Choice("小窓を操作する（10秒間、映像が見えます）", "", () -> {
+            closeCard();
+            guard.rest(10000);
+        }));
         l.add(new Panel.Choice(step != null && !step.resting && !cut ? "閉じて、ほかのアプリを使う" : "閉じる", "", this::closeCard));
         if (step != null && !cut) l.add(asking ? new Panel.Choice("残りはやめて、できた字幕で見る", "", () -> {
             closeCard();
@@ -568,7 +735,7 @@ public final class CaptionService extends Service {
         }));
         l.add(made && finished > 1 ? new Panel.Choice("終わる", "", this::stopSelf)
                 : new Panel.Choice(made ? "字幕を消して終わる" : "やめる", sure(), this::stopSelf));
-        card = new Panel(this, false, "", l, this::closeCard);
+        card = new Panel(small ? guard : this, false, "", l, this::closeCard);
         shownCard = cardKind();
         fillCard();
     }
@@ -580,6 +747,7 @@ public final class CaptionService extends Service {
     }
 
     private void fillCard() {
+        if (shownCard == 9) return;
         if (shownCard != cardKind()) { // 出しているボタンが、今の様子と合わなくなった
             closeCard();
             return;
@@ -602,6 +770,11 @@ public final class CaptionService extends Service {
         if (bubble != null) bubble.remove();
         bubble = null;
         step = null;
+        between = false;
+        if (PipGuard.now() != null) {
+            PipGuard.now().uncover();
+            PipGuard.now().open();
+        }
         made = away = left = wasFull = cut = asking = drawing = false;
         noted = "";
     }

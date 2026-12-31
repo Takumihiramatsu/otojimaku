@@ -27,6 +27,7 @@ import java.nio.ByteOrder;
  * talk=true なら会話の音を流し、再生速度・位置の移動・一時停止ができる（声の高さは変えない）。
  * series=3 なら3話の作品で、終わると次の話へ進む（auto=falseなら進まない。skipend=trueなら、終わりの1割を飛ばして進む）。
  * リンク https://film.example/play/2?at=20 でも開く。末尾の数字が何話目か、atが前に見た所。
+ * fragile=true なら、終わり際に外から止められると、次の話へ自動で進まず、「次のエピソード」のボタンを出して待つ。auto=falseでもボタンを出す。
  * full=true なら横向きの全画面。ホームへ出た時は、pip=true なら小窓になり、そうでなければ止まる（実際の動画アプリと同じ）。
  */
 public final class PlayerActivity extends Activity {
@@ -41,6 +42,9 @@ public final class PlayerActivity extends Activity {
     private boolean auto = true;
     private boolean same;            // どの話も、同じ題名にする
     private boolean skipend;
+    private boolean fragile;
+    private boolean stuck;
+    private android.widget.Button button; // 終わりの画面の、次の話へ進むボタン
     private boolean slow;            // 次の話で、等速に戻る
     private boolean leaving;
     private long lastAt;
@@ -84,11 +88,13 @@ public final class PlayerActivity extends Activity {
             session.setCallback(new MediaSession.Callback() {
                 @Override
                 public void onPlay() {
+                    if (fragile && position() >= talk.length * 1000L / RATE - 300) seek(0); // 終わりで再生を押すと、同じ話が最初から流れる
                     play(true);
                 }
 
                 @Override
                 public void onPause() {
+                    if (fragile && position() > talk.length * 900L / RATE) stuck = true;
                     play(false);
                 }
 
@@ -139,6 +145,7 @@ public final class PlayerActivity extends Activity {
         same = i.getBooleanExtra("same", same);
         skipend = i.getBooleanExtra("skipend", skipend);
         slow = i.getBooleanExtra("slow", slow);
+        fragile = i.getBooleanExtra("fragile", fragile);
         pip = i.getBooleanExtra("pip", pip || link != null);
         full = i.getBooleanExtra("full", full || link != null);
         if (link != null) {
@@ -151,7 +158,7 @@ public final class PlayerActivity extends Activity {
         }
         if (full) {
             setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
-            getWindow().getDecorView().setBackgroundColor(0xFF2B5A7A);
+            getWindow().getDecorView().setBackgroundColor(0xFFB4007A);
             getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                     | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
         }
@@ -168,6 +175,8 @@ public final class PlayerActivity extends Activity {
             System.arraycopy(whole, turn, x, 0, x.length - turn);
             System.arraycopy(whole, 0, x, x.length - turn, turn);
             episode = to;
+            stuck = false;
+            if (button != null) button.setVisibility(View.GONE);
             talk = x;
             leaving = false;
             if (slow) speed = 1;
@@ -260,7 +269,18 @@ public final class PlayerActivity extends Activity {
                 go(episode + 1, 0);
             } else if (playing && (at >= end - 50 || ended && ready == null && at == lastAt)) { // 早送りでは、位置が終わりの少し手前で止まる
                 play(false);
-                if (episode < series && auto && !leaving) {
+                if (episode < series && (!auto || stuck)) {
+                    if (button == null) {
+                        button = new android.widget.Button(PlayerActivity.this);
+                        button.setText("次のエピソード");
+                        button.setOnClickListener(v -> {
+                            Log.i("OtojimakuTest", "ボタンで次の話へ");
+                            go(episode + 1, 0);
+                        });
+                        addContentView(button, new android.widget.FrameLayout.LayoutParams(600, 200, android.view.Gravity.CENTER));
+                    }
+                    button.setVisibility(View.VISIBLE);
+                } else if (episode < series && !leaving) {
                     leaving = true;
                     ui.postDelayed(() -> {
                         if (leaving) go(episode + 1, 0);
