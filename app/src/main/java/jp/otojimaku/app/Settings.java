@@ -3,7 +3,11 @@ package jp.otojimaku.app;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import java.util.HashSet;
+import java.util.Set;
+
 import jp.otojimaku.core.Band;
+import jp.otojimaku.core.Reserve;
 
 /** 端末内だけに保存する設定。 */
 final class Settings {
@@ -42,6 +46,19 @@ final class Settings {
     void save(String key, int n) { p.edit().putInt(key, n).apply(); }
     boolean flag(String key) { return p.getBoolean(key, false); }
     void set(String key) { p.edit().putBoolean(key, true).apply(); }
+
+    /** 字幕づくりの予約。 */
+    Reserve reserve() { return Reserve.read(p.getString("reserve", "")); }
+    void saveReserve(Reserve r) { p.edit().putString("reserve", r.save()).apply(); }
+
+    /** 予約で作り、見終わったら消す字幕（ファイルの名前）。 */
+    boolean once(String name) { return p.getStringSet("once", new HashSet<>()).contains(name); }
+    void once(String name, boolean on) {
+        Set<String> all = new HashSet<>(p.getStringSet("once", new HashSet<>())); // 受け取った集まりは、直接変えてはいけない
+        if (on) all.add(name);
+        else all.remove(name);
+        p.edit().putStringSet("once", all).apply();
+    }
 
     /** 速さを測った結果。 */
     String speed() { return p.getString("speed", ""); }

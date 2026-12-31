@@ -55,9 +55,12 @@ if sys.argv[2:] == ['kept']:  # 残した字幕で、12秒の所から見た時
 for word, at in (('ヤンバル／クイナ／出会い', 7.09), ('Aは／打ち上げの／成功率', 14.1), ('はぐれた／風で舞い', 26.8), ('看板／なぎ倒', 33.4)):
     got = first(word, rows[:cut], at)
     check(f'「{word}」のズレ', got is not None and abs(got - at) < 0.6, '出ていない' if got is None else f'{got - at:+.2f}秒')
-if sys.argv[2:] == ['cut']:
+if sys.argv[2:] == ['cut']:  # 文の途中で切れた時は、続きの字幕が、切れた所の時刻から出るか
+    text = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+    at = float(re.search(r'中断 位置[\d.]+ 作り終えた所([\d.]+)', text)[1])
     got = first('打ち上げの／成功率', rows[:cut], 14.8)
-    check('つなぎ目の続きのズレ', got is not None and -0.7 - 0.6 < got - 15.2 < 0.6, '出ていない' if got is None else f'{got - 15.2:+.2f}秒')
+    gap = None if got is None else min(got - 14.1, got - at, key=abs)
+    check(f'つなぎ目（{at:.1f}秒）の続きのズレ', gap is not None and abs(gap) < 0.6, '出ていない' if gap is None else f'{gap:+.2f}秒')
 talk = [next((s for at, s in rows[:cut] if at and at > 47 and w in s), '') for w in ('早くおじ', '成功率は高い', '男の話', '打ち上げ費用')]
 who = [re.search(r'([A-H]?):[^: ]*' + w, s) for w, s in zip(('早くおじ', '成功率は高い', '男の話', '打ち上げ費用'), talk)]
 who = [m[1] if m else '?' for m in who]

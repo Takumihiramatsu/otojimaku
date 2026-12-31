@@ -20,9 +20,24 @@
   chrome.runtime.onMessage.addListener((m, _from, reply) => {
     if (m.cmd === 'start') ({ prepare, kept }[m.mode] ?? live)(m);
     if (m.cmd === 'stop') stop();
-    if (m.cmd === 'finish') job?.finish();
+    if (m.cmd === 'finish') job?.enough();
+    if (m.cmd === 'go') location.assign(m.url);
+    if (m.cmd === 'tell' || (m.cmd === 'ready' && m.text)) tell(m.text);
+    if (m.cmd === 'ready') {
+      const v = mainVideo();
+      reply({ ok: !!v && Number.isFinite(v.duration) && v.readyState >= 2 });
+    }
     if (m.cmd === 'status') reply({ doing: host ? doing : null });
   });
+
+  /** 動画を待つ間などに、短い案内だけを出す。 */
+  function tell(text) {
+    if (!host) {
+      ui = build({ size: 1, place: 0 });
+      doing = 'error';
+    }
+    notice(text);
+  }
 
   /** 映像を早送りで流して先に字幕を作り、できあがったら映像に合わせて出す。 */
   function prepare(m) {
@@ -33,6 +48,7 @@
     if (!video || !Number.isFinite(video.duration)) {
       port = connect(); // 聞き取り側を片付ける
       port.disconnect();
+      if (m.line) chrome.runtime.sendMessage({ cmd: 'broken' });
       notice('長さの分かる動画が見つかりません。動画を再生してから押すか、「すぐ見る」を使ってください');
       return;
     }
@@ -60,6 +76,7 @@
       mine.disconnect();
       ui.panel.hidden = true;
       doing = 'error';
+      if (m.line) chrome.runtime.sendMessage({ cmd: 'broken' });
       notice(text);
     };
     const finish = () => {
@@ -69,7 +86,13 @@
       video.pause();
       mine.postMessage({ end: true });
     };
-    job = { finish, cancel: () => touched && restore() };
+    // 「ここまでで見る」。残りの予約は作らず、見始める
+    const enough = () => {
+      if (m.line) chrome.runtime.sendMessage({ cmd: 'broken' });
+      m.line = null;
+      finish();
+    };
+    job = { finish, enough, cancel: () => touched && restore() };
     doing = 'prepare';
 
     let last = -1;
@@ -114,7 +137,7 @@
       const spent = (performance.now() - began) / 1000;
       const left = part > 0.01 && spent > 8 ? Math.ceil((spent / part - spent) / 60) : Math.ceil((length - from) / FAST / 60);
       ui.bar.style.width = `${Math.min(100, part * 100)}%`;
-      ui.title.textContent = checking ? '映像と字幕の時刻を合わせています' : ending ? '字幕を整えています' : `字幕を準備しています　${Math.floor(part * 100)}%`;
+      ui.title.textContent = checking ? '映像と字幕の時刻を合わせています' : ending ? '字幕を整えています' : `字幕を準備しています${m.line?.all > 1 ? `（${m.line.number}/${m.line.all}件目）` : ''}　${Math.floor(part * 100)}%`;
       ui.detail.textContent = going && !ending
         ? video.paused && !hold ? '映像が止まっています。再生ボタンを押すと続けます'
           : performance.now() - moved > 30000 ? '映像の読み込みを待っています。続く時は、通信の状態を確かめてください'
@@ -158,12 +181,20 @@
         // 「残す」を選んでいなければ、字幕はこのページのメモリにだけある
         if (m.keep && r.captions.speech.length + r.captions.sounds.length) {
           const mineUi = ui;
-          const k = await chrome.runtime.sendMessage({ cmd: 'keep', url: page, entry: { title: document.title, ...range, ...r.captions } })
+          const k = await chrome.runtime.sendMessage({ cmd: 'keep', url: page, entry: { title: document.title, ...range, ...r.captions, ...(m.once && { once: true }) } })
             .catch((e) => ({ ok: false, error: e.message }));
           if (ui !== mineUi || !host) return; // 待つ間に停止された
+          if (m.line) { // 次の作品へ。まだ残っていれば、このタブで開く
+            ui.panel.hidden = false;
+            ui.title.textContent = `${m.line.number}件目の字幕ができました`;
+            ui.detail.textContent = '次へ進みます。画面を閉じずにお待ちください';
+            chrome.runtime.sendMessage({ cmd: 'made' });
+            return;
+          }
           more += !k.ok ? `。字幕は残せませんでした: ${k.error}` : k.older ? '。前に残した長い字幕は、そのままです' : '。字幕をこのパソコンに残しました';
         }
-        watch(video, r.captions, { ...range, page, hello: '字幕の準備ができました', more });
+        if (m.line) chrome.runtime.sendMessage({ cmd: 'made' }); // 字幕にできる音がなかった時も、次へ進む
+        else watch(video, r.captions, { ...range, page, hello: '字幕の準備ができました', more });
       }
     });
     mine.postMessage({ mode: 'prepare', streamId: m.streamId, sense: m.sense, rate: FAST });
@@ -178,11 +209,11 @@
     if (!e) return notice('この作品の字幕は、残っていません');
     if (!video || !Number.isFinite(video.duration)) return notice('動画が見つかりません。動画を再生してから、もう一度押してください');
     if (Math.abs(video.duration - e.length) >= 1) return notice('残した時と動画の長さが違うため、使えません。もう一度「先に字幕化して見る」を使ってください');
-    watch(video, e, { ...e, page: location.href, hello: '残しておいた字幕を読み込みました', more: '' });
+    watch(video, e, { ...e, page: location.href, hello: m.line ? `${m.line.all}件の字幕ができました。ほかの作品は、そのページで「残した字幕で見る」を押します` : '残しておいた字幕を読み込みました', more: '', key: e.once && m.key });
   }
 
   /** 準備した字幕を、映像の時刻に合わせて出す。 */
-  function watch(video, { speech, sounds }, { from, to, page, length, hello: head, more }) {
+  function watch(video, { speech, sounds }, { from, to, page, length, hello: head, more, key: once }) {
     chrome.storage.local.get({ nudge: 0 }).then((s) => { nudge = s.nudge; });
     doing = 'watch';
     const part = to < length - 2 ? `（${clock(from)}〜${clock(to)}）` : '';
@@ -194,6 +225,10 @@
       const same = location.href === page && Math.abs(video.duration - length) < 1; // 別の作品には出さない
       const t = video.currentTime - nudge; // 手で合わせた分
       if (!video.paused) hello = '';
+      if (once && same && !video.paused && t > from + (to - from) * 0.95) { // 予約で作った字幕は、見終わったら消す。今の画面には残る
+        chrome.runtime.sendMessage({ cmd: 'forget', keys: [once] });
+        once = '';
+      }
       const on = (list) => (same ? list.filter((c) => c.start <= t && t < c.end) : []);
       const lines = on(speech).slice(-2), tops = forScreen(on(sounds).map((c) => c.sound), lines.length);
       const text = !same ? '' : hello || (!video.paused && (t > to + 1 || t < from - 1) ? 'ここは字幕の準備ができていません' : '');

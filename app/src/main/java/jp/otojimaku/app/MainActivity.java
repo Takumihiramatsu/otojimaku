@@ -34,6 +34,7 @@ import java.util.List;
 import java.util.Locale;
 
 import jp.otojimaku.core.Band;
+import jp.otojimaku.core.Reserve;
 
 /**
  * 操作する画面。「見る」を最初に置き、準備・見た目・設定は1段下に分ける。
@@ -45,7 +46,8 @@ public final class MainActivity extends Activity {
     private static final int OTHER = 2;
     private static final int LOOK = 3;
     private static final int TUNE = 4;
-    private static final String[] TITLES = {"おとじまく", "準備と確認", "ほかの見方", "字幕の見た目", "設定"};
+    private static final int LINE = 5;
+    private static final String[] TITLES = {"おとじまく", "準備と確認", "ほかの見方", "字幕の見た目", "設定", "字幕づくりの予約"};
 
     private static final int ASK_MIC = 1;
     private static final int PROBE = 2;
@@ -56,6 +58,8 @@ public final class MainActivity extends Activity {
     private static final int ASK_NOTE = 7;
     /** 音の受け取りが切れた後、続けるために開かれた */
     static final String AGAIN = "again";
+    /** 予約の画面を開く */
+    static final String RESERVED = "reserved";
     private static final String UNEXT = "jp.unext.mediaplayer";
 
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -99,7 +103,19 @@ public final class MainActivity extends Activity {
         again(i);
     }
 
+    /** ほかの画面や、動画アプリの「共有」から開かれた時。 */
     private void again(Intent i) {
+        if (Intent.ACTION_SEND.equals(i.getAction())) {
+            i.setAction(Intent.ACTION_MAIN); // 画面を作り直した時に、2回足さない
+            CharSequence text = i.getCharSequenceExtra(Intent.EXTRA_TEXT);
+            show(LINE, null);
+            reserve(text == null ? "" : text.toString(), i.getStringExtra(Intent.EXTRA_SUBJECT));
+            return;
+        }
+        if (i.getBooleanExtra(RESERVED, false)) {
+            i.removeExtra(RESERVED);
+            show(LINE, null);
+        }
         if (!i.getBooleanExtra(AGAIN, false) || !CaptionService.cut) return;
         i.removeExtra(AGAIN);
         ask(RESUME);
@@ -136,7 +152,12 @@ public final class MainActivity extends Activity {
 
     /** 最初の画面に出すものが変わる状態。 */
     private static int state() {
-        return CaptionService.mode + (CaptionService.cut ? 100 : 0);
+        return CaptionService.mode + (CaptionService.cut ? 100 : 0) + (making() ? 200 : 0);
+    }
+
+    /** 字幕を作っている途中か。別の見方を始めると、作りかけが消えてしまう */
+    private static boolean making() {
+        return CaptionService.mode == CaptionService.PREPARE && CaptionService.phase == 1;
     }
 
     // ---- 画面の組み立て ----
@@ -188,6 +209,7 @@ public final class MainActivity extends Activity {
         else if (to == CHECK) check();
         else if (to == OTHER) other();
         else if (to == LOOK) look();
+        else if (to == LINE) line();
         else tune();
         setContentView(root);
 
@@ -205,11 +227,13 @@ public final class MainActivity extends Activity {
         if (CaptionService.mode != 0) running();
         boolean todo = unfinished() > 0 && !settings.flag("later"), busy = CaptionService.mode != 0;
         if (todo) row("準備と確認", "あと" + unfinished() + "つ。はじめに1回だけ、3分ほどです", !busy, () -> show(CHECK, null));
-        int kept = new Shelf(this).list().size();
+        int kept = making() ? 0 : new Shelf(this).list().size();
         if (kept > 0) row("残した字幕で見る", kept + "作品。待たずに見られます", !todo && !busy, this::shelf);
-        row("先に字幕化して見る", "おすすめ。映像にぴったり合います。はじめに、作品の長さの半分ほど待ちます", !todo && !busy && kept == 0, () -> direct(PREPARE, true));
-        row("すぐ見る", "待たずに始まります。字幕は1〜2秒遅れます", false, () -> direct(DIRECT, true));
-        row("ほかの見方", "マイクで聞く", false, () -> show(OTHER, null));
+        if (!making()) row("先に字幕化して見る", "おすすめ。映像にぴったり合います。はじめに、作品の長さの半分ほど待ちます", !todo && !busy && kept == 0, () -> begin(false));
+        if (!making()) row("すぐ見る", "待たずに始まります。字幕は1〜2秒遅れます", false, () -> direct(DIRECT, true));
+        if (CaptionService.mode == 0) tidy();
+        if (CaptionService.mode != CaptionService.PREPARE) row("予約して続けて作る", "最大3件。連続ドラマも、別々の映画も、順に作ります", false, () -> show(LINE, null)).value(brief(settings.reserve()));
+        if (!making()) row("ほかの見方", "マイクで聞く", false, () -> show(OTHER, null));
         row("字幕の見た目", "文字の大きさ・帯の色と透過・場所", false, () -> show(LOOK, null))
                 .value(Settings.SIZES[settings.size()] + "・" + Band.NAMES[settings.bandColor()] + settings.bandClear() + "%");
         row("設定", "タイミング・残し方・再生速度", false, () -> show(TUNE, null));
@@ -235,14 +259,28 @@ public final class MainActivity extends Activity {
         if (CaptionService.cut) {
             row("続ける", "許可の画面で、もう一度「画面全体を共有」を選びます", true, () -> ask(RESUME));
         } else if (mode == CaptionService.PREPARE || mode == CaptionService.WATCH || mode == CaptionService.DIRECT) {
+            boolean link = mode == CaptionService.PREPARE && settings.reserve().size() > 0 && settings.reserve().get(0).link();
             TextView next = parts.text(card, mode == CaptionService.PREPARE
                     ? "① 動画アプリを開き、作品を最初から再生します\n② 再生速度を" + Settings.RATES[settings.rate()] + "にして、最初に戻します\n③ 画面が隠れたら、字幕ができるまで待ちます"
                     : mode == CaptionService.WATCH ? "動画アプリを開き、作品を等速（1.0倍）で再生します" : "動画アプリを開いて、再生します", 14, Color.WHITE, false);
             next.setPadding(0, parts.dp(8), 0, 0);
-            row("動画アプリを開く", "ここから選んでも、ホーム画面から自分で開いても構いません", true, this::openVideo);
+            CharSequence first = next.getText();
+            if (mode == CaptionService.PREPARE) live.add(() -> {
+                CharSequence s = CaptionService.phase == 0 ? first : CaptionService.phase == 2 ? "動画アプリを開き、作品を最初から、等速（1.0倍）で再生します"
+                        : "作っている間は、ほかのアプリを使えます。動画の小窓は閉じないでください";
+                if (!android.text.TextUtils.equals(s, next.getText())) next.setText(s);
+            });
+            if (link && settings.reserve().get(0).state == Reserve.State.MAKE) row("1件目を開く", settings.reserve().label(0), true, () -> openLink(settings.reserve().get(0).url));
+            row("動画アプリを開く", "ここから選んでも、ホーム画面から自分で開いても構いません", !link, this::openVideo);
+        }
+        if (mode == CaptionService.PREPARE) {
+            Ui.Row line = row("予約", "次の作品も、続けて作れます。最大3件", false, () -> show(LINE, null));
+            live.add(() -> line.value(brief(settings.reserve())));
         }
         if (mode == CaptionService.PREPARE || mode == CaptionService.WATCH) timing(card);
-        row("停止する", "字幕を消して終わります", false, () -> stopService(new Intent(this, CaptionService.class)));
+        Ui.Row end = row("停止する", "", false, () -> stopService(new Intent(this, CaptionService.class)));
+        live.add(() -> end.sub(CaptionService.mode == CaptionService.PREPARE && CaptionService.finished > 1 || making() && CaptionService.finished > 0
+                ? "終わります。できた" + CaptionService.finished + "件の字幕は残ります" : "字幕を消して終わります"));
     }
 
     private void timing(ViewGroup parent) {
@@ -392,6 +430,124 @@ public final class MainActivity extends Activity {
         parts.chips(list, "先に字幕化する時の再生速度", Settings.RATES, null, settings::rate, n -> settings.save("rate", n));
     }
 
+    // ---- 予約 ----
+
+    private static String brief(Reserve r) {
+        int done = 0;
+        for (int i = 0; i < r.size(); i++) if (r.get(i).state == Reserve.State.DONE) done++;
+        return r.size() == 0 || r.size() == 1 && !r.get(0).link() ? "" : done > 0 ? done + "/" + r.size() + "件できました" : r.size() + "件";
+    }
+
+    /** 動いていない時に、前の続きや作り終えたものを片付ける。 */
+    private void tidy() {
+        Reserve r = settings.reserve();
+        String before = r.save();
+        r.tidy();
+        if (!r.save().equals(before)) settings.saveReserve(r);
+    }
+
+    private void line() {
+        boolean making = CaptionService.mode == CaptionService.PREPARE;
+        if (!making) tidy();
+        Reserve r = settings.reserve();
+        TextView head = parts.text(list, "上から順に作ります。できた字幕は、見るまでこの端末に残します（文字と時刻だけ）。", 14, Ui.SUB, false);
+        head.setPadding(parts.dp(4), parts.dp(8), 0, 0);
+        parts.chips(list, "続けて作る件数", new String[]{"1件", "2件", "3件"}, null, () -> settings.reserve().size() - 1, n -> {
+            Reserve now = settings.reserve();
+            now.count(n + 1);
+            settings.saveReserve(now);
+            ui.post(() -> show(LINE, null));
+        });
+        for (int i = 0; i < r.size(); i++) {
+            int n = i;
+            Ui.Row one = row((i + 1) + "件目", r.label(i), false, () -> place(n));
+            live.add(() -> {
+                Reserve now = settings.reserve();
+                if (n >= now.size()) return;
+                Reserve.Item it = now.get(n);
+                one.sub(now.label(n)).value(it.state == Reserve.State.DONE ? "できました" : it.state == Reserve.State.MAKE ? "作成中" : it.link() ? "リンク" : n == 0 ? "" : "自動で続く");
+            });
+        }
+        if (!making && CaptionService.mode == 0) row("この順に作り始める", r.size() < 2 ? "1件だけ作ります" : r.size() + "件を続けて作ります", true, () -> begin(true));
+        parts.head(list, "連続ドラマ");
+        parts.text(list, "件数を選ぶだけです。U-NEXTの「プレーヤー設定」→「再生終了後に次話を再生」をオンにしておくと、次の話へ自動で進みます。", 14, Color.WHITE, false);
+        parts.head(list, "別々の作品");
+        parts.text(list, "動画アプリやブラウザーで作品のページを開き、「共有」→「おとじまく」を選ぶと、ここに入ります。", 14, Color.WHITE, false);
+        row("コピーしたリンクを足す", "作品のページのリンクをコピーしてから押します", false, () -> {
+            android.content.ClipData c = getSystemService(android.content.ClipboardManager.class).getPrimaryClip();
+            CharSequence text = c == null || c.getItemCount() == 0 ? null : c.getItemAt(0).coerceToText(this);
+            reserve(text == null ? "" : text.toString(), null);
+        });
+    }
+
+    /** 予約の1つを押した時。 */
+    private void place(int n) {
+        Reserve r = settings.reserve();
+        if (n >= r.size() || r.get(n).state != Reserve.State.WAIT) return;
+        new AlertDialog.Builder(this).setTitle((n + 1) + "件目").setMessage(r.label(n))
+                .setPositiveButton("予約から外す", (d, w) -> {
+                    Reserve now = settings.reserve();
+                    now.remove(n);
+                    settings.saveReserve(now);
+                    show(LINE, null);
+                })
+                .setNegativeButton("閉じる", null).show();
+    }
+
+    /** 届いた文字の中のリンクを、予約に足す。 */
+    private void reserve(String text, String subject) {
+        Reserve.Item it = Reserve.parse(text);
+        if (it == null) {
+            parts.dialog("作品のリンクが見つかりません", "作品のページを開いて、「共有」から「おとじまく」を選ぶか、リンクをコピーしてください。");
+            return;
+        }
+        if (it.title.isEmpty() && subject != null) it = Reserve.parse(subject + " " + it.url);
+        if (CaptionService.mode == 0) tidy();
+        Reserve r = settings.reserve();
+        int n = r.add(it);
+        if (n < 0) {
+            parts.dialog("予約は3件までです", "1つ外してから、もう一度足してください。");
+            return;
+        }
+        settings.saveReserve(r);
+        show(LINE, null);
+        Toast.makeText(this, (n + 1) + "件目に入れました", Toast.LENGTH_SHORT).show();
+    }
+
+    /** 予約の順に作り始める。@param all falseなら、予約があるかを確かめてから */
+    private void begin(boolean all) {
+        int n = settings.reserve().size();
+        if (all || n < 2 && !(n == 1 && settings.reserve().get(0).link())) {
+            direct(PREPARE, true);
+            return;
+        }
+        new AlertDialog.Builder(this).setTitle("予約が" + n + "件あります")
+                .setMessage("予約の順に続けて作りますか。")
+                .setPositiveButton("予約の順に作る", (d, w) -> direct(PREPARE, true))
+                .setNegativeButton("予約を消して、1件だけ作る", (d, w) -> {
+                    settings.saveReserve(new Reserve());
+                    direct(PREPARE, true);
+                }).show();
+    }
+
+    private void openLink(String url) {
+        android.net.Uri page = android.net.Uri.parse(url);
+        Intent i = new Intent(Intent.ACTION_VIEW, page);
+        try {
+            if ("video.unext.jp".equals(page.getHost())) { // ブラウザーではなく、アプリで開く
+                try {
+                    startActivity(new Intent(i).setPackage(UNEXT));
+                    return;
+                } catch (ActivityNotFoundException ignored) {
+                    // アプリが入っていない
+                }
+            }
+            startActivity(i);
+        } catch (ActivityNotFoundException e) {
+            parts.dialog("リンクを開けません", "動画アプリで作品を開いて、再生してください。");
+        }
+    }
+
     /** 動画アプリを、利用者が選んで開く。自動では開かない。 */
     private void openVideo() {
         PackageManager m = getPackageManager();
@@ -428,7 +584,7 @@ public final class MainActivity extends Activity {
         List<Shelf.Item> all = new Shelf(this).list();
         if (all.isEmpty()) return;
         String[] names = new String[all.size()];
-        for (int i = 0; i < names.length; i++) names[i] = all.get(i).label();
+        for (int i = 0; i < names.length; i++) names[i] = all.get(i).label() + (settings.once(all.get(i).file.getName()) ? "・見終わったら消えます" : "");
         new AlertDialog.Builder(this)
                 .setTitle("見る作品を選んでください")
                 .setItems(names, (d, n) -> new AlertDialog.Builder(this)

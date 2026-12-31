@@ -5,6 +5,7 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
@@ -12,6 +13,7 @@ import android.content.res.Configuration;
 import android.media.AudioManager;
 import android.media.projection.MediaProjection;
 import android.media.projection.MediaProjectionManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
@@ -24,6 +26,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import jp.otojimaku.core.Caption;
+import jp.otojimaku.core.Reserve;
 import jp.otojimaku.core.SoundDictionary;
 import jp.otojimaku.core.SoundPicker;
 import jp.otojimaku.core.SpeechLine;
@@ -50,12 +53,17 @@ public final class CaptionService extends Service {
     static volatile boolean inside;
     /** 画面の共有を止めた時などに音の受け取りが切れ、続けるには許可がもう一度要る */
     static volatile boolean cut;
+    /** 先に字幕化する時の段階。0=動画を待っている 1=作っている 2=できた */
+    static volatile int phase;
+    /** 今回、作り終えた件数 */
+    static volatile int finished;
     private final android.content.SharedPreferences.OnSharedPreferenceChangeListener looks = (p, key) -> {
         if ("size".equals(key) || "place".equals(key)) rebuild();
     };
 
     private static final int NOTE_ID = 1;
     private static final int DONE_ID = 3;
+    private static final int NEXT_ID = 4;
     private static final long TICK_MS = 300;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -79,6 +87,10 @@ public final class CaptionService extends Service {
     private boolean wasFull;
     private boolean indoors;     // 「おとじまく」の画面が開いている
     private String noted = "";
+    private int number;          // 予約の何件目を作っているか（0から）
+    private volatile boolean last; // 残りの予約は作らず、見始める
+    private boolean asking;      // 次の作品を、利用者に再生してもらうのを待っている
+    private int maker;           // 前の作品のスレッドから、遅れて届いた知らせを捨てるため
 
     private static final class Step {
         final String title;
@@ -146,10 +158,19 @@ public final class CaptionService extends Service {
         if (mic || direct) {
             wake = ((PowerManager) getSystemService(Context.POWER_SERVICE))
                     .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "otojimaku:mic");
-            wake.acquire(6 * 60 * 60 * 1000L);
+            wake.acquire(10 * 60 * 60 * 1000L);
         }
         if (mode == PREPARE || mode == WATCH) {
-            prepare(id, mode == WATCH ? String.valueOf(intent.getStringExtra(FILE)) : null);
+            number = finished = phase = 0;
+            last = false;
+            if (mode == PREPARE) { // 予約がなければ、1件だけの予約として扱う。作っている間に足せる
+                Reserve r = settings.reserve();
+                r.tidy();
+                r.count(Math.max(1, r.size()));
+                r.mark(0, Reserve.State.MAKE, "");
+                settings.saveReserve(r);
+            }
+            prepare(id, mode == WATCH ? String.valueOf(intent.getStringExtra(FILE)) : null, null);
         } else if (mode == HERE || direct) {
             status = "聞き取りを開始しています";
             overlay.state(speech ? "セリフの認識を準備しています" : "聞き取りを開始しました");
@@ -233,9 +254,102 @@ public final class CaptionService extends Service {
         ui.postDelayed(() -> onUi(id, this::stopSelf), 20000);
     }
 
-    private void prepare(int id, String kept) {
+    /** 「（2/3件目）」。1件だけなら空文字 */
+    private String tag() {
+        int all = mode == PREPARE ? settings.reserve().size() : 1;
+        return all < 2 ? "" : "（" + Math.min(all, number + 1) + "/" + all + "件目）";
+    }
+
+    /** 予約の次の作品に移る。 */
+    private void advance(int id) {
+        Prepare old = prepare;
+        Reserve r = settings.reserve();
+        r.mark(number, Reserve.State.DONE, old.title());
+        finished++;
+        if (number + 1 >= r.size()) { // 直前に、残りの予約が外された
+            settings.saveReserve(r);
+            enough();
+            return;
+        }
+        r.mark(++number, Reserve.State.MAKE, "");
+        settings.saveReserve(r);
+        old.stop();
+        boolean link = r.get(number).link();
+        // ほかのアプリを使っている間は、勝手に画面を切り替えない
+        prepare(id, null, new Prepare.Prior(old.film(), old.end(), old.app(), link, link && away, number + 1));
+        if (link && !away) open(r.get(number).url);
+    }
+
+    /** 予約したリンクを、動画アプリで開く。 */
+    private void open(String url) {
+        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        String app = prepare == null ? "" : prepare.app();
+        try {
+            if (app.isEmpty()) throw new ActivityNotFoundException();
+            startActivity(new Intent(i).setPackage(app));
+        } catch (ActivityNotFoundException e) {
+            try {
+                startActivity(i);
+            } catch (RuntimeException e2) {
+                android.util.Log.w("Otojimaku", "リンクを開けません", e2);
+            }
+        }
+    }
+
+    /** 残りの予約をやめて、できた字幕で見る。 */
+    private void enough() {
+        List<Shelf.Item> all = new Shelf(this).list();
+        if (all.isEmpty()) {
+            stopSelf();
+            return;
+        }
+        asking = false;
+        step = null;
+        made = true;
+        phase = 2;
+        prepare.stop();
+        prepare(session, all.get(0).file.getName(), null);
+        paint();
+    }
+
+    private void prepare(int id, String kept, Prepare.Prior prior) {
+        final int mine = ++maker;
         status = kept != null ? "残した字幕を表示しています" : "先に字幕化しています";
-        prepare = new Prepare(this, projection, dict, settings, kept, new Prepare.Listener() {
+        prepare = new Prepare(this, projection, dict, settings, kept, prior, new Prepare.Listener() {
+            private void onUi(int id, Runnable r) {
+                CaptionService.this.onUi(id, () -> {
+                    if (mine == maker) r.run();
+                });
+            }
+
+            @Override
+            public String tag() {
+                return CaptionService.this.tag();
+            }
+
+            @Override
+            public boolean more() {
+                return !last && mode == PREPARE && number + 1 < settings.reserve().size();
+            }
+
+            @Override
+            public void made() {
+                onUi(id, () -> advance(id));
+            }
+
+            @Override
+            public void ask(String title, String detail) {
+                onUi(id, () -> {
+                    asking = true;
+                    phase = 1;
+                    status = title;
+                    step = new Step(title, detail, -1, true);
+                    paint();
+                    say(title + "。" + detail, 9000);
+                    call(NEXT_ID, title, detail, openNext());
+                });
+            }
+
             @Override
             public void banner(String text) {
                 onUi(id, () -> {
@@ -249,8 +363,13 @@ public final class CaptionService extends Service {
             public void progress(String title, String detail, float part, boolean resting) {
                 onUi(id, () -> {
                     if (prepare == null || cut) return;
+                    if (asking && !resting) {
+                        asking = false;
+                        getSystemService(NotificationManager.class).cancel(NEXT_ID);
+                    }
                     boolean stopped = resting && (step == null || !step.resting);
                     step = new Step(title, detail, part, resting);
+                    phase = 1;
                     status = title;
                     if (away && left && video() && !resting) away(false); // 動画の全画面に戻って再生した
                     paint();
@@ -269,13 +388,20 @@ public final class CaptionService extends Service {
             @Override
             public void ready(String text) {
                 onUi(id, () -> {
-                    boolean elsewhere = away || !video() && wasFull;
+                    boolean several = !CaptionService.this.tag().isEmpty(), elsewhere = several || away || !video() && wasFull;
+                    Reserve r = settings.reserve();
+                    if (mode == PREPARE && prepare != null) {
+                        r.mark(number, Reserve.State.DONE, prepare.title());
+                        settings.saveReserve(r);
+                    }
+                    finished++;
+                    phase = 2;
                     step = null;
                     away(false);
                     made = elsewhere;
                     paint();
                     if (elsewhere) finished();
-                    banner(text);
+                    banner(finished > 1 ? finished + "件の字幕ができました。動画アプリで作品を等速で再生すると、その作品の字幕が出ます" : text);
                 });
             }
 
@@ -296,7 +422,8 @@ public final class CaptionService extends Service {
             }
         });
         prepare.start();
-        draw(id);
+        if (!drawing) draw(id);
+        drawing = true;
     }
 
     /** 今の様子に合わせて、黒い画面・丸いボタン・通知を出し分ける。 */
@@ -313,7 +440,7 @@ public final class CaptionService extends Service {
         if (round) {
             if (bubble == null) bubble = new Bubble(this, this::openCard);
             boolean rest = step != null && step.resting;
-            bubble.show(made ? "完成" : rest ? "中断中" : "作成中", made ? 1 : step == null ? -1 : step.part, made ? Ui.GOOD : rest ? 0xFFFF9F6B : Ui.AMBER, !rest && !made);
+            bubble.show(made ? "完成" : asking ? "次へ" : rest ? "中断中" : "作成中", made ? 1 : step == null ? -1 : step.part, made ? Ui.GOOD : rest ? 0xFFFF9F6B : Ui.AMBER, !rest && !made);
         } else if (bubble != null) {
             bubble.remove();
             bubble = null;
@@ -334,10 +461,20 @@ public final class CaptionService extends Service {
     private List<Panel.Choice> coverChoices() {
         List<Panel.Choice> l = new ArrayList<>();
         l.add(new Panel.Choice("ほかのアプリを使う", "", this::leave));
-        l.add(new Panel.Choice("ここまでで見る", "", () -> prepare.finish()));
+        l.add(new Panel.Choice("ここまでで見る", "", this::finish));
         l.add(new Panel.Choice("動画の画面を20秒見せる（再生速度を変える時）", "", () -> prepare.peek()));
-        l.add(new Panel.Choice("やめる", "もう一度押すと、作った字幕を消して終わります", this::stopSelf));
+        l.add(new Panel.Choice("やめる", sure(), this::stopSelf));
         return l;
+    }
+
+    private String sure() {
+        return finished > 0 ? "もう一度押すと終わります。できた" + finished + "件の字幕は残ります" : "もう一度押すと、作った字幕を消して終わります";
+    }
+
+    /** 今の作品はここまでにして、見始める。残りの予約は作らない。 */
+    private void finish() {
+        last = true;
+        prepare.finish();
     }
 
     /** 黒い画面を外して、ホーム画面へ出る。動画が小窓になれば、そのまま作り続ける。 */
@@ -355,7 +492,7 @@ public final class CaptionService extends Service {
     private void tellAway() {
         final int id = session;
         ui.postDelayed(() -> onUi(id, () -> {
-            if (away && step != null && !step.resting) say("小窓のまま、字幕を作り続けています。小窓は画面の端へ寄せられます", 7000);
+            if (away && step != null && !step.resting && !prepare.arriving()) say("小窓のまま、字幕を作り続けています。小窓は画面の端へ寄せられます", 7000);
         }), 4000);
     }
 
@@ -405,7 +542,12 @@ public final class CaptionService extends Service {
             away(false);
             paint();
         }));
-        else if (made || step != null && step.resting) {
+        else if (asking && settings.reserve().size() > number && settings.reserve().get(number).link()) {
+            l.add(new Panel.Choice((number + 1) + "件目を開く", "", () -> {
+                closeCard();
+                open(settings.reserve().get(number).url);
+            }));
+        } else if (made || step != null && step.resting) {
             Intent video = prepare == null || prepare.app().isEmpty() ? null : getPackageManager().getLaunchIntentForPackage(prepare.app());
             if (video != null) l.add(new Panel.Choice("動画アプリを開く", "", () -> {
                 closeCard();
@@ -413,11 +555,19 @@ public final class CaptionService extends Service {
             }));
         }
         l.add(new Panel.Choice(step != null && !step.resting && !cut ? "閉じて、ほかのアプリを使う" : "閉じる", "", this::closeCard));
-        if (step != null && !cut) l.add(new Panel.Choice("ここまでで見る", "", () -> {
+        if (step != null && !cut) l.add(asking ? new Panel.Choice("残りはやめて、できた字幕で見る", "", () -> {
             closeCard();
-            prepare.finish();
+            enough();
+        }) : new Panel.Choice("ここまでで見る", "", () -> {
+            closeCard();
+            finish();
         }));
-        l.add(new Panel.Choice(made ? "字幕を消して終わる" : "やめる", "もう一度押すと、作った字幕を消して終わります", this::stopSelf));
+        if (step != null && !cut) l.add(new Panel.Choice("予約を見る・足す", "", () -> {
+            closeCard();
+            startActivity(new Intent(this, MainActivity.class).putExtra(MainActivity.RESERVED, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        }));
+        l.add(made && finished > 1 ? new Panel.Choice("終わる", "", this::stopSelf)
+                : new Panel.Choice(made ? "字幕を消して終わる" : "やめる", sure(), this::stopSelf));
         card = new Panel(this, false, "", l, this::closeCard);
         shownCard = cardKind();
         fillCard();
@@ -426,7 +576,7 @@ public final class CaptionService extends Service {
     private int shownCard;
 
     private int cardKind() {
-        return cut ? 1 : made ? 2 : step != null && step.resting ? 3 : 4;
+        return cut ? 1 : made ? 2 : asking ? 5 : step != null && step.resting ? 3 : 4;
     }
 
     private void fillCard() {
@@ -435,7 +585,7 @@ public final class CaptionService extends Service {
             return;
         }
         if (cut) card.show(status, "画面の共有を止めると、音の受け取りも止まります。作った字幕は残っています", step == null ? -1 : step.part);
-        else if (made) card.show("字幕ができました", "動画アプリで最初から再生すると、映像に合わせて出ます", 1);
+        else if (made) card.show(finished > 1 ? finished + "件の字幕ができました" : "字幕ができました", "動画アプリで最初から再生すると、映像に合わせて出ます", 1);
         else if (step.resting) card.show(step.title, step.detail, step.part);
         else card.show(step.title, step.detail + "\n早送りの音を消しているので、ほかのアプリの音も出ません", step.part);
     }
@@ -452,7 +602,7 @@ public final class CaptionService extends Service {
         if (bubble != null) bubble.remove();
         bubble = null;
         step = null;
-        made = away = left = wasFull = cut = false;
+        made = away = left = wasFull = cut = asking = drawing = false;
         noted = "";
     }
 
@@ -466,13 +616,26 @@ public final class CaptionService extends Service {
 
     /** ほかのアプリを使っている間に字幕ができたことを、振動と通知で知らせる。 */
     private void finished() {
+        call(DONE_ID, finished > 1 ? finished + "件の字幕ができました" : "字幕ができました", "動画アプリで最初から再生すると、映像に合わせて出ます", openMain());
+    }
+
+    /** 通知を押した時に、次の作品を開く。 */
+    private PendingIntent openNext() {
+        Reserve r = settings.reserve();
+        String app = prepare == null ? "" : prepare.app();
+        Intent i = number < r.size() && r.get(number).link() ? new Intent(Intent.ACTION_VIEW, Uri.parse(r.get(number).url)).setPackage(app.isEmpty() ? null : app)
+                : app.isEmpty() ? null : getPackageManager().getLaunchIntentForPackage(app);
+        return i == null ? openMain() : PendingIntent.getActivity(this, 2, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
+    private void call(int which, String title, String text, PendingIntent open) {
         NotificationManager nm = getSystemService(NotificationManager.class);
         NotificationChannel c = new NotificationChannel("done", "字幕ができた時", NotificationManager.IMPORTANCE_HIGH);
         c.enableVibration(true);
         nm.createNotificationChannel(c);
-        nm.notify(DONE_ID, new Notification.Builder(this, "done").setSmallIcon(android.R.drawable.ic_btn_speak_now)
-                .setContentTitle("字幕ができました").setContentText("動画アプリで最初から再生すると、映像に合わせて出ます")
-                .setContentIntent(openMain()).setAutoCancel(true).build());
+        nm.notify(which, new Notification.Builder(this, "done").setSmallIcon(android.R.drawable.ic_btn_speak_now)
+                .setContentTitle(title).setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text))
+                .setContentIntent(open).setAutoCancel(true).build());
     }
 
     private PendingIntent openMain() {
@@ -480,6 +643,8 @@ public final class CaptionService extends Service {
     }
 
     /** 先に作った字幕を、映像に合わせて出す。 */
+    private boolean drawing;
+
     private void draw(int id) {
         if (id != session || prepare == null) return;
         overlay.quiet(inside);
@@ -663,8 +828,14 @@ public final class CaptionService extends Service {
         speechEngine = null;
         speechState = "";
         speechScreen = new SpeechScreen();
-        if (prepare != null) prepare.stop();
+        if (prepare != null) {
+            prepare.stop();
+            Reserve r = settings.reserve();
+            r.tidy();
+            settings.saveReserve(r);
+        }
         prepare = null;
+        maker++;
         closeAll();
         banner = "";
         if (projection != null) projection.stop();

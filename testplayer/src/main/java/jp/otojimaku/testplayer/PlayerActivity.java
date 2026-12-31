@@ -25,6 +25,8 @@ import java.nio.ByteOrder;
 /**
  * 動画アプリの代わりに音を鳴らす。block=true なら、音の受け取りを禁じる。
  * talk=true なら会話の音を流し、再生速度・位置の移動・一時停止ができる（声の高さは変えない）。
+ * series=3 なら3話の作品で、終わると次の話へ進む（auto=falseなら進まない。skipend=trueなら、終わりの1割を飛ばして進む）。
+ * リンク https://film.example/play/2?at=20 でも開く。末尾の数字が何話目か、atが前に見た所。
  * full=true なら横向きの全画面。ホームへ出た時は、pip=true なら小窓になり、そうでなければ止まる（実際の動画アプリと同じ）。
  */
 public final class PlayerActivity extends Activity {
@@ -32,7 +34,17 @@ public final class PlayerActivity extends Activity {
     private AudioTrack track;
     private MediaSession session;
     private final Handler ui = new Handler();
-    private short[] talk;
+    private short[] whole;           // 1話目の音。2話目からは、途中で入れ替えた音にする
+    private static final double[] TURN = {0, 24.2, 40.0};
+    private int episode = 1;
+    private int series = 1;
+    private boolean auto = true;
+    private boolean same;            // どの話も、同じ題名にする
+    private boolean skipend;
+    private boolean slow;            // 次の話で、等速に戻る
+    private boolean leaving;
+    private long lastAt;
+    private volatile short[] talk;
     private volatile int next;       // 次に書き込む場所
     private volatile boolean alive = true;
     private int start;               // trackの先頭が、音のどこに当たるか
@@ -59,18 +71,16 @@ public final class PlayerActivity extends Activity {
                 .setAudioFormat(new AudioFormat.Builder().setSampleRate(RATE)
                         .setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build());
         session = new MediaSession(this, "test");
-        if (getIntent().getBooleanExtra("talk", false)) {
+        if (getIntent().getBooleanExtra("talk", false) || getIntent().getData() != null) {
             try (DataInputStream in = new DataInputStream(getAssets().open("talk.pcm"))) {
                 byte[] raw = new byte[in.available()];
                 in.readFully(raw);
-                talk = new short[raw.length / 2];
-                ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(talk);
+                talk = whole = new short[raw.length / 2];
+                ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(whole);
             } catch (IOException e) {
                 throw new IllegalStateException(e);
             }
             track = t.setTransferMode(AudioTrack.MODE_STREAM).setBufferSizeInBytes(RATE).build();
-            session.setMetadata(new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, "試験の作品")
-                    .putLong(MediaMetadata.METADATA_KEY_DURATION, talk.length * 1000L / RATE).build());
             session.setCallback(new MediaSession.Callback() {
                 @Override
                 public void onPlay() {
@@ -80,6 +90,11 @@ public final class PlayerActivity extends Activity {
                 @Override
                 public void onPause() {
                     play(false);
+                }
+
+                @Override
+                public void onSkipToNext() {
+                    if (episode < series) go(episode + 1, 0);
                 }
 
                 @Override
@@ -118,8 +133,22 @@ public final class PlayerActivity extends Activity {
 
     /** 人の操作の代わり。 */
     private void command(Intent i) {
-        pip = i.getBooleanExtra("pip", pip);
-        full = i.getBooleanExtra("full", full);
+        android.net.Uri link = i.getData();
+        series = i.getIntExtra("series", series);
+        auto = i.getBooleanExtra("auto", auto);
+        same = i.getBooleanExtra("same", same);
+        skipend = i.getBooleanExtra("skipend", skipend);
+        slow = i.getBooleanExtra("slow", slow);
+        pip = i.getBooleanExtra("pip", pip || link != null);
+        full = i.getBooleanExtra("full", full || link != null);
+        if (link != null) {
+            series = 3;
+            auto = false;
+            String at = link.getQueryParameter("at");
+            go(Integer.parseInt(link.getLastPathSegment()), at == null ? 0 : Integer.parseInt(at) * 1000L);
+        } else {
+            go(i.getIntExtra("episode", episode), -1);
+        }
         if (full) {
             setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
             getWindow().getDecorView().setBackgroundColor(0xFF2B5A7A);
@@ -129,6 +158,25 @@ public final class PlayerActivity extends Activity {
         if (i.hasExtra("speed")) speed(i.getFloatExtra("speed", 1));
         if (i.hasExtra("at")) seek(i.getIntExtra("at", 0) * 1000L);
         if (i.hasExtra("play")) play(i.getBooleanExtra("play", true));
+    }
+
+    /** 別の話に替える。@param ms -1なら、位置と再生の様子はそのまま */
+    private synchronized void go(int to, long ms) {
+        if (to != episode || ms >= 0) {
+            int turn = (int) (TURN[to - 1] * RATE);
+            short[] x = new short[whole.length];
+            System.arraycopy(whole, turn, x, 0, x.length - turn);
+            System.arraycopy(whole, 0, x, x.length - turn, turn);
+            episode = to;
+            talk = x;
+            leaving = false;
+            if (slow) speed = 1;
+            seek(Math.max(0, ms));
+        }
+        session.setMetadata(new MediaMetadata.Builder()
+                .putString(MediaMetadata.METADATA_KEY_TITLE, "試験の作品" + (series == 1 || same ? "" : " 第" + episode + "話"))
+                .putLong(MediaMetadata.METADATA_KEY_DURATION, talk.length * 1000L / RATE).build());
+        if (ms >= 0) play(true);
     }
 
     private void feed() {
@@ -207,8 +255,21 @@ public final class PlayerActivity extends Activity {
         @Override
         public void run() {
             long at = position();
-            if (playing && at >= talk.length * 1000L / RATE - 50) play(false);
-            Log.i("OtojimakuPlayer", SystemClock.elapsedRealtime() + " " + at + " " + (playing ? speed : 0) + " 途切れ" + track.getUnderrunCount());
+            long end = talk.length * 1000L / RATE;
+            if (playing && skipend && episode < series && at >= end * 9 / 10) {
+                go(episode + 1, 0);
+            } else if (playing && (at >= end - 50 || ended && ready == null && at == lastAt)) { // 早送りでは、位置が終わりの少し手前で止まる
+                play(false);
+                if (episode < series && auto && !leaving) {
+                    leaving = true;
+                    ui.postDelayed(() -> {
+                        if (leaving) go(episode + 1, 0);
+                    }, 2000);
+                }
+            }
+            lastAt = at;
+            at = position();
+            Log.i("OtojimakuPlayer", SystemClock.elapsedRealtime() + " " + at + " " + (playing ? speed : 0) + " 途切れ" + track.getUnderrunCount() + " 第" + episode + "話");
             state();
             ui.postDelayed(this, 1000);
         }

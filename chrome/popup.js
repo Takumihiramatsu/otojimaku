@@ -75,7 +75,7 @@ async function shelf() {
     b.className = 'sub';
     b.setAttribute('aria-label', `${e.title}の字幕を消す`);
     b.addEventListener('click', () => forget([e.key]));
-    li.append(`${e.title}（${day(e.made)}）`, b);
+    li.append(`${e.title}（${day(e.made)}${e.once ? '・見終わったら消えます' : ''}）`, b);
     return li;
   }));
   $('forget').onclick = () => forget(all.map((e) => e.key));
@@ -86,6 +86,40 @@ async function forget(keys) {
   shelf();
 }
 shelf();
+
+// 予約。見たい作品のページで追加し、まとめて作る
+async function line() {
+  const { line: l } = await chrome.storage.local.get('line');
+  const items = l?.items ?? [];
+  $('line').querySelector('.val').textContent = items.length ? `${items.length}件` : '';
+  $('line').open ||= items.length > 0;
+  $('line').querySelector('ul').replaceChildren(...items.map((e, index) => {
+    const li = document.createElement('li'), b = document.createElement('button');
+    b.textContent = '外す';
+    b.className = 'sub';
+    b.setAttribute('aria-label', `${e.title}を予約から外す`);
+    b.addEventListener('click', async () => {
+      await chrome.runtime.sendMessage({ cmd: 'unreserve', index });
+      line();
+    });
+    const now = l.running && !e.done && items.findIndex((i) => !i.done) === index;
+    li.append(`${index + 1}　${e.title}${e.done ? '（できました）' : now ? '（作成中）' : ''}`);
+    if (!e.done && !now) li.append(b);
+    return li;
+  }));
+  $('run').hidden = !items.some((i) => !i.done) || l.running;
+}
+chrome.runtime.sendMessage({ cmd: 'check' }).then(line);
+chrome.storage.onChanged.addListener((c) => c.line && line());
+$('reserve').addEventListener('click', async () => {
+  const { url, title } = await current;
+  const r = url?.startsWith('http') ? await chrome.runtime.sendMessage({ cmd: 'reserve', url, title }) : { error: '動画のページを開いてから押してください。' };
+  $('note').textContent = r.ok ? '予約に追加しました。次の作品のページでも、同じように追加できます。' : r.error;
+});
+$('run').addEventListener('click', async () => {
+  chrome.runtime.sendMessage({ cmd: 'line', tabId: (await current).id });
+  window.close();
+});
 
 // マイクを使う場合は、許可の後に機器を選べる
 Promise.all([navigator.mediaDevices.enumerateDevices(), chrome.storage.local.get({ input: 'tab' })]).then(([devices, { input }]) => {

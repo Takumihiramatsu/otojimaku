@@ -65,7 +65,8 @@ final class Shelf {
         return all;
     }
 
-    void save(Kept k) throws IOException {
+    /** @return 残したファイルの名前 */
+    String save(Kept k) throws IOException {
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("保存場所を作れません");
         File part = new File(dir, k.head.made + ".part");
         try (OutputStream o = new BufferedOutputStream(new FileOutputStream(part))) {
@@ -77,6 +78,7 @@ final class Shelf {
         if (!part.renameTo(new File(dir, k.head.made + ".oto"))) throw new IOException("保存できません");
         List<Item> all = list();
         for (int i = MOST; i < all.size(); i++) all.get(i).file.delete();
+        return k.head.made + ".oto";
     }
 
     Kept load(String name, SoundDictionary dict) throws IOException {
@@ -84,6 +86,10 @@ final class Shelf {
         try (InputStream i = new BufferedInputStream(new FileInputStream(new File(dir, new File(name).getName())))) {
             return Kept.read(i, dict);
         }
+    }
+
+    void delete(String name) {
+        new File(dir, new File(name).getName()).delete();
     }
 
     void clear() {

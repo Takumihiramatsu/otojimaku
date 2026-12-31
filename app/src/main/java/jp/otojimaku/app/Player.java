@@ -15,15 +15,18 @@ import java.util.List;
 final class Player {
     private final Context context;
     private MediaController controller;
-    private String only = "";     // このアプリだけを見る。空なら、再生中のアプリを探す
+    private String only;          // このアプリだけを見る。空なら、再生中のアプリを探す
     private long rawAt = -1;      // 最後に知らされた位置と、その時刻
     private long rawTime;
     private long playingSince = -1;
     private double candidate;     // 位置の進み方から求めた、直近の速さ
     private double measured;      // 2回続けて同じだった速さ。0なら不明
+    private float told;           // 動画アプリが申告している速さ
 
-    Player(Context context) {
+    /** @param only 見るアプリ。空なら、再生中のアプリを探す */
+    Player(Context context, String only) {
         this.context = context;
+        this.only = only;
     }
 
     /** 0.5秒ごとに呼ぶ。 */
@@ -41,7 +44,7 @@ final class Player {
             if (!only.isEmpty() && !only.equals(c.getPackageName())) continue;
             boolean same = controller != null && c.getSessionToken().equals(controller.getSessionToken());
             boolean playing = c.getPlaybackState().getState() == PlaybackState.STATE_PLAYING;
-            if (playing || same && found == null) found = c;
+            if (playing || found == null && (same || !only.isEmpty())) found = c;
         }
         if (found == null || controller == null || !found.getSessionToken().equals(controller.getSessionToken())) {
             rawAt = playingSince = -1;
@@ -50,6 +53,11 @@ final class Player {
         controller = found;
         PlaybackState s = state();
         if (s == null) return;
+        if (s.getPlaybackSpeed() != told && s.getPlaybackSpeed() > 0) { // 速さを変えた。前の速さで測った値は使わない
+            told = s.getPlaybackSpeed();
+            rawAt = playingSince = -1;
+            measured = candidate = 0;
+        }
         if (s.getState() != PlaybackState.STATE_PLAYING) {
             rawAt = playingSince = -1;
             return;
@@ -158,6 +166,13 @@ final class Player {
     synchronized boolean pause() {
         if (controller == null) return false;
         controller.getTransportControls().pause();
+        return true;
+    }
+
+    /** 次の話へ。@return 操作できたらtrue */
+    synchronized boolean next() {
+        if (!can(PlaybackState.ACTION_SKIP_TO_NEXT)) return false;
+        controller.getTransportControls().skipToNext();
         return true;
     }
 

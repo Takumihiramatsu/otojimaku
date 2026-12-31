@@ -1,42 +1,8 @@
 #!/usr/bin/env bash
 # Android 16のスマホで、音の判定・セリフの認識・先に字幕化・小窓・中断と再開・画面のロック・共有の停止を、実際に動かして確かめる
 set -euxo pipefail
-PKG=jp.otojimaku.app; FILM=jp.otojimaku.testplayer
-export LC_ALL=C.UTF-8
-mkdir -p shots; exec > >(tee shots/test.log) 2>&1
-trap 'adb logcat -d > shots/end.txt; grep -A12 "FATAL EXCEPTION" shots/end.txt || true' EXIT   # 失敗した時に、原因を調べられるようにする
-ui() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1 || true; adb shell cat /sdcard/u.xml; }
-shot() { adb exec-out screencap -p > "shots/$1.png"; }
-at() { ui | tr '>' '\n' | grep -E "text=\"(✓ )?$1\"" | grep -o 'bounds="[^"]*"' | tail -1 | grep -o '[0-9]*' | tr '\n' ' ' || true; }
-tap() { # 文字がぴったり合う所を押す（正規表現）
-  local p='' i
-  for i in 1 2 3 4 5 6 7 8; do p=$(at "$1"); [ -n "$p" ] && break; sleep 1; done
-  [ -n "$p" ] || { shot not_found; return 1; }
-  set -- $p; adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); sleep 1.5
-}
-over() { # ほかのアプリの上に重ねたボタンを押す。場所は、試験用の版が知らせる
-  local p; p=$(adb logcat -d -v raw -s OtojimakuUi | grep -F " $1" | tail -1); [ -n "$p" ] || { shot not_over; return 1; }
-  set -- $p; adb shell input tap "$1" "$2"; sleep 1.5
-}
-said() { adb logcat -d -v raw -s Otojimaku | grep -c "^$1" || true; }
-wait_for() { local i; for i in $(seq 1 "$2"); do [ "$(said "$1")" -ge 1 ] && return 0; sleep 1; done; shot not_said; return 1; }
-key() { adb shell input keyevent "$1"; }
-app() { adb shell am start -W -f 0x10008000 -n $PKG/.MainActivity >/dev/null; sleep 3; }
-film() { adb shell am start -W -n $FILM/.PlayerActivity "$@" >/dev/null; }
-front() { adb shell dumpsys activity activities | grep -m1 -E "topResumedActivity|ResumedActivity" | tr -d '\r'; }
-volume() { adb shell cmd media_session volume --stream 3 --get 2>/dev/null | grep -o 'volume is [0-9]*' | grep -o '[0-9]*$' || echo 不明; }
-fresh() { adb shell am force-stop $PKG; adb shell am force-stop $FILM; adb shell cmd media_session volume --stream 3 --set 9 >/dev/null 2>&1 || true; adb logcat -c; }
-no_crash() { adb logcat -d > shots/logcat.txt; ! grep -E "FATAL EXCEPTION|開始できませんでした|Fatal signal .*otojimaku|W Otojimaku: 音の" shots/logcat.txt; }
-log() { adb logcat -d -v epoch -s Otojimaku OtojimakuTest OtojimakuPlayer OtojimakuClock > "shots/$1.log"; }
-other() { adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.APP_MESSAGING >/dev/null; } # 「設定」は、重ねた表示を隠すので使わない
-begin() { # 準備を始めて、黒い画面が出るまで進める
-  app; tap 先に字幕化して見る; [ -z "${SHARE:-}" ] || tap 画面を共有; sleep 3
-  film --ez talk true --ez full true "$@" --ef speed 1.8 --ei at 0 --ez play true; sleep 8
-}
-watch() { film --ei at 0 --ez play true; sleep 62; film --ei at 25 --ez play true; sleep 12; log "$1"; python3 tools/check_sync.py "shots/$1.log" ${2:-} | tee "shots/$1.txt"; }
-
-adb wait-for-device; for i in 1 2 3 4 5; do adb root && break; sleep 5; adb wait-for-device; done; sleep 3; adb wait-for-device; adb shell "setprop persist.sys.locale ja-JP; stop; sleep 2; start"; sleep 5; adb wait-for-device
-for i in $(seq 1 60); do [ "$(adb shell getprop init.svc.bootanim | tr -d '\r')" = stopped ] && break; sleep 2; done; sleep 15
+. "$(dirname "$0")/film_lib.sh"
+boot
 
 # 1) 実際の効果音と日本語のセリフを、Android上で認識できるか
 adb install -r testapk/app.apk; adb install -r testapk/test.apk; adb install -r testapk/player.apk
@@ -45,8 +11,7 @@ adb logcat -d -s RealSoundTest RealSpeechTest | tee -a shots/recognition.txt
 grep -q "^OK (5 tests)" shots/recognition.txt
 adb shell dumpsys package $PKG | grep -c "android.permission.INTERNET" | tee shots/internet.txt || true; [ "$(cat shots/internet.txt)" = 0 ]  # 音や字幕を外へ出せない
 
-adb shell appops set $PKG SYSTEM_ALERT_WINDOW allow; adb shell pm grant $PKG android.permission.RECORD_AUDIO; adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
-adb shell settings put secure immersive_mode_confirmations confirmed; adb shell appops set $PKG PROJECT_MEDIA allow; adb shell cmd notification allow_listener $PKG/$PKG.MediaAccess
+allow
 
 # 2) 動画アプリの音と再生位置の確認。自動では動画アプリへ移らない
 probe() {

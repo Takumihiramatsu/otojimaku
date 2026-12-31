@@ -133,6 +133,20 @@ public class ScriptTest {
         }
     }
 
+    /** 位置の手がかりをもらった直後は、音で確かめるまで「合っている」と言わない。似た音のある別の話の字幕を選ばないため。 */
+    @Test
+    public void aHintIsNotSureUntilHeard() {
+        float[] film = voice(120, 5);
+        Follower.Trace t = new Follower.Trace();
+        t.add(film);
+        Follower f = new Follower(t);
+        for (int i = 0; i < 120; i++) f.add(play(film, 60 * R + i * 1600));
+        assertTrue(f.score() >= 0.6);
+        f.hint(10, false);
+        assertEquals(10, f.seconds(), 0.1);
+        assertTrue(f.score() < 0.6);
+    }
+
     private static float[] play(float[] film, int at) {
         float[] x = Arrays.copyOfRange(film, at, at + 1600);
         for (int i = 0; i < x.length; i++) x[i] *= 0.4f; // 音量が違っても合う

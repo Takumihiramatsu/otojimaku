@@ -178,7 +178,7 @@ public final class Interruption {
     }
 
     /** 「題名/長さ」が別の作品を指すか。どちらかが分からない時は、同じとみなす。 */
-    static boolean other(String a, String b) {
+    public static boolean other(String a, String b) {
         int i = a.lastIndexOf('/'), j = b.lastIndexOf('/');
         if (i < 0 || j < 0) return false;
         String x = a.substring(0, i), y = b.substring(0, j);

@@ -111,6 +111,7 @@ public final class Follower {
         if (Double.isNaN(seconds) || found() && Math.abs(seconds - seconds()) < 3) return;
         place = seconds * RATE / STEP - 1 - skip;
         lost = 2; // 音で確かめられなければ、すぐ全体から探し直す
+        sure = 0; // 前の場所で確かめた値を、新しい場所の確かさと取り違えない
         if (moved) since = 0;
     }
 
