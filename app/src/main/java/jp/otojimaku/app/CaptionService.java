@@ -368,7 +368,12 @@ public final class CaptionService extends Service {
             public void look() {
                 onUi(id, () -> {
                     PipGuard guard = PipGuard.now();
-                    if (guard != null && prepare != null && !between && !prepare.app().isEmpty() && guard.ended(prepare.app())) prepare.over();
+                    if (guard == null || prepare == null || between || prepare.app().isEmpty()) return;
+                    final Prepare p = prepare;
+                    under(guard, () -> {
+                        if (guard.ended(p.app())) p.over();
+                        return 0;
+                    });
                 });
             }
 
@@ -536,8 +541,17 @@ public final class CaptionService extends Service {
         }
         if (prepare == null || prepare.app().isEmpty() || between) return;
         final Prepare p = prepare;
+        under(guard, () -> {
+            boolean ok = guard.next(p.app(), p.turn());
+            if (ok) p.pressed();
+            return ok ? 900 : 50;
+        });
+    }
+
+    /** 黒い画面の下にある、動画アプリの画面を使う。下は見えないので、幕を閉めて、少しの間だけ外す。@param job 終わってから待つ時間（ミリ秒）を返す */
+    private void under(PipGuard guard, java.util.function.IntSupplier job) {
         if (cover == null) {
-            if (guard.next(p.app(), p.turn())) p.pressed();
+            job.getAsInt();
             return;
         }
         final int id = session;
@@ -546,13 +560,12 @@ public final class CaptionService extends Service {
             if (cover != null) cover.remove();
             cover = null;
             ui.postDelayed(() -> onUi(id, () -> { // 窓の一覧が新しくなるのを待つ
-                boolean ok = guard.next(p.app(), p.turn());
-                if (ok) p.pressed();
+                int rest = job.getAsInt();
                 ui.postDelayed(() -> onUi(id, () -> {
                     between = false;
                     paint();
                     guard.openLater(300);
-                }), ok ? 900 : 50);
+                }), rest);
             }), 450);
         }));
     }
@@ -793,6 +806,10 @@ public final class CaptionService extends Service {
         }
         if (cut) card.show(status, "画面の共有を止めると、音の受け取りも止まります。作った字幕は残っています", step == null ? -1 : step.part);
         else if (made) card.show(finished > 1 ? finished + "件の字幕ができました" : "字幕ができました", "動画アプリで最初から再生すると、映像に合わせて出ます", 1);
+        else if (asking) {
+            card.show(step.title, step.detail, step.part);
+            card.foot(PipGuard.now() == null ? "" : Trail.last(this)); // 許可がない時は、理由がはっきりしている
+        }
         else if (step.resting) card.show(step.title, step.detail, step.part);
         else card.show(step.title, step.detail + "\n早送りの音を消しているので、ほかのアプリの音も出ません", step.part);
     }

@@ -504,6 +504,13 @@ final class Prepare {
     /** 動画が止まったら中断し、また流れたら、続きの場所から使う。@return この音を使うか */
     private boolean goOn(long now, boolean zero, boolean active) {
         boolean free = now < peekUntil + 3000, was = pause.resting();
+        // 再生の情報を出さない動画アプリが、自動で次の話へ進む時は、切れ目が短い無音だけになる。終わりの画面が出ていないかを見る
+        hush = zero ? hush + 1 : 0;
+        if (hush >= 10 && now - looked > 6000 && !pause.trusted() && !was && !aside && !free && listener.flows()
+                && seconds() - base / (double) RATE > (debug ? 40 : 480)) {
+            looked = now;
+            listener.look();
+        }
         if (!free && (passed() || turned())) {
             close();
             return false;
@@ -540,6 +547,9 @@ final class Prepare {
     }
 
     private boolean finished;
+    private int flowing;          // 続いている音（0.1秒単位）
+    private int hush;             // 続いている無音（0.1秒単位）
+    private long looked;
 
     /** 終わって止まったか。話の長さを教えない動画アプリがあるので、長さが分かる時の「終わりの直前で止まった」とは別に見る。 */
     private boolean ended() {
@@ -597,7 +607,9 @@ final class Prepare {
         }
         boolean blind = !player.known(); // 再生の情報を出さない動画アプリでは、止まった後に音が始まったことで決める
         if (zero) silence++;
-        boolean sounding = blind && !aside && !zero && silence >= 5; // ほかのアプリを使っている間は、その音と見分けられない
+        flowing = zero ? 0 : flowing + 1;
+        // 前の話をまとめている間に、もう始まっていることもある。ほかのアプリを使っている間は、その音と見分けられない
+        boolean sounding = blind && !aside && !zero && (silence >= 5 || flowing >= 15);
         if (!zero && !sounding) silence = 0;
         if (sounding || !blind && moved && player.playing()) {
             if (at > 3 && soughtAt == 0) { // 前に途中まで見た作品は、続きから始まることがある
@@ -621,7 +633,7 @@ final class Prepare {
                     triedAt = now;
                     player.play();
                 }
-            } else if (now - Math.max(waitFrom, Math.max(triedAt, pressedAt + 4000)) > 2500) { // 終わりの画面で止まっている
+            } else if (now - Math.max(waitFrom, Math.max(triedAt, pressedAt + 1500)) > 2500) { // 終わりの画面で止まっている
                 triedAt = now;
                 tries++;
                 if (tries == 1) Trail.add(context, "終わりの画面：" + player.describe());
@@ -629,7 +641,7 @@ final class Prepare {
                 else listener.next();
             }
         }
-        if (!asked && (prior.hold || waited > (prior.link ? 15000 : moved && player.playing() ? 60000 : pressedAt > 0 ? 40000 : aside ? 12000 : 22000))) { // 小窓の間は、ボタンが出ないので早めに知らせる
+        if (!asked && (prior.hold || waited > (prior.link ? 15000 : moved && player.playing() ? 60000 : pressedAt > 0 ? 60000 : aside ? 12000 : 22000))) { // 小窓の間は、ボタンが出ないので早めに知らせる
             asked = true;
             restoreVolume();
             if (!prior.link) Trail.add(context, "次の話が始まらないので、知らせた：" + player.describe());

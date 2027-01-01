@@ -14,7 +14,7 @@ import android.view.accessibility.AccessibilityNodeProvider;
 /**
  * 見終わった画面の代わり。右上に「もう一度観る」、右下に「次のエピソード」のカードを、1枚の絵として描く。
  * Jetpack Composeで作った画面と同じく、部品は仮想のもので、文字で探す機能（findAccessibilityNodeInfosByText）には答えない。
- * kind: compose＝カードが押せる、image＝カードの中の絵だけが押せる、touch＝押せる部品はなく、指で触った時だけ動く、mute＝部品をいっさい出さないが、指で触ると動く、deaf＝部品を出さず、触っても動かない
+ * kind: compose＝カードが押せる、image＝カードの中の絵だけが押せる、touch＝押せる部品はなく、指で触った時だけ動く、mute＝部品をいっさい出さないが、指で触ると動く、deaf＝部品を出さず、触っても動かない、lie＝「押した」と答えるが動かず、指で触ると動く
  */
 final class EndCard extends View {
     private final String kind;
@@ -98,7 +98,7 @@ final class EndCard extends View {
                 if (id == 3) n.setText("次のエピソード");
                 if (id == 4) n.setText("第2話 試験の話/…");
                 if (id == 5) n.setText("もう一度観る");
-                if (id == 5 || id == 1 && kind.equals("compose") || id == 2 && kind.equals("image")) {
+                if (id == 5 || id == 1 && (kind.equals("compose") || kind.equals("lie")) || id == 2 && kind.equals("image")) {
                     n.setClickable(true);
                     n.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK);
                 }
@@ -110,7 +110,7 @@ final class EndCard extends View {
                 if (action != AccessibilityNodeInfo.ACTION_CLICK) return false;
                 if (id == 5) again.run();
                 else if (id == 1 && kind.equals("compose") || id == 2 && kind.equals("image")) next.run();
-                else return id == View.NO_ID;
+                else return id == View.NO_ID || id == 1 && kind.equals("lie");
                 return true;
             }
         };

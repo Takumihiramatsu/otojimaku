@@ -93,6 +93,18 @@ final class Panel {
         wm.addView(root, p);
     }
 
+    private TextView foot;
+
+    /** ボタンの下に、小さな文字で添える。 */
+    void foot(String s) {
+        if (s.isEmpty()) return;
+        if (foot == null) {
+            foot = text(12.5f, Ui.SUB, false);
+            foot.setPadding(0, dp(12), 0, 0);
+        }
+        if (!TextUtils.equals(s, foot.getText())) foot.setText(s);
+    }
+
     void show(String heading, String note, float part) {
         if (!TextUtils.equals(heading, title.getText())) title.setText(heading);
         if (!TextUtils.equals(note, detail.getText())) detail.setText(note);

@@ -38,7 +38,7 @@ seen() { local n; wait; for n in "$@"; do adb pull "/sdcard/$n.mp4" "shots/$n.mp
 wait_n() { local i; for i in $(seq 1 "$3"); do [ "$(said "$1")" -ge "$2" ] && return 0; sleep 1; done; shot not_said; return 1; }
 tested() { adb logcat -d -v raw -s OtojimakuTest | grep -c "$1" || true; }
 card() { # 2件予約し、終わりの画面で止まる動画アプリで始める。$1 終わりの画面の作り
-  fresh; guard; app; tap 予約して続けて作る; tap 2件; tap この順に作り始める; guard; sleep 1 # 画面の文字を調べる道具は、ユーザー補助を止めることがある
+  fresh; guard; app; tap 予約して続けて作る; tap 2件; tap この順に作り始める; [ -z "$(at 許可なしで作り始める)" ] || tap 許可なしで作り始める; guard; sleep 1 # 画面の文字を調べる道具は、ユーザー補助を止めることがある
   film --ez talk true --ez full true --ez auto false --ei series 2 --es card "$1" "${@:2}" --ef speed 1.8 --ei at 0 --ez play true
 }
 watch() { film --ei at 0 --ez play true; sleep 62; film --ei at 25 --ez play true; sleep 12; log "$1"; python3 tools/check_sync.py "shots/$1.log" ${2:-} | tee "shots/$1.txt"; }

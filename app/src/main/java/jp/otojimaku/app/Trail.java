@@ -37,6 +37,14 @@ final class Trail {
         file(c).edit().putString("text", b.toString()).apply();
     }
 
+    /** 案内に添える、最近の3行。1枚の写真で、原因を調べられるように。 */
+    static String last(Context c) {
+        String[] l = read(c).trim().split("\n");
+        StringBuilder b = new StringBuilder("止まった理由を調べるための記録");
+        for (int i = Math.max(0, l.length - 3); i < l.length; i++) b.append('\n').append(l[i].length() > 110 ? l[i].substring(0, 110) + "…" : l[i]);
+        return b.toString();
+    }
+
     static String read(Context c) {
         return file(c).getString("text", "");
     }

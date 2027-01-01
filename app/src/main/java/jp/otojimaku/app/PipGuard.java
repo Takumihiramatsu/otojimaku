@@ -175,15 +175,22 @@ public final class PipGuard extends AccessibilityService {
 
     /** 押し方の1つ。node がnullなら、その場所を指で触る。 */
     private static final class Way {
+        final int rank;  // 小さいものから試す
         final String name;
         final AccessibilityNodeInfo node;
         final int x, y;
 
-        Way(String name, AccessibilityNodeInfo node, int x, int y) {
+        Way(int rank, String name, AccessibilityNodeInfo node, int x, int y) {
+            this.rank = rank;
             this.name = name;
             this.node = node;
             this.x = x;
             this.y = y;
+        }
+
+        /** 同じ部品か、同じ場所か。 */
+        boolean same(Way o) {
+            return node != null ? node.equals(o.node) : o.node == null && Math.abs(x - o.x) + Math.abs(y - o.y) < 12;
         }
     }
 
@@ -216,12 +223,18 @@ public final class PipGuard extends AccessibilityService {
         String where = roots.isEmpty() ? "動画アプリの画面が見えない" : (small ? "小窓" : "全画面") + " 部品" + all.size() + " 「次」" + hits.size() + " 押せる物" + seen;
         List<Way> ways = new ArrayList<>();
         for (AccessibilityNodeInfo h : hits) ways(h, ways);
+        // 「押した」と答えるのに何も起きない部品がある。指で触るのと同じ押し方を、早めに試す
+        ways.sort((a, b) -> Integer.compare(a.rank, b.rank));
+        for (int i = ways.size() - 1; i > 0; i--) for (int j = 0; j < i; j++) if (ways.get(i).same(ways.get(j))) {
+            ways.remove(i);
+            break;
+        }
         boolean silent = true; // 画面の部品の名前を、何も教えない動画アプリ
         for (AccessibilityNodeInfo n : all) silent &= label(n).trim().isEmpty();
         if (ways.isEmpty() && !roots.isEmpty() && silent && !small) { // 終わりの画面の「次のエピソード」は、右下にある
             Rect s = screen();
-            ways.add(new Way("右下を触る", null, s.right - dp(110), s.bottom - dp(115)));
-            ways.add(new Way("右下の少し内側を触る", null, s.right - dp(156), s.bottom - dp(155)));
+            ways.add(new Way(0, "右下を触る", null, s.right - dp(110), s.bottom - dp(115)));
+            ways.add(new Way(1, "右下の少し内側を触る", null, s.right - dp(156), s.bottom - dp(155)));
         }
         result = !ways.isEmpty() ? PRESSED : roots.isEmpty() ? HIDDEN : MISSING;
         if (ways.isEmpty()) {
@@ -230,7 +243,7 @@ public final class PipGuard extends AccessibilityService {
         }
         Way w = ways.get(turn % ways.size());
         boolean ok = w.node != null ? w.node.performAction(AccessibilityNodeInfo.ACTION_CLICK) : tap(w.x, w.y);
-        Trail.add(this, "次のボタン" + (turn + 1) + "回目：" + w.name + (ok ? " 押した" : " 断られた") + "　" + where);
+        Trail.add(this, "次のボタン" + (turn + 1) + "回目（" + ways.size() + "通り）：" + w.name + (ok ? " 押した" : " 断られた") + "　" + where);
         return ok;
     }
 
@@ -256,22 +269,23 @@ public final class PipGuard extends AccessibilityService {
         Rect text = bounds(hit), screen = screen(), card = null;
         if (text.isEmpty() || !Rect.intersects(text, screen)) return;
         List<AccessibilityNodeInfo> boxes = new ArrayList<>();
+        int inner = 0;
         AccessibilityNodeInfo n = hit;
         for (int i = 0; n != null && i < 7; i++, n = n.getParent()) {
             Rect r = bounds(n);
             if ((long) r.width() * r.height() > (long) screen.width() * screen.height() * 2 / 5) break; // 画面いっぱいの部品は、押しても操作の表示が出るだけ
             boxes.add(n);
             if (card == null && r.height() > text.height() * 2) card = r;
-            if (n.isClickable() && n.isEnabled()) out.add(new Way("部品" + i, n, 0, 0));
+            if (n.isClickable() && n.isEnabled()) out.add(new Way(inner++ == 0 ? 0 : 3, "部品" + i, n, 0, 0));
         }
         if (!boxes.isEmpty()) {
             List<AccessibilityNodeInfo> inside = new ArrayList<>();
             gather(boxes.get(boxes.size() - 1), inside, 0);
-            for (AccessibilityNodeInfo k : inside) if (k.isClickable() && k.isEnabled() && !boxes.contains(k) && !has(label(k), NOT)) out.add(new Way("となり", k, 0, 0));
+            for (AccessibilityNodeInfo k : inside) if (k.isClickable() && k.isEnabled() && !boxes.contains(k) && !has(label(k), NOT)) out.add(new Way(4, "となり", k, 0, 0));
         }
-        if (card != null) out.add(new Way("カードを触る", null, card.centerX(), card.centerY()));
-        out.add(new Way("文字を触る", null, text.centerX(), text.centerY()));
-        if (card == null) out.add(new Way("文字の上を触る", null, text.centerX(), Math.max(dp(8), text.top - dp(60))));
+        if (card != null) out.add(new Way(1, "カードを触る", null, card.centerX(), card.centerY()));
+        out.add(new Way(2, "文字を触る", null, text.centerX(), text.centerY()));
+        if (card == null) out.add(new Way(1, "文字の上を触る", null, text.centerX(), Math.max(dp(8), text.top - dp(60))));
     }
 
     private static Rect bounds(AccessibilityNodeInfo n) {

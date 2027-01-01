@@ -22,6 +22,13 @@ card compose --es info nolength --ez auto true
 wait_n 準備完了 1 150; wait_n 予約の2件目 1 40; wait_n 準備完了 2 150; sleep 2; shot 72_auto
 adb logcat -d -v raw -s Otojimaku | grep '^準備完了' | tee shots/auto.txt; [ "$(grep -c '長さ5[5-9]\|長さ6[0-2]' shots/auto.txt)" = 2 ]
 no_crash
+# 再生の情報をいっさい出さない動画アプリが、終わりの画面を6秒出してから自動で次へ進む。2話を1本にまとめない
+card compose --es info none --ei count 6
+wait_n 準備完了 1 150; wait_n 予約の2件目 1 40; wait_n 準備完了 2 150; sleep 2; shot 72_count
+adb logcat -d -v raw -s Otojimaku | grep '^準備完了' | tee shots/count.txt; [ "$(grep -c '長さ5[0-9]\|長さ6[0-2]' shots/count.txt)" = 2 ]
+no_crash
+# 「押した」と答えるのに動かない部品：指で触る押し方に切り替える
+card lie; two lie
 # 小窓の間に終わった時：終わったのか止めただけなのか分からないので知らせる。通知を押すと、終わりの画面を見て、次の話を始め、また小窓に戻る
 card compose --es info none --ez pip true; sleep 8; key HOME; sleep 6; shot 73_small; front | grep -v $FILM; over 丸いボタン; shot 73_card; over 閉じて、ほかのアプリを使う
 wait_n '記録 小窓の動画が止まった' 1 90; sleep 1; shot 74_stuck; noted 動画が止まっています
@@ -31,6 +38,7 @@ wait_n 準備完了 1 90; wait_n 予約の2件目 1 60; sleep 9; shot 76_small_a
 card mute; two mute
 # 触っても動かない時：進められないので知らせ、理由を画面と記録に書く。利用者が次の話を始めれば、続けて作る
 card deaf; wait_n 準備完了 1 150; wait_n '記録 次の話が始まらない' 1 60; sleep 2; shot 77_deaf; noted 2件目を待っています
+over 丸いボタン; shot 77_card; over 閉じる
 film --ei episode 2 --ei at 0 --ez play true; wait_n 予約の2件目 1 20; wait_n 準備完了 2 150
 app; tap 準備と確認; tap うまく動かない時の記録; shot 78_trail
 no_crash

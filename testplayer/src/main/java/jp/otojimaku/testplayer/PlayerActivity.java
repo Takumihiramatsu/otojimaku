@@ -28,6 +28,7 @@ import java.nio.ByteOrder;
  * series=3 なら3話の作品で、終わると次の話へ進む（auto=falseなら進まない。skipend=trueなら、終わりの1割を飛ばして進む）。
  * リンク https://film.example/play/2?at=20 でも開く。末尾の数字が何話目か、atが前に見た所。
  * fragile=true なら、終わり際に外から止められると、次の話へ自動で進まず、「次のエピソード」のボタンを出して待つ。auto=falseでもボタンを出す。
+ * count=6 なら、終わりの画面を6秒出してから、自動で次の話へ進む。
  * other=true なら、音も題名も違う「別の作品」を流す（逆から鳴らす）。
  * full=true なら横向きの全画面。ホームへ出た時は、pip=true なら小窓になり、そうでなければ止まる（実際の動画アプリと同じ）。
  */
@@ -45,6 +46,8 @@ public final class PlayerActivity extends Activity {
     private boolean skipend;
     private boolean other;
     private boolean fragile;
+    private int count;
+    private final Runnable counted = this::pressed;
     private boolean stuck;
     private String info = ""; // none＝再生の情報をいっさい出さない、nolength＝話の長さと題名を出さない
     private String kind = ""; // 終わりの画面の作り。空なら、ふつうのボタン。小窓の間は出さない
@@ -150,6 +153,7 @@ public final class PlayerActivity extends Activity {
         skipend = i.getBooleanExtra("skipend", skipend);
         slow = i.getBooleanExtra("slow", slow);
         fragile = i.getBooleanExtra("fragile", fragile);
+        count = i.getIntExtra("count", count);
         if (i.hasExtra("info")) info = i.getStringExtra("info");
         if (i.hasExtra("card")) kind = i.getStringExtra("card");
         boolean swap = i.getBooleanExtra("other", other) != other;
@@ -189,6 +193,7 @@ public final class PlayerActivity extends Activity {
             }
             episode = to;
             stuck = false;
+            ui.removeCallbacks(counted);
             if (button != null) button.setVisibility(View.GONE);
             if (button instanceof EndCard) getWindow().getDecorView().setBackgroundColor(0xFFB4007A);
             talk = x;
@@ -312,6 +317,7 @@ public final class PlayerActivity extends Activity {
                         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED); // 縦向きに戻る動画アプリもある
                     }
                     button.setVisibility(isInPictureInPictureMode() ? View.GONE : View.VISIBLE);
+                    if (count > 0 && episode < series) ui.postDelayed(counted, count * 1000L);
                 } else if (episode < series && !leaving) {
                     leaving = true;
                     ui.postDelayed(() -> {
