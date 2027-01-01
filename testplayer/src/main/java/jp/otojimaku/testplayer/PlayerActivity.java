@@ -28,6 +28,7 @@ import java.nio.ByteOrder;
  * series=3 なら3話の作品で、終わると次の話へ進む（auto=falseなら進まない。skipend=trueなら、終わりの1割を飛ばして進む）。
  * リンク https://film.example/play/2?at=20 でも開く。末尾の数字が何話目か、atが前に見た所。
  * fragile=true なら、終わり際に外から止められると、次の話へ自動で進まず、「次のエピソード」のボタンを出して待つ。auto=falseでもボタンを出す。
+ * other=true なら、音も題名も違う「別の作品」を流す（逆から鳴らす）。
  * full=true なら横向きの全画面。ホームへ出た時は、pip=true なら小窓になり、そうでなければ止まる（実際の動画アプリと同じ）。
  */
 public final class PlayerActivity extends Activity {
@@ -42,6 +43,7 @@ public final class PlayerActivity extends Activity {
     private boolean auto = true;
     private boolean same;            // どの話も、同じ題名にする
     private boolean skipend;
+    private boolean other;
     private boolean fragile;
     private boolean stuck;
     private String info = ""; // none＝再生の情報をいっさい出さない、nolength＝話の長さと題名を出さない
@@ -150,6 +152,8 @@ public final class PlayerActivity extends Activity {
         fragile = i.getBooleanExtra("fragile", fragile);
         if (i.hasExtra("info")) info = i.getStringExtra("info");
         if (i.hasExtra("card")) kind = i.getStringExtra("card");
+        boolean swap = i.getBooleanExtra("other", other) != other;
+        other ^= swap;
         pip = i.getBooleanExtra("pip", pip || link != null);
         full = i.getBooleanExtra("full", full || link != null);
         if (link != null) {
@@ -158,7 +162,7 @@ public final class PlayerActivity extends Activity {
             String at = link.getQueryParameter("at");
             go(Integer.parseInt(link.getLastPathSegment()), at == null ? 0 : Integer.parseInt(at) * 1000L);
         } else {
-            go(i.getIntExtra("episode", episode), -1);
+            go(i.getIntExtra("episode", episode), swap ? 0 : -1);
         }
         if (full) {
             setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
@@ -178,6 +182,11 @@ public final class PlayerActivity extends Activity {
             short[] x = new short[whole.length];
             System.arraycopy(whole, turn, x, 0, x.length - turn);
             System.arraycopy(whole, 0, x, x.length - turn, turn);
+            if (other) for (int i = 0, j = x.length - 1; i < j; i++, j--) {
+                short v = x[i];
+                x[i] = x[j];
+                x[j] = v;
+            }
             episode = to;
             stuck = false;
             if (button != null) button.setVisibility(View.GONE);
@@ -190,7 +199,7 @@ public final class PlayerActivity extends Activity {
         if (info.equals("none")) session.setActive(false);
         if (!info.isEmpty()) session.setMetadata(null);
         else session.setMetadata(new MediaMetadata.Builder()
-                .putString(MediaMetadata.METADATA_KEY_TITLE, "試験の作品" + (series == 1 || same ? "" : " 第" + episode + "話"))
+                .putString(MediaMetadata.METADATA_KEY_TITLE, (other ? "別の作品" : "試験の作品") + (series == 1 || same ? "" : " 第" + episode + "話"))
                 .putLong(MediaMetadata.METADATA_KEY_DURATION, talk.length * 1000L / RATE).build());
         if (ms >= 0) play(true);
     }

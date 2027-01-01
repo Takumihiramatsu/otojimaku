@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "おとじまく",
   "description": "字幕のない動画を先に字幕にして、映像にぴったり合わせて表示します。効果音のオノマトペ付き。音声は保存せず、音声も文字も外へ送信しません。",
-  "version": "1.18.0",
+  "version": "1.19.0",
   "minimum_chrome_version": "120",
   "permissions": [
     "activeTab",

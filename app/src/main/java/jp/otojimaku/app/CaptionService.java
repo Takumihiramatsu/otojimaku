@@ -106,7 +106,6 @@ public final class CaptionService extends Service {
             this.resting = resting;
         }
     }
-    private String banner = "";
     private PowerManager.WakeLock wake;
     /** 開始し直した後に、古いスレッドの結果が表示されるのを防ぐ番号。 */
     private volatile int session;
@@ -387,9 +386,16 @@ public final class CaptionService extends Service {
             @Override
             public void banner(String text) {
                 onUi(id, () -> {
-                    banner = text;
                     if (!text.isEmpty()) status = text;
                     overlay.state(text);
+                });
+            }
+
+            @Override
+            public void notice(String text, int seconds) {
+                onUi(id, () -> {
+                    status = text;
+                    say(text, seconds * 1000L);
                 });
             }
 
@@ -444,7 +450,9 @@ public final class CaptionService extends Service {
                     made = elsewhere;
                     paint();
                     if (elsewhere) finished();
-                    banner(finished > 1 ? finished + "件の字幕ができました。動画アプリで作品を等速で再生すると、その作品の字幕が出ます" : text);
+                    status = finished > 1 ? finished + "件の字幕ができました。動画アプリで作品を等速で再生すると、その作品の字幕が出ます" : text;
+                    if (elsewhere) say(status, 15000);
+                    else keep(status);
                 });
             }
 
@@ -793,8 +801,20 @@ public final class CaptionService extends Service {
     private void say(String text, long ms) {
         if (overlay == null) return;
         overlay.state(text);
+        android.util.Log.i("Otojimaku", "お知らせ：" + text);
         final int id = session;
         ui.postDelayed(() -> onUi(id, () -> overlay.clear(text)), ms);
+    }
+
+    /** 画面を見ていない間に字幕ができることもあるので、動画の画面で待っている間は、再生が始まるまで出しておく。 */
+    private void keep(String text) {
+        overlay.state(text);
+        final int id = session;
+        ui.postDelayed(() -> onUi(id, () -> {
+            if (!overlay.says(text)) return;
+            if (video()) keep(text);
+            else overlay.clear(text);
+        }), 15000);
     }
 
     /** ほかのアプリを使っている間に字幕ができたことを、振動と通知で知らせる。 */
@@ -1026,7 +1046,6 @@ public final class CaptionService extends Service {
         prepare = null;
         maker++;
         closeAll();
-        banner = "";
         if (projection != null) projection.stop();
         projection = null;
         if (wake != null && wake.isHeld()) wake.release();

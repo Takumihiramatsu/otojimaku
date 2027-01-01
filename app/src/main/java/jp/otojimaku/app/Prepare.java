@@ -32,6 +32,9 @@ final class Prepare {
     interface Listener {
         /** 画面の上に出すお知らせ。空文字なら消す。 */
         void banner(String text);
+
+        /** 見ている間のお知らせ。映像の邪魔にならないように、しばらくで消す。 */
+        void notice(String text, int seconds);
         /** 進み具合。partは0〜1、分からなければ-1。restingは、動画が止まっていて中断している時 */
         void progress(String title, String detail, float part, boolean resting);
         /** 映像を隠すのをやめる。 */
@@ -201,6 +204,9 @@ final class Prepare {
     private volatile long placeAt;
     private volatile boolean paused;
     private int unknown;
+    private int lost;             // 再生しているのに、字幕が合わない時間（0.1秒単位）。音の切れ目では0に戻さない
+    private int matched;          // 字幕が合い続けている時間（0.1秒単位）
+    private int notified;         // 1＝探していると知らせた、2＝字幕がないと知らせた。字幕が合う所に戻るまで、もう知らせない
     private boolean same = true;  // 準備した作品を見ているか
     private double lag = -0.2;    // 動画アプリの時計と、音の時刻の差（秒）。見始めは、よくある値にしておく
     private double drawn = Double.NaN;
@@ -245,7 +251,7 @@ final class Prepare {
             seen = listener.tag().isEmpty() ? reel.film : ""; // 利用者が選んだものを使う。予約の後なら、流れた作品に合わせる
             back = new Stretch();
             Log.i("Otojimaku", String.format(Locale.ROOT, "残した字幕 長さ%.1f秒 セリフ%d件 効果音%d件", k.head.seconds, k.lines.size(), k.sounds.size()));
-            listener.banner("残しておいた字幕を読み込みました。動画を等速で再生すると、映像に合わせて出ます");
+            listener.notice("残しておいた字幕を読み込みました。動画を等速で再生すると、映像に合わせて出ます", 15);
             watching = true;
             return true;
         } catch (Exception | OutOfMemoryError e) {
@@ -522,7 +528,7 @@ final class Prepare {
         }
         if (step == Interruption.Step.SEEK && !player.seek(pause.place())) pause.cannotSeek();
         if (pause.takeJoin() && !marks.isEmpty()) marks.add(new double[] {seconds(), Clock.JOIN});
-        if (pause.takeGap()) listener.banner("続きより先から再生されたため、間の字幕は抜けます");
+        if (pause.takeGap()) listener.notice("続きより先から再生されたため、間の字幕は抜けます", 8);
         if (step == Interruption.Step.RUN) return true;
         idle = pause.resting() ? idle + 1 : 0;
         if (idle % 10 == 5) listener.look();
@@ -947,9 +953,25 @@ final class Prepare {
             compare();
             return;
         }
-        if (follower.found() && !paused || unknown == 1) listener.banner("");
-        if (unknown == 40 && Double.isNaN(clock)) listener.banner("今の場面を探しています");
-        if (unknown == 250) listener.banner("字幕を準備していない所か、別の作品です");
+        tellLost(follower.found(), zero, Double.isNaN(clock));
+    }
+
+    /** 字幕の合わない動画を見ている時は、そのことを1回だけ、短く知らせる。 */
+    private void tellLost(boolean found, boolean zero, boolean blank) {
+        matched = found && !paused ? matched + 1 : 0;
+        lost = found ? 0 : !zero && (player.playing() || !player.known()) ? lost + 1 : lost;
+        if (matched >= 50) notified = 0;
+        if (matched == 1 || lost == 1) listener.banner(""); // 再生が始まった。または、字幕が合った
+        if (lost >= 40 && notified < 1 && same && blank) {
+            notified = 1;
+            listener.notice("今の場面を探しています", 6);
+        }
+        if (lost >= (same ? 250 : 100) && notified < 2) none();
+    }
+
+    private void none() {
+        notified = 2;
+        listener.notice((!same ? "この作品" : player.known() && !reel.film.isEmpty() ? "この場面" : "この作品か場面") + "の字幕は、まだ作っていません", 6);
     }
 
     /** 流れている作品が変わったら、その作品の字幕に替える。 */
@@ -1019,7 +1041,11 @@ final class Prepare {
             // 同じくらい合う時は、今の字幕、新しい字幕の順に選ぶ
             if (best == null || o.score > best.score + (best == reel ? 0.15f : 0.02f)) best = o;
         }
-        if ((player.playing() || blind == twins) && ++choosing == 20) listener.banner("どの話の字幕かを、音で確かめています");
+        if ((player.playing() || blind == twins) && ++choosing == 20 && notified < 1) {
+            notified = 1;
+            listener.notice("どの話の字幕かを、音で確かめています", 6);
+        }
+        if (choosing == 250 && notified < 2) none();
         if (best == null || best.score < 0.6) return;
         options = new ArrayList<>();
         doubt = 0;
@@ -1034,8 +1060,9 @@ final class Prepare {
         forget(old);
         place = drawn = before = Double.NaN;
         lag = -0.2;
-        unknown = 0;
-        listener.banner(next.title.isEmpty() ? "この作品の字幕に替えました" : "「" + next.title + "」の字幕に替えました");
+        unknown = notified = 0;
+        lost = matched = 1; // 次のお知らせを、すぐに消さない
+        listener.notice(next.title.isEmpty() ? "この作品の字幕に替えました" : "「" + next.title + "」の字幕に替えました", 5);
     }
 
     /** 予約で作り、最後まで見た字幕を消す（「見終わったら消す」の時）。 */

@@ -167,6 +167,8 @@ try {
       await page.evaluate(() => { const v = document.getElementById('v'); v.currentTime = 40; v.play(); });
       await page.waitForTimeout(700);
       check('準備していない所では知らせる', (await read(page)).state.includes('準備ができていません'));
+      await page.waitForTimeout(6500);
+      check('その知らせは、しばらくで消える', (await read(page)).state === '');
       // 準備の途中で停止すると、元の状態に戻るか
       await page.evaluate(() => { const v = document.getElementById('v'); v.pause(); v.currentTime = 30; });
       await run('prepare');

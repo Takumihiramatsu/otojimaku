@@ -7,6 +7,7 @@
   const SCALE = [0.9, 1, 1.15];
   const SIZE = [2.0, 2.5, 3.1, 3.9]; // 画面の幅に対する割合（%）
   const PLACE = ['flex-start', 'flex-end', 'center'].map((side) => ({ side })); // 効果音の場所：左上・右上・中央上
+  const WARN = 20000; // できなかった理由を出しておく時間（ミリ秒）
   const FAST = 3; // 先に字幕化する時の早送り。3倍までは、音声認識に必要な高さの音がすべて残る
   let host, port, timer, ui, job, nudge = 0;
   let doing = null; // 今していること：prepare・watch・live・error
@@ -22,7 +23,8 @@
     if (m.cmd === 'stop') stop();
     if (m.cmd === 'finish') job?.enough();
     if (m.cmd === 'go') location.assign(m.url);
-    if (m.cmd === 'tell' || (m.cmd === 'ready' && m.text)) tell(m.text);
+    if (m.cmd === 'tell') tell(m.text, WARN);
+    if (m.cmd === 'ready' && m.text) tell(m.text);
     if (m.cmd === 'ready') {
       const v = mainVideo();
       reply({ ok: !!v && Number.isFinite(v.duration) && v.readyState >= 2 });
@@ -31,12 +33,12 @@
   });
 
   /** 動画を待つ間などに、短い案内だけを出す。 */
-  function tell(text) {
+  function tell(text, ms) {
     if (!host) {
       ui = build({ size: 1, place: 0 });
       doing = 'error';
     }
-    notice(text);
+    notice(text, ms);
   }
 
   /** 映像を早送りで流して先に字幕を作り、できあがったら映像に合わせて出す。 */
@@ -49,7 +51,7 @@
       port = connect(); // 聞き取り側を片付ける
       port.disconnect();
       if (m.line) chrome.runtime.sendMessage({ cmd: 'broken' });
-      notice('長さの分かる動画が見つかりません。動画を再生してから押すか、「すぐ見る」を使ってください');
+      notice('長さの分かる動画が見つかりません。動画を再生してから押すか、「すぐ見る」を使ってください', WARN);
       return;
     }
     const page = location.href, length = video.duration;
@@ -77,7 +79,7 @@
       ui.panel.hidden = true;
       doing = 'error';
       if (m.line) chrome.runtime.sendMessage({ cmd: 'broken' });
-      notice(text);
+      notice(text, WARN);
     };
     const finish = () => {
       if (!going || ending) return;
@@ -206,9 +208,9 @@
     ui = build(m);
     doing = 'error';
     const video = mainVideo(), e = m.entry;
-    if (!e) return notice('この作品の字幕は、残っていません');
-    if (!video || !Number.isFinite(video.duration)) return notice('動画が見つかりません。動画を再生してから、もう一度押してください');
-    if (Math.abs(video.duration - e.length) >= 1) return notice('残した時と動画の長さが違うため、使えません。もう一度「先に字幕化して見る」を使ってください');
+    if (!e) return notice('この作品の字幕は、残っていません', WARN);
+    if (!video || !Number.isFinite(video.duration)) return notice('動画が見つかりません。動画を再生してから、もう一度押してください', WARN);
+    if (Math.abs(video.duration - e.length) >= 1) return notice('残した時と動画の長さが違うため、使えません。もう一度「先に字幕化して見る」を使ってください', WARN);
     watch(video, e, { ...e, page: location.href, hello: m.line ? `${m.line.all}件の字幕ができました。ほかの作品は、そのページで「残した字幕で見る」を押します` : '残しておいた字幕を読み込みました', more: '', key: e.once && m.key });
   }
 
@@ -219,7 +221,7 @@
     const part = to < length - 2 ? `（${clock(from)}〜${clock(to)}）` : '';
     let hello = `${head}${part}。再生すると、映像に合わせて出ます${more}`;
     if (!speech.length && !sounds.length) hello = '字幕にできる音が見つかりませんでした';
-    let shown = '';
+    let shown = '', outside = 0;
     const draw = () => {
       if (!video.isConnected) video = mainVideo() ?? video;
       const same = location.href === page && Math.abs(video.duration - length) < 1; // 別の作品には出さない
@@ -231,7 +233,10 @@
       }
       const on = (list) => (same ? list.filter((c) => c.start <= t && t < c.end) : []);
       const lines = on(speech).slice(-2), tops = forScreen(on(sounds).map((c) => c.sound), lines.length);
-      const text = !same ? '' : hello || (!video.paused && (t > to + 1 || t < from - 1) ? 'ここは字幕の準備ができていません' : '');
+      // 字幕を作っていない所に入ったことは、初めの6秒だけ知らせる
+      if (!same || (t <= to + 1 && t >= from - 1)) outside = 0;
+      else if (!video.paused) outside ||= performance.now();
+      const text = !same ? '' : hello || (!video.paused && outside && performance.now() - outside < 6000 ? 'ここは字幕の準備ができていません' : '');
       const key = text + '|' + lines.map((c) => c.start + c.text).join('|') + '|' + tops.map((s) => s.from + s.name + s.word).join('|');
       if (key === shown) return;
       shown = key;
@@ -251,7 +256,12 @@
 
   const clock = (s) => `${Math.floor(s / 60)}分${String(Math.floor(s % 60)).padStart(2, '0')}秒`;
 
-  function notice(text) {
+  let hush;
+  /** @param ms 出しておく時間。なければ、次のお知らせまで */
+  function notice(text, ms) {
+    clearTimeout(hush);
+    const mine = ui;
+    if (ms) hush = setTimeout(() => ui === mine && notice(''), ms);
     ui.state.textContent = text && 'おとじまく：' + text;
     ui.state.hidden = !text;
   }

@@ -150,7 +150,11 @@ final class Overlay {
 
     /** 出しているのがこのお知らせなら消す。 */
     void clear(String text) {
-        if (lastState.equals(text)) state("");
+        if (says(text)) state("");
+    }
+
+    boolean says(String text) {
+        return lastState.equals(text);
     }
 
     /** 出ている字幕を引き継ぐ。 */

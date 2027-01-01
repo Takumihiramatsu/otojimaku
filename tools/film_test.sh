@@ -42,6 +42,11 @@ no_crash
 fresh; adb shell run-as $PKG find . -type f | tee shots/files.txt; [ "$(grep -c '^./no_backup/captions/[0-9]*.oto' shots/files.txt)" = 1 ]
 app; tap 残した字幕で見る; tap '試験の作品.*に作成.*' || tap '.*に作成.*'; tap 見る; sleep 4
 film --ez talk true --ez full true --ei at 12 --ez play true; sleep 26; log kept; python3 tools/check_sync.py shots/kept.log kept | tee shots/kept.txt
+# 字幕を作っていない動画に替えた時：そのことを1回だけ短く知らせて消す。元の作品に戻すと、また字幕が出る
+adb logcat -c; film --ez other true; wait_for 'お知らせ：この作品の字幕は、まだ作っていません' 40; sleep 1; shot 11_other_told; sleep 8; shot 11_other_quiet
+film --ez play false; sleep 3; film --ei at 0 --ez play true; sleep 45; shot 11_other_still
+adb logcat -d -v raw -s Otojimaku | grep "^お知らせ：" | tee shots/other.txt; [ "$(wc -l < shots/other.txt)" = 1 ]; python3 tools/check_notice.py shots/11_other_told.png shots/11_other_quiet.png shots/11_other_still.png
+adb logcat -c; film --ez other false --ei at 12 --ez play true; sleep 20; shot 11_other_back; adb logcat -d -v raw -s OtojimakuTest | tee shots/other_back.txt; grep -q "[A-H]:" shots/other_back.txt
 no_crash
 
 # 4) 小窓：ほかのアプリを使っている間も作り続ける。小窓は利用者がそのまま触れて、画面の端へ隠せる。隠しても止まらない
