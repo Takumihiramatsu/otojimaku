@@ -452,6 +452,11 @@ public final class MainActivity extends Activity {
 
     // ---- 設定 ----
 
+    @Override
+    public void onUserInteraction() {
+        CaptionService.touched = android.os.SystemClock.elapsedRealtime();
+    }
+
     private void tune() {
         timing(list);
         parts.chips(list, "作った字幕", new String[]{"見終わったら消す", "この端末に残す"}, null, settings::keepChoice, n -> {
@@ -459,6 +464,7 @@ public final class MainActivity extends Activity {
             if (n == 1) parts.dialog("次に作る字幕から残します", "残すのは、字幕の文字と時刻、映像に合わせるための音量の記録だけです。音声と映像は残しません。\n\n"
                     + "動画サービスを契約している本人が、自分で見る時だけに使ってください。人には渡さないでください。");
         });
+        parts.chips(list, "小窓の間に話が終わった時（予約）", new String[]{"自動で次へ進める", "押すまで待つ"}, null, settings::carry, n -> settings.save("carry", n));
         parts.chips(list, "先に字幕化する時の再生速度", Settings.RATES, null, settings::rate, n -> settings.save("rate", n));
     }
 

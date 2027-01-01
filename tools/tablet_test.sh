@@ -34,6 +34,12 @@ card compose --es info none --ez pip true; sleep 8; key HOME; sleep 6; shot 73_s
 wait_n '記録 小窓の動画が止まった' 1 90; sleep 1; shot 74_stuck; noted 動画が止まっています
 adb shell cmd statusbar expand-notifications; sleep 2; shot 75_notice; tap 動画が止まっています; adb shell cmd statusbar collapse; guard
 wait_n 準備完了 1 90; wait_n 予約の2件目 1 60; sleep 9; shot 76_small_again; front | grep -v $FILM; no_crash
+# ホーム画面に小窓だけがある時：触らずに待つと、自動で次の話へ進み、また小窓に戻る
+card compose --ez pip true; sleep 8; key HOME; sleep 4; wait_n 準備完了 1 150; wait_n '記録 次の話が始まらない' 1 40; sleep 3; shot 79_wait; rec auto_next 20
+wait_n 予約の2件目 1 40; [ "$(said '記録 手が止まった')" = 1 ]; seen auto_next; sleep 2; shot 79_small; front | grep -v $FILM; wait_n 準備完了 2 150; [ "$(said 中断)" = 0 ]; no_crash
+# 「押すまで待つ」にした時、押して進める
+fresh; app; tap 設定; tap 押すまで待つ; card compose --ez pip true; sleep 8; key HOME; wait_n 準備完了 1 150; wait_n '記録 次の話が始まらない' 1 40; sleep 12; [ "$(said 予約の2件目)" = 0 ]
+over 丸いボタン; shot 79_card; over 次の話へ進める; wait_n 予約の2件目 1 40; sleep 8; front | grep -v $FILM; fresh; app; tap 設定; tap 自動で次へ進める
 # 部品の名前をいっさい教えない動画アプリ：カードのある右下を触る
 card mute; two mute
 # 触っても動かない時：進められないので知らせ、理由を画面と記録に書く。利用者が次の話を始めれば、続けて作る

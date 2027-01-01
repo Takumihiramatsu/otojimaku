@@ -139,6 +139,19 @@ public final class PipGuard extends AccessibilityService {
         return any ? false : null;
     }
 
+    /** 今使っているアプリの名前。次の話を始めた後で、元の画面に戻すために使う。分からなければ空文字 */
+    String front() {
+        String first = "";
+        for (AccessibilityWindowInfo w : getWindows()) {
+            if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION || w.isInPictureInPictureMode()) continue;
+            AccessibilityNodeInfo n = w.getRoot();
+            if (n == null || n.getPackageName() == null) continue;
+            if (w.isFocused() || w.isActive()) return n.getPackageName().toString();
+            if (first.isEmpty()) first = n.getPackageName().toString();
+        }
+        return first;
+    }
+
     /** 今見えている動画アプリの名前。小窓があれば、その持ち主。分からなければ空文字 */
     String video() {
         for (AccessibilityWindowInfo w : getWindows()) {

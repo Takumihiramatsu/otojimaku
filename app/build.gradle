@@ -9,7 +9,7 @@ android {
         minSdk 29
         targetSdk 34
         versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int)
-        versionName "1.20.${System.getenv('GITHUB_RUN_NUMBER') ?: '0'}"
+        versionName "1.21.${System.getenv('GITHUB_RUN_NUMBER') ?: '0'}"
     }
     signingConfigs {
         // 個人の端末に入れるための固定鍵。上書き更新できるように毎回同じ鍵で署名する。

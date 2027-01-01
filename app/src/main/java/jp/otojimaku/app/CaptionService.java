@@ -381,6 +381,17 @@ public final class CaptionService extends Service {
             public void ask(String title, String how) {
                 onUi(id, () -> {
                     String detail = how.isEmpty() ? why() : how;
+                    if (auto) { // 自動で進めてみたが、始まらなかった。使っていたアプリに戻す
+                        auto = false;
+                        carryTo = -1;
+                        if (!away) {
+                            leave();
+                            restore();
+                        }
+                    } else if (how.isEmpty() && away && PipGuard.now() != null && tried != number && settings.carry() == 0) {
+                        detail = "画面に触らずに待つと、自動で次の話へ進めます。数秒だけ全画面になり、元の画面に戻ります";
+                        waitIdle(SystemClock.elapsedRealtime());
+                    }
                     hint = detail;
                     asking = true;
                     phase = 1;
@@ -424,9 +435,11 @@ public final class CaptionService extends Service {
                     if (!resting && prepare.app().isEmpty() && PipGuard.now() != null) prepare.guess(PipGuard.now().video());
                     if (carryTo == number && !resting && !prepare.arriving() && !away) { // 次の話が始まった
                         carryTo = -1;
+                        auto = false;
                         if (SystemClock.elapsedRealtime() < carryUntil) ui.postDelayed(() -> onUi(id, () -> {
                             if (away || between || step == null || step.resting) return;
                             leave();
+                            restore();
                             if (PipGuard.now() != null) PipGuard.now().stash(side);
                         }), 2500);
                     }
@@ -583,6 +596,59 @@ public final class CaptionService extends Service {
                 : "「次のエピソード」のボタンを見つけられませんでした。") + self;
     }
 
+    /** 最後に画面を触った時刻。触っている間は、次の話へ進めるための割り込みをしない */
+    static volatile long touched;
+    private static final long IDLE = 8000;
+    private boolean auto;      // 自動で次の話へ進めている途中
+    private int tried = -1;    // 自動で進めてみた番号。だめだった時に、繰り返さない
+    private long calm;
+    private String front = ""; // 割り込む前に使っていたアプリ
+
+    /** 小窓の間に話が終わった時は、手が止まるのを待って、次の話へ進める。 */
+    private void waitIdle(long from) {
+        final int id = session;
+        ui.postDelayed(() -> onUi(id, () -> {
+            if (!asking || !away || tried == number || settings.carry() != 0) return;
+            long now = SystemClock.elapsedRealtime();
+            PipGuard guard = PipGuard.now();
+            boolean busy = card != null || guard == null || !guard.found() // 通知の一覧などを開いている
+                    || !getSystemService(android.os.PowerManager.class).isInteractive()
+                    || getSystemService(android.app.KeyguardManager.class).isKeyguardLocked()
+                    || getSystemService(android.media.AudioManager.class).getMode() != android.media.AudioManager.MODE_NORMAL; // 通話中
+            if (busy) calm = now;
+            long quiet = now - Math.max(from, Math.max(calm, touched));
+            if (quiet >= IDLE) {
+                tried = number;
+                auto = true;
+                Trail.add(this, "手が止まったので、自動で次の話へ進める");
+                carry(false);
+                return;
+            }
+            if (bubble != null) bubble.show("次へ", Math.max(0, quiet) / (float) IDLE, 0xFFFF9F6B, false);
+            waitIdle(from);
+        }), 400);
+    }
+
+    /** ホーム画面へ出た後で、割り込む前に使っていたアプリに戻す。 */
+    private void restore() {
+        String app = front;
+        front = "";
+        if (app.isEmpty() || prepare == null || app.equals(prepare.app())) return;
+        Intent i = getPackageManager().getLaunchIntentForPackage(app);
+        if (i == null) return; // ホーム画面にいた
+        i.setPackage(null); // 付けたままだと、開いていた画面ではなく、最初の画面が開くアプリがある
+        final int id = session;
+        ui.postDelayed(() -> onUi(id, () -> {
+            if (!away) return;
+            try {
+                startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                android.util.Log.i("Otojimaku", "元のアプリに戻した");
+            } catch (RuntimeException e) {
+                android.util.Log.w("Otojimaku", "元のアプリ", e);
+            }
+        }), 1500);
+    }
+
     private int carryTo = -1; // この番号の話が始まったら、ホームへ戻って小窓にする
     private long carryUntil;
     private int side;         // その時、小窓を隠し直す端
@@ -599,7 +665,7 @@ public final class CaptionService extends Service {
         Trail.add(this, "「次の話へ進める」が押された" + (away ? "（ほかのアプリを使用中）" : ""));
         carryTo = !away ? -1 : asking ? number : number + 1;
         carryUntil = SystemClock.elapsedRealtime() + 5 * 60 * 1000;
-        if (asking) prepare.retry();
+        if (asking) prepare.retry(auto);
         else if (over) prepare.finish();
         if (!away) return;
         Runnable open = () -> {
@@ -615,6 +681,7 @@ public final class CaptionService extends Service {
                 if (id != session) return;
                 if (guard != null && guard.found()) {
                     side = guard.stashed();
+                    front = guard.front();
                     guard.expand(open);
                 } else if (guard != null && SystemClock.elapsedRealtime() - from < 2500) {
                     ui.postDelayed(this, 100);
@@ -833,7 +900,9 @@ public final class CaptionService extends Service {
             PipGuard.now().open();
         }
         made = away = left = wasFull = cut = asking = drawing = false;
-        hint = "";
+        hint = front = "";
+        auto = false;
+        tried = -1;
         noted = "";
     }
 

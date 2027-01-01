@@ -32,7 +32,8 @@ final class Bubble {
         size = Math.round(66 * metrics.density);
         face = new Face(context, open);
         place = new WindowManager.LayoutParams(size, size, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT);
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+                | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH, PixelFormat.TRANSLUCENT);
         place.gravity = Gravity.TOP | Gravity.START;
         settle();
         Ui.tell(face, "丸いボタン");
@@ -102,6 +103,8 @@ final class Bubble {
         @SuppressLint("ClickableViewAccessibility") // performClickは、動かさなかった時に呼ぶ
         @Override
         public boolean onTouchEvent(MotionEvent e) {
+            CaptionService.touched = android.os.SystemClock.elapsedRealtime(); // ほかのアプリを触った時も、触ったことだけが届く（場所や内容は分からない）
+            if (e.getActionMasked() == MotionEvent.ACTION_OUTSIDE) return false;
             float x = e.getRawX(), y = e.getRawY();
             if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
                 downX = x;

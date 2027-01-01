@@ -328,9 +328,13 @@ final class Prepare {
     }
 
     /** 知らせた後で、もう一度、次の話へ進めてみる。 */
-    void retry() {
+    /** @param quick ほかのアプリを使っている所に割り込む時。だめなら早めにあきらめる */
+    void retry(boolean quick) {
+        hurry = quick;
         again = true;
     }
+
+    private volatile boolean hurry;
 
     boolean stopped() {
         return stopped;
@@ -637,11 +641,11 @@ final class Prepare {
                 triedAt = now;
                 tries++;
                 if (tries == 1) Trail.add(context, "終わりの画面：" + player.describe());
-                if (tries % 5 == 4 && player.next()) Trail.add(context, "再生の操作で、次へを送った");
+                if (tries % 5 == (aside ? 1 : 4) && player.next()) Trail.add(context, "再生の操作で、次へを送った");
                 else listener.next();
             }
         }
-        if (!asked && (prior.hold || waited > (prior.link ? 15000 : moved && player.playing() ? 60000 : pressedAt > 0 ? 60000 : aside ? 12000 : 22000))) { // 小窓の間は、ボタンが出ないので早めに知らせる
+        if (!asked && (prior.hold || waited > (prior.link ? 15000 : moved && player.playing() ? 60000 : hurry ? 22000 : pressedAt > 0 ? 60000 : aside ? 8000 : 22000))) { // 小窓の間は、ボタンが出ないので早めに知らせる
             asked = true;
             restoreVolume();
             if (!prior.link) Trail.add(context, "次の話が始まらないので、知らせた：" + player.describe());

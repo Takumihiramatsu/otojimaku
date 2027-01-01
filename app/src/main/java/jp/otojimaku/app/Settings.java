@@ -32,6 +32,8 @@ final class Settings {
     int rate() { return p.getInt("rate", 0); }
     int keepChoice() { return p.getInt("keep", 0); }
     boolean keep() { return keepChoice() == 1; }
+    /** 小窓の間に話が終わった時。0＝手が止まったら自動で次へ進める、1＝押すまで待つ */
+    int carry() { return p.getInt("carry", 0); }
     /** 字幕のタイミング（0.1秒単位）。正の数は遅く */
     int shift() { return p.getInt("shift", OLD_SHIFT[p.getInt("nudge", 0)]); }
     void saveShift(int n) { save("shift", Math.max(-15, Math.min(15, n))); }

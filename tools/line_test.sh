@@ -45,10 +45,11 @@ no_crash
 card compose; wait_n 準備完了 1 120; rec veil_next 25; wait_n 予約の2件目 1 60; seen veil_next; [ "$(tested ボタンで次の話へ)" = 1 ]
 adb logcat -d -v raw -s Otojimaku | grep '^予約の2件目 位置[0-3]\.'; python3 tools/check_veil.py shots/veil_next.mp4 | tee shots/veil.txt
 wait_n 準備完了 2 120; sleep 2; shot 55_two_done
-# 小窓の間は、カードが出ない。丸いボタンから「次の話へ進める」を選ぶと、次を始めて、また小窓に戻る。小窓を端へ隠していたら、同じ端へ隠し直す
+# 小窓の間は、カードが出ない。手が止まったら、全画面に戻して次を始め、また小窓にして、使っていたアプリに戻す。小窓を端へ隠していたら、同じ端へ隠し直す
 card compose --ez pip true; sleep 8; over 'ほかのアプリを使う'; sleep 3; other; adb shell input swipe 500 2126 1077 2126 700; sleep 3; shot 56_stashed; python3 tools/check_veil.py --most 2 shots/56_stashed.png
 wait_n 準備完了 1 120; wait_n '記録 次の話が始まらない' 1 60; sleep 2; shot 56_ask; noted 2件目を待っています
-over 丸いボタン; shot 56_card; over 次の話へ進める; wait_n 予約の2件目 1 40; wait_n '小窓を端へ隠し直した 1' 1 30; shot 57_small_again; python3 tools/check_veil.py --most 2 shots/57_small_again.png; front | grep -v $FILM
+for i in 1 2 3 4 5; do adb shell input tap 540 1300; sleep 2.5; done; [ "$(said '記録 手が止まった')" = 0 ] # 触っている間は、割り込まない
+wait_n 予約の2件目 1 40; wait_n '小窓を端へ隠し直した 1' 1 30; shot 57_small_again; python3 tools/check_veil.py --most 2 shots/57_small_again.png; [ "$(said 元のアプリに戻した)" = 1 ]; front | tee shots/front.txt; grep -qi messag shots/front.txt
 wait_n 準備完了 2 120; [ "$(said 中断)" = 0 ]; app; tap 準備と確認; tap うまく動かない時の記録; shot 58_trail; tap 閉じる
 no_crash
 
