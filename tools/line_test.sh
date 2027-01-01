@@ -35,7 +35,7 @@ wait_n 準備完了 3 120; sleep 2; link 3; sleep 62; link 1; sleep 62; series l
 no_crash
 
 # 3) どの話も題名と長さが同じで、エンディングを飛ばすアプリ。どの話の字幕かは、音で選ぶ
-fresh; app; tap 予約して続けて作る; tap 2件; tap この順に作り始める; sleep 3
+fresh; app; tap 予約して続けて作る; tap 2件; shot 49_line_permit; tap この順に作り始める; shot 49_permit; tap 許可なしで作り始める; sleep 3
 film --ez talk true --ez full true --ei series 2 --ez same true --ez skipend true --ef speed 1.8 --ei at 0 --ez play true
 wait_n 予約の2件目 1 120; wait_n 準備完了 2 120; sleep 2; shot 50_two_done
 film --ei episode 2 --ei at 0 --ef speed 1 --ez play true; sleep 62; series same 17 2
@@ -53,9 +53,9 @@ wait_n 準備完了 2 120; [ "$(said 中断)" = 0 ]; app; tap 準備と確認; t
 no_crash
 
 # 5) 次の作品が始まらない時は知らせる。残りをやめて、できた字幕で見る。3で残った、題名と長さが同じ字幕とも取り違えない
-fresh; app; tap 予約して続けて作る; tap 2件; tap この順に作り始める; sleep 3
+fresh; app; tap 予約して続けて作る; tap 2件; tap この順に作り始める; tap 許可なしで作り始める; sleep 3
 film --ez talk true --ez full true --ei series 1 --ef speed 1.8 --ei at 0 --ez play true
 wait_n 準備完了 1 120; sleep 46; shot 60_ask_next; noted 2件目を待っています
-over 丸いボタン; shot 61_card_next; over 残りはやめて、できた字幕で見る; sleep 3; shot 62_enough
+over 丸いボタン; shot 61_card_next; app; shot 61_home_next; film; sleep 2; over 丸いボタン; over 残りはやめて、できた字幕で見る; sleep 3; shot 62_enough
 film --ei at 0 --ef speed 1 --ez play true; sleep 40; series enough 17 1
 no_crash

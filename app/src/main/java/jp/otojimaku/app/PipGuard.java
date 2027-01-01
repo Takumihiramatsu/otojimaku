@@ -166,6 +166,10 @@ public final class PipGuard extends AccessibilityService {
         return false;
     }
 
+    /** 最後に押そうとした時の様子。知らせに書く */
+    static final int PRESSED = 1, MISSING = 2, HIDDEN = 3;
+    int result;
+
     private static final String[] NEXT = {"次のエピソード", "次の話", "次話", "次を再生"};
     private static final String[] NOT = {"しない", "キャンセル", "もう一度", "閉じる", "戻る"};
 
@@ -212,6 +216,14 @@ public final class PipGuard extends AccessibilityService {
         String where = roots.isEmpty() ? "動画アプリの画面が見えない" : (small ? "小窓" : "全画面") + " 部品" + all.size() + " 「次」" + hits.size() + " 押せる物" + seen;
         List<Way> ways = new ArrayList<>();
         for (AccessibilityNodeInfo h : hits) ways(h, ways);
+        boolean silent = true; // 画面の部品の名前を、何も教えない動画アプリ
+        for (AccessibilityNodeInfo n : all) silent &= label(n).trim().isEmpty();
+        if (ways.isEmpty() && !roots.isEmpty() && silent && !small) { // 終わりの画面の「次のエピソード」は、右下にある
+            Rect s = screen();
+            ways.add(new Way("右下を触る", null, s.right - dp(110), s.bottom - dp(115)));
+            ways.add(new Way("右下の少し内側を触る", null, s.right - dp(156), s.bottom - dp(155)));
+        }
+        result = !ways.isEmpty() ? PRESSED : roots.isEmpty() ? HIDDEN : MISSING;
         if (ways.isEmpty()) {
             Trail.add(this, "次のボタンなし：" + where);
             return false;

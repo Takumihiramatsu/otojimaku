@@ -633,8 +633,7 @@ final class Prepare {
             asked = true;
             restoreVolume();
             if (!prior.link) Trail.add(context, "次の話が始まらないので、知らせた：" + player.describe());
-            listener.ask(next + "を待っています", prior.hold ? "丸いボタンか通知を押すと、動画アプリで開きます" : prior.link ? "動画アプリで再生すると、自動で作り始めます"
-                    : "この知らせか丸いボタンを押すと、次の話へ進めます。動画アプリで「次のエピソード」を押しても、作り始めます");
+            listener.ask(next + "を待っています", prior.hold ? "丸いボタンか通知を押すと、動画アプリで開きます" : prior.link ? "動画アプリで再生すると、自動で作り始めます" : "");
         }
         return false;
     }
@@ -940,7 +939,13 @@ final class Prepare {
         if (follower.found() && follower.score() >= 0.6 && Math.abs(clock - follower.seconds()) < 1.5) {
             lag += (clock - follower.seconds()) * 0.1;
         }
-        place = follower.found() ? follower.seconds() : unknown < 250 ? clock : Double.NaN;
+        matched = follower.found() && !follower.paused() && follower.score() >= 0.5 ? matched + 1 : 0;
+        if (!same && matched >= 200) { // 題名は変わったが、音は同じ作品
+            Log.i("Otojimaku", "題名は違うが、音が合い続けている");
+            same = true;
+        }
+        // 題名の違う作品でも、雨や音楽が数秒だけ似ることがある。長く合い続けるまでは、字幕を出さない
+        place = !same ? Double.NaN : follower.found() ? follower.seconds() : unknown < 250 ? clock : Double.NaN;
         if (debug && blocks % 10 == 0) {
             Log.i("OtojimakuClock", String.format(Locale.ROOT, "%d 音%.2f 時計%.2f 差%.2f 確かさ%.2f", SystemClock.elapsedRealtime(),
                     follower.seconds(), clock, lag, follower.score()));
@@ -953,20 +958,19 @@ final class Prepare {
             compare();
             return;
         }
-        tellLost(follower.found(), zero, Double.isNaN(clock));
+        tellLost(same && follower.found(), zero, Double.isNaN(clock));
     }
 
     /** 字幕の合わない動画を見ている時は、そのことを1回だけ、短く知らせる。 */
     private void tellLost(boolean found, boolean zero, boolean blank) {
-        matched = found && !paused ? matched + 1 : 0;
         lost = found ? 0 : !zero && (player.playing() || !player.known()) ? lost + 1 : lost;
-        if (matched >= 50) notified = 0;
-        if (matched == 1 || lost == 1) listener.banner(""); // 再生が始まった。または、字幕が合った
+        if (found && matched >= 50) notified = 0;
+        if (found && matched == 1 || lost == 1) listener.banner(""); // 再生が始まった。または、字幕が合った
         if (lost >= 40 && notified < 1 && same && blank) {
             notified = 1;
             listener.notice("今の場面を探しています", 6);
         }
-        if (lost >= (same ? 250 : 100) && notified < 2) none();
+        if (lost >= (same ? 250 : 100) && matched < 30 && notified < 2) none();
     }
 
     private void none() {

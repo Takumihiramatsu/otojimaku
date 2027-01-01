@@ -60,6 +60,8 @@ public final class MainActivity extends Activity {
     static final String AGAIN = "again";
     /** 予約の画面を開く */
     static final String RESERVED = "reserved";
+    /** 「次の話へ自動で進める」の許可の案内を開く。 */
+    static final String PERMIT = "permit";
     private static final String UNEXT = "jp.unext.mediaplayer";
 
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -115,6 +117,11 @@ public final class MainActivity extends Activity {
         if (i.getBooleanExtra(RESERVED, false)) {
             i.removeExtra(RESERVED);
             show(LINE, null);
+        }
+        if (i.getBooleanExtra(PERMIT, false)) {
+            i.removeExtra(PERMIT);
+            show(CHECK, null);
+            guard();
         }
         if (!i.getBooleanExtra(AGAIN, false) || !CaptionService.cut) return;
         i.removeExtra(AGAIN);
@@ -267,7 +274,7 @@ public final class MainActivity extends Activity {
             CharSequence first = next.getText();
             if (mode == CaptionService.PREPARE) live.add(() -> {
                 CharSequence s = CaptionService.phase == 0 ? first : CaptionService.phase == 2 ? "動画アプリを開き、作品を最初から、等速（1.0倍）で再生します"
-                        : "作っている間は、ほかのアプリを使えます。動画の小窓は閉じないでください";
+                        : !CaptionService.hint.isEmpty() ? CaptionService.hint : "作っている間は、ほかのアプリを使えます。動画の小窓は閉じないでください";
                 if (!android.text.TextUtils.equals(s, next.getText())) next.setText(s);
             });
             if (link && settings.reserve().get(0).state == Reserve.State.MAKE) row("1件目を開く", settings.reserve().label(0), true, () -> openLink(settings.reserve().get(0).url));
@@ -305,8 +312,13 @@ public final class MainActivity extends Activity {
                 drawn && probe.isEmpty(), () -> probe(true))
                 .value(probe.isEmpty() ? "まだ" : probe.contains("音の受け取り：受け取れる") ? "使える" : probe.contains("再生位置：分かる") ? "位置だけ" : "使えない");
         boolean guarded = PipGuard.allowed(this);
-        row("3　次の話へ自動で進める（予約を使う時だけ）", guarded ? "許可できています。話が終わると、動画アプリの「次のエピソード」を代わりに押します" : "話が終わったら、動画アプリの「次のエピソード」を代わりに押します",
+        Ui.Row third = row("3　次の話へ自動で進める（予約を使う時だけ）", guarded ? "許可できています。話が終わると、動画アプリの「次のエピソード」を代わりに押します" : "話が終わったら、動画アプリの「次のエピソード」を代わりに押します",
                 false, this::guard).value(guarded ? "済み" : "まだ");
+        int[] dead = {0};
+        live.add(() -> {
+            dead[0] = guarded && PipGuard.now() == null ? dead[0] + 1 : 0;
+            if (dead[0] == 6) third.sub("許可が止まっています。押して開いた画面で、一度オフにして、もう一度オンにしてください").value("止まっている");
+        });
         Ui.Row speed = row("この端末の速さ", settings.speed().isEmpty() ? "セリフの字幕に足りる速さかを測ります。1分ほどです" : settings.speed(), false, this::measure);
         live.add(() -> {
             if (!speedText.isEmpty()) speed.sub(speedText);
@@ -326,7 +338,7 @@ public final class MainActivity extends Activity {
     private void guard() {
         permit.guard(() -> {
             show(page, null);
-            parts.dialog("次の話へ進められるようになりました", "予約して続けて作る時に、話が終わると、次の話を代わりに始めます。");
+            parts.dialog("次の話へ進められるようになりました", CaptionService.hint.isEmpty() ? "予約して続けて作る時に、話が終わると、次の話を代わりに始めます。" : "動画アプリに戻り、丸いボタン→「次の話へ進める」を押すと、続きを作ります。");
         });
     }
 
@@ -455,7 +467,7 @@ public final class MainActivity extends Activity {
     private static String brief(Reserve r) {
         int done = 0;
         for (int i = 0; i < r.size(); i++) if (r.get(i).state == Reserve.State.DONE) done++;
-        return r.size() == 0 || r.size() == 1 && !r.get(0).link() ? "" : done > 0 ? done + "/" + r.size() + "件できました" : r.size() + "件";
+        return r.size() == 0 || r.size() == 1 && !r.get(0).link() ? "" : done > 0 ? done + "/" + r.size() + "件 完了" : r.size() + "件";
     }
 
     /** 動いていない時に、前の続きや作り終えたものを片付ける。 */
@@ -488,6 +500,7 @@ public final class MainActivity extends Activity {
                 one.sub(now.label(n)).value(it.state == Reserve.State.DONE ? "できました" : it.state == Reserve.State.MAKE ? "作成中" : it.link() ? "リンク" : n == 0 ? "" : "自動で続く");
             });
         }
+        if (serial(r) && !PipGuard.allowed(this)) row("次の話へ自動で進める許可をする", "今のままだと、話が終わるたびに、自分で「次のエピソード」を押すことになります", false, this::guard).value("まだ");
         if (!making && CaptionService.mode == 0) row("この順に作り始める", r.size() < 2 ? "1件だけ作ります" : r.size() + "件を続けて作ります", true, () -> begin(true));
         parts.head(list, "連続ドラマ");
         parts.text(list, "件数を選ぶだけです。話が終わると、動画アプリの「次のエピソード」を代わりに押して、続けて作ります（「準備と確認」の「3」の許可が要ります）。U-NEXTの「再生終了後に次話を再生」は、オフのままで大丈夫です。", 14, Color.WHITE, false);
@@ -537,17 +550,30 @@ public final class MainActivity extends Activity {
     /** 予約の順に作り始める。@param all falseなら、予約があるかを確かめてから */
     private void begin(boolean all) {
         int n = settings.reserve().size();
+        if (all && serial(settings.reserve()) && !PipGuard.allowed(this)) {
+            new AlertDialog.Builder(this).setTitle("次の話へ自動で進める許可が、まだです")
+                    .setMessage("話が終わった時に、動画アプリの「次のエピソード」を代わりに押すための許可です。なくても作れますが、話が終わるたびに、自分で押すことになります。")
+                    .setPositiveButton("許可する", (d, w) -> guard())
+                    .setNegativeButton("許可なしで作り始める", (d, w) -> direct(PREPARE, true)).show();
+            return;
+        }
         if (all || n < 2 && !(n == 1 && settings.reserve().get(0).link())) {
             direct(PREPARE, true);
             return;
         }
         new AlertDialog.Builder(this).setTitle("予約が" + n + "件あります")
                 .setMessage("予約の順に続けて作りますか。")
-                .setPositiveButton("予約の順に作る", (d, w) -> direct(PREPARE, true))
+                .setPositiveButton("予約の順に作る", (d, w) -> begin(true))
                 .setNegativeButton("予約を消して、1件だけ作る", (d, w) -> {
                     settings.saveReserve(new Reserve());
                     direct(PREPARE, true);
                 }).show();
+    }
+
+    /** 「次のエピソード」で続ける話があるか。 */
+    private static boolean serial(Reserve r) {
+        for (int i = 1; i < r.size(); i++) if (!r.get(i).link() && r.get(i).state == Reserve.State.WAIT) return true;
+        return false;
     }
 
     private void openLink(String url) {

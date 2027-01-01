@@ -14,7 +14,7 @@ import android.view.accessibility.AccessibilityNodeProvider;
 /**
  * 見終わった画面の代わり。右上に「もう一度観る」、右下に「次のエピソード」のカードを、1枚の絵として描く。
  * Jetpack Composeで作った画面と同じく、部品は仮想のもので、文字で探す機能（findAccessibilityNodeInfosByText）には答えない。
- * kind: compose＝カードが押せる、image＝カードの中の絵だけが押せる、touch＝押せる部品はなく、指で触った時だけ動く、mute＝部品をいっさい出さない
+ * kind: compose＝カードが押せる、image＝カードの中の絵だけが押せる、touch＝押せる部品はなく、指で触った時だけ動く、mute＝部品をいっさい出さないが、指で触ると動く、deaf＝部品を出さず、触っても動かない
  */
 final class EndCard extends View {
     private final String kind;
@@ -64,7 +64,7 @@ final class EndCard extends View {
     @Override
     public boolean onTouchEvent(MotionEvent e) {
         if (e.getActionMasked() == MotionEvent.ACTION_UP) {
-            if (!last && place(1).contains((int) e.getX(), (int) e.getY())) next.run();
+            if (!last && !kind.equals("deaf") && place(1).contains((int) e.getX(), (int) e.getY())) next.run();
             else if (place(5).contains((int) e.getX(), (int) e.getY())) again.run();
         }
         return true;
@@ -72,7 +72,7 @@ final class EndCard extends View {
 
     @Override
     public AccessibilityNodeProvider getAccessibilityNodeProvider() {
-        return kind.equals("mute") ? null : new AccessibilityNodeProvider() {
+        return kind.equals("mute") || kind.equals("deaf") ? null : new AccessibilityNodeProvider() {
             @Override
             public AccessibilityNodeInfo createAccessibilityNodeInfo(int id) {
                 if (id == View.NO_ID) {

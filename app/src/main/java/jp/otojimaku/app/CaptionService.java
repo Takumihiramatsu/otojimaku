@@ -54,6 +54,8 @@ public final class CaptionService extends Service {
     static volatile boolean inside;
     /** 画面の共有を止めた時などに音の受け取りが切れ、続けるには許可がもう一度要る */
     static volatile boolean cut;
+    /** 次の話を待っている理由と、できること。なければ空文字 */
+    static volatile String hint = "";
     /** 先に字幕化する時の段階。0=動画を待っている 1=作っている 2=できた */
     static volatile int phase;
     /** 今回、作り終えた件数 */
@@ -371,8 +373,10 @@ public final class CaptionService extends Service {
             }
 
             @Override
-            public void ask(String title, String detail) {
+            public void ask(String title, String how) {
                 onUi(id, () -> {
+                    String detail = how.isEmpty() ? why() : how;
+                    hint = detail;
                     asking = true;
                     phase = 1;
                     status = title;
@@ -403,6 +407,7 @@ public final class CaptionService extends Service {
             public void progress(String title, String detail, float part, boolean resting) {
                 onUi(id, () -> {
                     if (prepare == null || cut) return;
+                    if (!resting) hint = "";
                     if (asking && !resting) {
                         asking = false;
                         getSystemService(NotificationManager.class).cancel(NEXT_ID);
@@ -550,6 +555,19 @@ public final class CaptionService extends Service {
                 }), ok ? 900 : 50);
             }), 450);
         }));
+    }
+
+    /** 次の話へ進められなかった理由と、できること。画面の写真だけで、原因が分かるように書く。 */
+    private String why() {
+        PipGuard guard = PipGuard.now();
+        String self = "動画アプリで「次のエピソード」を押すと、続けて作り始めます";
+        if (guard == null) return PipGuard.allowed(this)
+                ? "「次の話へ自動で進める」の許可が止まっているので、代わりに押せません。一度オフにして、もう一度オンにすると直ります。" + self
+                : "「次の話へ自動で進める」の許可がまだなので、代わりに押せません。" + self;
+        if (away) return "この知らせか丸いボタンを押すと、次の話へ進めます。" + self;
+        int n = prepare == null ? 0 : prepare.turn();
+        return (n > 0 ? "「次のエピソード」を" + n + "回押しましたが、始まりません。" : guard.result == PipGuard.HIDDEN ? "動画アプリの画面が見えないので、押せませんでした。"
+                : "「次のエピソード」のボタンを見つけられませんでした。") + self;
     }
 
     private int carryTo = -1; // この番号の話が始まったら、ホームへ戻って小窓にする
@@ -730,7 +748,11 @@ public final class CaptionService extends Service {
                 open(settings.reserve().get(number).url);
             }));
         } else if (asking) {
-            l.add(new Panel.Choice("次の話へ進める", "", () -> carry(false)));
+            if (guard == null) l.add(new Panel.Choice("自動で進める許可をする", "", () -> {
+                closeCard();
+                startActivity(new Intent(this, MainActivity.class).putExtra(MainActivity.PERMIT, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            }));
+            else l.add(new Panel.Choice("次の話へ進める", "", () -> carry(false)));
         }
         if (!(asking && settings.reserve().size() > number && settings.reserve().get(number).link()) && !cut && (made || step != null && step.resting)) {
             Intent video = prepare == null || prepare.app().isEmpty() ? null : getPackageManager().getLaunchIntentForPackage(prepare.app());
@@ -794,6 +816,7 @@ public final class CaptionService extends Service {
             PipGuard.now().open();
         }
         made = away = left = wasFull = cut = asking = drawing = false;
+        hint = "";
         noted = "";
     }
 
