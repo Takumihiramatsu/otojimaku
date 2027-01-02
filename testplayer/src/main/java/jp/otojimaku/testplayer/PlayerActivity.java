@@ -29,6 +29,7 @@ import java.nio.ByteOrder;
  * リンク https://film.example/play/2?at=20 でも開く。末尾の数字が何話目か、atが前に見た所。
  * fragile=true なら、終わり際に外から止められると、次の話へ自動で進まず、「次のエピソード」のボタンを出して待つ。auto=falseでもボタンを出す。
  * count=6 なら、終わりの画面を6秒出してから、自動で次の話へ進む。
+ * lag=8 なら、次の話が始まってlagat（ミリ秒、初めは1200）たった所で、8秒の読み込み待ちになる（通信が遅い時と同じ）。
  * other=true なら、音も題名も違う「別の作品」を流す（逆から鳴らす）。
  * full=true なら横向きの全画面。ホームへ出た時は、pip=true なら小窓になり、そうでなければ止まる（実際の動画アプリと同じ）。
  */
@@ -47,6 +48,9 @@ public final class PlayerActivity extends Activity {
     private boolean other;
     private boolean fragile;
     private int count;
+    private int lag;
+    private int lagat = 1200;
+    private boolean loading;
     private final Runnable counted = this::pressed;
     private boolean stuck;
     private String info = ""; // none＝再生の情報をいっさい出さない、nolength＝話の長さと題名を出さない
@@ -154,6 +158,8 @@ public final class PlayerActivity extends Activity {
         slow = i.getBooleanExtra("slow", slow);
         fragile = i.getBooleanExtra("fragile", fragile);
         count = i.getIntExtra("count", count);
+        lag = i.getIntExtra("lag", lag);
+        lagat = i.getIntExtra("lagat", lagat);
         if (i.hasExtra("info")) info = i.getStringExtra("info");
         if (i.hasExtra("card")) kind = i.getStringExtra("card");
         boolean swap = i.getBooleanExtra("other", other) != other;
@@ -207,14 +213,27 @@ public final class PlayerActivity extends Activity {
                 .putString(MediaMetadata.METADATA_KEY_TITLE, (other ? "別の作品" : "試験の作品") + (series == 1 || same ? "" : " 第" + episode + "話"))
                 .putLong(MediaMetadata.METADATA_KEY_DURATION, talk.length * 1000L / RATE).build());
         if (ms >= 0) play(true);
+        if (ms >= 0 && lag > 0 && episode > 1) ui.postDelayed(() -> {
+            load(true);
+            ui.postDelayed(() -> load(false), lag * 1000L);
+        }, lagat);
+    }
+
+    /** 読み込み待ち。小窓になれるように、再生中の扱いは変えない。 */
+    private synchronized void load(boolean on) {
+        loading = on;
+        Log.i("OtojimakuTest", on ? "読み込み待ち" : "読み込み終わり");
+        if (on) track.pause();
+        else if (playing) track.play();
+        state();
     }
 
     private void feed() {
         android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO); // 実際の動画アプリと同じ
         while (alive) {
             synchronized (this) {
-                if (playing && ready == null) ready = more();
-                if (playing && ready != null) {
+                if (playing && !loading && ready == null) ready = more();
+                if (playing && !loading && ready != null) {
                     int done = track.write(ready, sent, ready.length - sent, AudioTrack.WRITE_NON_BLOCKING);
                     if (done > 0) sent += done;
                     if (sent >= ready.length) ready = null;
@@ -260,13 +279,13 @@ public final class PlayerActivity extends Activity {
         ended = false;
         sonic = new sonic.Sonic(RATE, 1);
         sonic.setSpeed(speed);
-        if (playing) track.play();
+        if (playing && !loading) track.play();
         state();
     }
 
     private synchronized void play(boolean on) {
         playing = on;
-        if (on) track.play();
+        if (on && !loading) track.play();
         else track.pause();
         state();
     }
@@ -279,7 +298,7 @@ public final class PlayerActivity extends Activity {
         if (info.equals("none")) return;
         session.setPlaybackState(new PlaybackState.Builder()
                 .setActions(PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_SEEK_TO | PlaybackState.ACTION_SET_PLAYBACK_SPEED)
-                .setState(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED, position(), speed).build());
+                .setState(playing ? loading ? PlaybackState.STATE_BUFFERING : PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED, position(), speed).build());
     }
 
     private final Runnable report = new Runnable() {
@@ -289,7 +308,7 @@ public final class PlayerActivity extends Activity {
             long end = talk.length * 1000L / RATE;
             if (playing && skipend && episode < series && at >= end * 9 / 10) {
                 go(episode + 1, 0);
-            } else if (playing && (at >= end - 50 || ended && ready == null && at == lastAt)) { // 早送りでは、位置が終わりの少し手前で止まる
+            } else if (playing && !loading && (at >= end - 50 || ended && ready == null && at == lastAt)) { // 早送りでは、位置が終わりの少し手前で止まる
                 play(false);
                 if (episode < series && (!auto || stuck) || episode == series && !kind.isEmpty()) {
                     if (button == null && kind.isEmpty()) {

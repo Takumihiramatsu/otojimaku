@@ -37,6 +37,9 @@ wait_n 準備完了 1 90; wait_n 予約の2件目 1 60; sleep 9; shot 76_small_a
 # ホーム画面に小窓だけがある時：触らずに待つと、自動で次の話へ進み、また小窓に戻る
 card compose --ez pip true; sleep 8; key HOME; sleep 4; wait_n 準備完了 1 150; wait_n '記録 次の話が始まらない' 1 40; sleep 3; shot 79_wait; rec auto_next 20
 wait_n 予約の2件目 1 40; [ "$(said '記録 手が止まった')" = 1 ]; seen auto_next; sleep 2; shot 79_small; front | grep -v $FILM; wait_n 準備完了 2 150; [ "$(said 中断)" = 0 ]; no_crash
+# 小窓になってから20秒も読み込み待ちになった時：中断とみなした後でも、流れ始めたら小窓のまま続ける
+card compose --ez pip true --ei lag 20 --ei lagat 9000; sleep 8; key HOME; wait_n 準備完了 1 150; wait_n 予約の2件目 1 60; wait_n '中断 ' 1 60; shot 79_lag; wait_n '続きから' 1 30; sleep 3; shot 79_again
+front | grep -v $FILM; wait_n 準備完了 2 150; [ "$(said 中断)" = 1 ]; adb logcat -d -v raw -s Otojimaku | grep '^準備完了' | tee shots/lag.txt; [ "$(grep -c '長さ5[0-9]\|長さ6[0-2]' shots/lag.txt)" = 2 ]; no_crash
 # 「押すまで待つ」にした時、押して進める
 fresh; app; tap 設定; tap 押すまで待つ; card compose --ez pip true; sleep 8; key HOME; wait_n 準備完了 1 150; wait_n '記録 次の話が始まらない' 1 40; sleep 12; [ "$(said 予約の2件目)" = 0 ]
 over 丸いボタン; shot 79_card; over 次の話へ進める; wait_n 予約の2件目 1 40; sleep 8; front | grep -v $FILM; fresh; app; tap 設定; tap 自動で次へ進める

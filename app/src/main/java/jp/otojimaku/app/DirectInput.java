@@ -6,6 +6,7 @@ import android.media.AudioFormat;
 import android.media.AudioPlaybackCaptureConfiguration;
 import android.media.AudioRecord;
 import android.media.projection.MediaProjection;
+import android.os.SystemClock;
 
 import jp.otojimaku.core.Downsample;
 
@@ -23,17 +24,36 @@ final class DirectInput implements AutoCloseable {
     private float[] rest = new float[0];
     private int used;
 
-    @SuppressLint("MissingPermission") // 画面側で許可を確認してから開始する
     DirectInput(MediaProjection projection) {
+        record = start(projection);
+    }
+
+    /** 端末が混み合っていると、受け取り口を1度で開けないことがあるので、少し待ってやり直す。 */
+    private static AudioRecord start(MediaProjection projection) {
+        for (int k = 0; ; k++) {
+            AudioRecord r = null;
+            try {
+                r = open(projection);
+                r.startRecording();
+                return r;
+            } catch (IllegalStateException | UnsupportedOperationException e) {
+                if (r != null) r.release();
+                if (k >= 9) throw e;
+                SystemClock.sleep(300);
+            }
+        }
+    }
+
+    @SuppressLint("MissingPermission") // 画面側で許可を確認してから開始する
+    private static AudioRecord open(MediaProjection projection) {
         AudioPlaybackCaptureConfiguration c = new AudioPlaybackCaptureConfiguration.Builder(projection)
                 .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
                 .addMatchingUsage(AudioAttributes.USAGE_GAME)
                 .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN).build();
-        record = new AudioRecord.Builder().setAudioPlaybackCaptureConfig(c)
+        return new AudioRecord.Builder().setAudioPlaybackCaptureConfig(c)
                 .setAudioFormat(new AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                         .setSampleRate(48000).setChannelMask(AudioFormat.CHANNEL_IN_STEREO).build())
                 .setBufferSizeInBytes(48000 * 4 * 2).build(); // 2秒分
-        record.startRecording();
     }
 
     /** 次の0.1秒。音が届くまで待つ。 */

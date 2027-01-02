@@ -40,6 +40,14 @@ public final class Interruption {
     private int skip;
     private double reached = Double.NaN;
     private String film = "";
+    private double last = Double.NaN; // 位置が進んでいるかを見るため
+    private int rises;
+    private int still;
+
+    /** 前の話で、申告が正しいと分かっていれば引き継ぐ。次の話の出だしで止まっても、読み込み待ちと見分けられる。 */
+    public void trust(boolean before) {
+        if (before) sounds = told = 30;
+    }
 
     /** 動画アプリの申告が正しいと分かっているか。正しくないアプリでは、音の有無だけで決める。 */
     public boolean trusted() {
@@ -114,8 +122,10 @@ public final class Interruption {
     public Step step(boolean playing, boolean loading, boolean sound, boolean active, double at, String name,
                      double length, boolean holding, boolean aside, boolean free) {
         boolean trust = trusted();
-        boolean live = trust ? playing || sound && !resting && idle < TAIL : sound || active;
-        if (!trust && resting && aside) live = false; // ほかのアプリの音と見分けられない
+        boolean goes = rising(at);
+        boolean says = sound && (playing || goes); // 止まったと申告したまま、位置と音が進むアプリもある
+        boolean live = trust ? playing || says || sound && !resting && idle < TAIL : sound || active;
+        if (!trust && resting && aside) live = says; // 音だけでは、ほかのアプリの音と見分けられない
         if (!live) {
             if (holding) {
                 idle = 0;
@@ -123,7 +133,7 @@ public final class Interruption {
             }
             idle++;
             if (!resting && !joining && Math.abs(at - reached) < NEAR) reached = at; // 止まった所の正しい位置
-            if (!resting && idle >= (trust ? loading ? LOADING : SOON : SILENT)) {
+            if (!resting && idle >= (loading ? LOADING : trust ? SOON : SILENT)) {
                 resting = true;
                 if (trust && !free && !Double.isNaN(reached)) {
                     joining = true;
@@ -175,6 +185,19 @@ public final class Interruption {
         }
         if (strange == 0) learn(sound, playing, at, name);
         return Step.RUN;
+    }
+
+    /** 位置が、少しずつ進み続けているか。 */
+    private boolean rising(double at) {
+        double d = at - last;
+        last = at;
+        if (d > 0.01 && d < 5) {
+            rises++;
+            still = 0;
+        } else if (Double.isNaN(d) || d >= 5 || d < -0.3 || ++still > 20) {
+            rises = 0;
+        }
+        return rises >= 3;
     }
 
     /** 「題名/長さ」が別の作品を指すか。どちらかが分からない時は、同じとみなす。 */

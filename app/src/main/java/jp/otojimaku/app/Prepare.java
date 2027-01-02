@@ -71,8 +71,10 @@ final class Prepare {
         final int number;    // これから作るのが、何件目か
         final boolean stopped; // 終わりの直前で、動画を止めたか
         final int volume;    // 消してある音量の、元の大きさ。消していなければ-1
+        final boolean sure;  // 動画アプリの「再生中」の申告が、正しいと分かっているか
 
-        Prior(String film, double end, String app, boolean link, boolean hold, int number, boolean stopped, int volume) {
+        Prior(String film, double end, String app, boolean link, boolean hold, int number, boolean stopped, int volume, boolean sure) {
+            this.sure = sure;
             this.stopped = stopped;
             this.volume = volume;
             this.film = film;
@@ -223,7 +225,10 @@ final class Prepare {
         audio = context.getSystemService(AudioManager.class);
         this.prior = prior;
         begun = prior == null;
-        if (prior != null) volume = prior.volume;
+        if (prior != null) {
+            volume = prior.volume;
+            pause.trust(prior.sure);
+        }
         player = new Player(context, prior == null ? "" : prior.app);
         setSpeed = Settings.RATE_VALUES[settings.rate()];
         debug = (context.getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
@@ -325,6 +330,19 @@ final class Prepare {
     void pressed() {
         presses++;
         pressedAt = SystemClock.elapsedRealtime();
+        atPress = player.seconds();
+    }
+
+    private volatile double atPress;
+
+    /** 動画アプリの「再生中」の申告が、正しいと分かっているか。 */
+    boolean sure() {
+        return pause.trusted();
+    }
+
+    /** この話を、少し作り進めたか。始まってすぐ小窓にすると、読み込みが間に合わないことがある。 */
+    boolean settled() {
+        return begun && !done && seconds() - base / (double) RATE > 4;
     }
 
     /** 知らせた後で、もう一度、次の話へ進めてみる。 */
@@ -631,7 +649,14 @@ final class Prepare {
             return true;
         }
         long waited = now - waitFrom;
-        if (!prior.link && !asked) {
+        // 押したのが効いて、読み込んでいる。重ねて押すと、読み込みがやり直しになったり、次の次の話へ進んだりする
+        boolean loads = pressedAt > 0 && !blind && now - pressedAt < 25000 && (player.loading() || other || Math.abs(at - atPress) > 1);
+        if (loads && !asked) {
+            if (now - pressedAt > 6000 && !player.loading() && !player.playing() && now - triedAt > 6000) { // 読み込み終わったのに、止まっている
+                triedAt = now;
+                player.play();
+            }
+        } else if (!prior.link && !asked) {
             if (other) { // 次の話に替わったのに、止まっている
                 if (waited > 3000 && now - triedAt > 4000) {
                     triedAt = now;
@@ -645,7 +670,7 @@ final class Prepare {
                 else listener.next();
             }
         }
-        if (!asked && (prior.hold || waited > (prior.link ? 15000 : moved && player.playing() ? 60000 : hurry ? 22000 : pressedAt > 0 ? 60000 : aside ? 8000 : 22000))) { // 小窓の間は、ボタンが出ないので早めに知らせる
+        if (!asked && (prior.hold || waited > (prior.link ? 15000 : loads || moved && player.playing() ? 60000 : hurry ? 22000 : pressedAt > 0 ? 60000 : aside ? 8000 : 22000))) { // 小窓の間は、ボタンが出ないので早めに知らせる
             asked = true;
             restoreVolume();
             if (!prior.link) Trail.add(context, "次の話が始まらないので、知らせた：" + player.describe());

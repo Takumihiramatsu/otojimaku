@@ -182,4 +182,63 @@ public class InterruptionTest {
         assertFalse(Interruption.other("", "A/300"));
         assertFalse(Interruption.other("null/100", "A/100"));
     }
+
+    /** 話が始まって1秒で読み込み待ちになり、その間に小窓になった。再び流れ始めたら、小窓のままでも続ける。 */
+    @Test
+    public void goesOnInTheSmallWindowAfterAStallAtTheStart() {
+        at = 0;
+        run(8);
+        for (int k = 0; k < 100; k++) assertEquals(Step.WAIT, stop(true, false, true));
+        small(50);
+    }
+
+    /** 読み込みが長くて中断とみなした後でも、また流れ始めたら続ける。 */
+    @Test
+    public void goesOnAfterALongStallAtTheStart() {
+        at = 0;
+        run(8);
+        for (int k = 0; k < 300; k++) stop(true, false, true);
+        assertTrue(i.resting());
+        small(50);
+    }
+
+    /** 前の話で信用できると分かっていれば、次の話の出だしでも、止めたことがすぐ分かる。 */
+    @Test
+    public void trustCarriesOver() {
+        i.trust(true);
+        at = 0;
+        run(3);
+        for (int k = 0; k < 20; k++) stop(false, false, true);
+        assertTrue(i.resting());
+        small(50);
+    }
+
+    /** 小窓になると「一時停止」と申告したまま、流し続ける動画アプリ。位置と音が進んでいれば続ける。 */
+    @Test
+    public void goesOnWhenThePositionMovesWhilePaused() {
+        run(100);
+        for (int k = 0; k < 20; k++) stop(false, false, true);
+        assertTrue(i.resting());
+        int used = 0;
+        for (int k = 0; k < 100; k++) {
+            if (k % 5 == 0) at += 0.5;
+            if (i.step(false, false, true, true, at, FILM, 1200, false, true, false) == Step.RUN) used++;
+        }
+        assertTrue("使った " + used, used > 80);
+    }
+
+    private void small(int n) {
+        for (int k = 0; k < n; k++) {
+            at += 0.18;
+            assertEquals(Step.RUN, i.step(true, false, true, true, at, FILM, 1200, false, true, false));
+        }
+    }
+
+    /** 状態の申告がなくても、ほかのアプリの音では再開しない。 */
+    @Test
+    public void unknownStateDoesNotGoOnWithOtherSounds() {
+        for (int k = 0; k < 100; k++) i.step(false, false, true, true, Double.NaN, "", 0, false, false, false);
+        for (int k = 0; k < 60; k++) i.step(false, false, false, false, Double.NaN, "", 0, false, true, false);
+        for (int k = 0; k < 60; k++) assertEquals(Step.REST, i.step(false, false, true, true, Double.NaN, "", 0, false, true, false));
+    }
 }

@@ -284,7 +284,7 @@ public final class CaptionService extends Service {
         old.stop();
         boolean link = r.get(number).link();
         // ほかのアプリを使っている間は、勝手に画面を切り替えない
-        prepare(id, null, new Prepare.Prior(old.film(), old.end(), old.app(), link, link && away, number + 1, old.stopped(), volume));
+        prepare(id, null, new Prepare.Prior(old.film(), old.end(), old.app(), link, link && away, number + 1, old.stopped(), volume, old.sure()));
         if (link && !away) open(r.get(number).url);
     }
 
@@ -433,7 +433,8 @@ public final class CaptionService extends Service {
                     phase = 1;
                     status = title;
                     if (!resting && prepare.app().isEmpty() && PipGuard.now() != null) prepare.guess(PipGuard.now().video());
-                    if (carryTo == number && !resting && !prepare.arriving() && !away) { // 次の話が始まった
+                    // 次の話が始まった。通信が遅いと、始まってすぐ読み込み待ちになることがあるので、少し流れてから小窓にする
+                    if (carryTo == number && !resting && prepare.settled() && !away) {
                         carryTo = -1;
                         auto = false;
                         if (SystemClock.elapsedRealtime() < carryUntil) ui.postDelayed(() -> onUi(id, () -> {
@@ -441,7 +442,7 @@ public final class CaptionService extends Service {
                             leave();
                             restore();
                             if (PipGuard.now() != null) PipGuard.now().stash(side);
-                        }), 2500);
+                        }), 300);
                     }
                     if (away && left && !between && !resting && returned()) back(); // 動画の全画面に戻って再生した
                     paint();
