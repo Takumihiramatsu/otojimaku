@@ -1,0 +1,15 @@
+01-02 06:24:00.740  7874  7874 I OtojimakuTest: 触られた 1200,108 覆い1
+01-02 06:24:01.262  7874  7874 I OtojimakuTest: 触られた 1200,216 覆い1
+01-02 06:24:01.783  7874  7874 I OtojimakuTest: 触られた 1200,324 覆い1
+01-02 06:24:02.304  7874  7874 I OtojimakuTest: 触られた 1200,432 覆い1
+01-02 06:24:02.824  7874  7874 I OtojimakuTest: 触られた 1200,540 覆い0
+01-02 06:24:03.344  7874  7874 I OtojimakuTest: 触られた 1200,648 覆い0
+01-02 06:24:03.865  7874  7874 I OtojimakuTest: 触られた 1200,756 覆い0
+01-02 06:24:04.386  7874  7874 I OtojimakuTest: 触られた 1200,864 覆い0
+01-02 06:24:04.907  7874  7874 I OtojimakuTest: 触られた 1200,972 覆い0
+  Window #6 Window{bf2f53f u0 jp.otojimaku.app}:
+    mAttrs={(0,0)(fillxfill) sim={adjust=pan} ty=APPLICATION_OVERLAY fmt=TRANSLUCENT alpha=0.8
+    Requested w=2264 h=1080 mLayoutSeq=453
+    Frames: parent=[136,0][2400,1080] display=[136,0][2400,1080] frame=[136,0][2400,1080] last=[136,0][2400,1080] insetsChanged=false
+  Window #7 Window{ff50f49 u0 ShellDropTarget}:
+触った9か所のうち、届いたのは 9 か所

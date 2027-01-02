@@ -1,0 +1,1 @@
+    topResumedActivity=ActivityRecord{172027330 u0 com.google.android.apps.messaging/.gaia.expresssignin.BugleExpressSignInActivity t9}

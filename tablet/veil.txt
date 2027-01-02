@@ -1,0 +1,5 @@
+OK  shots/card_compose.mp4 70コマ中、映像が見えたのは0コマ（最大で画面の0.00%）
+OK  shots/card_image.mp4 73コマ中、映像が見えたのは0コマ（最大で画面の0.00%）
+OK  shots/card_lie.mp4 73コマ中、映像が見えたのは0コマ（最大で画面の0.00%）
+OK  shots/card_mute.mp4 67コマ中、映像が見えたのは0コマ（最大で画面の0.00%）
+OK  shots/card_touch.mp4 74コマ中、映像が見えたのは0コマ（最大で画面の0.00%）

@@ -1,0 +1,7067 @@
+++ trap 'adb logcat -d > shots/end.txt; grep -A12 "FATAL EXCEPTION" shots/end.txt || true' EXIT
++ boot
++ adb wait-for-device
++ for i in 1 2 3 4 5
++ adb root
+restarting adbd as root
++ break
++ sleep 3
++ adb wait-for-device
++ adb shell 'setprop persist.sys.locale ja-JP; stop; sleep 2; start'
++ sleep 5
++ adb wait-for-device
+++ seq 1 60
++ for i in $(seq 1 60)
+++ tr -d '\r'
+++ adb shell getprop init.svc.bootanim
++ '[' stopped = stopped ']'
++ break
++ sleep 15
++ adb shell wm size 1200x1920
++ adb shell wm density 240
++ sleep 5
++ adb install -r testapk/app.apk
+Performing Streamed Install
+Success
++ adb install -r testapk/player.apk
+Performing Streamed Install
+Success
++ allow
++ adb shell appops set jp.otojimaku.app SYSTEM_ALERT_WINDOW allow
++ adb shell pm grant jp.otojimaku.app android.permission.RECORD_AUDIO
++ adb shell pm grant jp.otojimaku.app android.permission.POST_NOTIFICATIONS
++ adb shell settings put secure immersive_mode_confirmations confirmed
++ adb shell appops set jp.otojimaku.app PROJECT_MEDIA allow
++ adb shell cmd notification allow_listener jp.otojimaku.app/jp.otojimaku.app.MediaAccess
++ card compose
++ fresh
++ adb shell am force-stop jp.otojimaku.app
++ adb shell am force-stop jp.otojimaku.testplayer
++ adb shell cmd media_session volume --stream 3 --set 9
++ adb logcat -c
++ guard
++ adb shell settings put secure enabled_accessibility_services null
++ sleep 1
++ adb shell settings put secure enabled_accessibility_services jp.otojimaku.app/jp.otojimaku.app.PipGuard
++ adb shell settings put secure accessibility_enabled 1
++ sleep 2
++ app
++ adb shell am start -W -f 0x10008000 -n jp.otojimaku.app/.MainActivity
++ sleep 3
++ tap 予約して続けて作る
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 予約して続けて作る
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ grep -E 'text="(✓ )?予約して続けて作る"'
+++ tr '>' '\n'
+++ tr '\n' ' '
+++ tail -1
+++ grep -o '[0-9]*'
+++ grep -o 'bounds="[^"]*"'
+++ adb shell cat /sdcard/u.xml
++ p='54 467 1134 504 '
++ '[' -n '54 467 1134 504 ' ']'
++ break
++ '[' -n '54 467 1134 504 ' ']'
++ set -- 54 467 1134 504
++ adb shell input tap 594 485
++ sleep 1.5
++ tap 2件
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 2件
+++ tr '>' '\n'
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ grep -o 'bounds="[^"]*"'
+++ grep -E 'text="(✓ )?2件"'
+++ tail -1
+++ tr '\n' ' '
+++ grep -o '[0-9]*'
+++ adb shell cat /sdcard/u.xml
++ p='415 247 785 316 '
++ '[' -n '415 247 785 316 ' ']'
++ break
++ '[' -n '415 247 785 316 ' ']'
++ set -- 415 247 785 316
++ adb shell input tap 600 281
++ sleep 1.5
++ tap この順に作り始める
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at この順に作り始める
+++ tr '>' '\n'
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ grep -o 'bounds="[^"]*"'
+++ grep -E 'text="(✓ )?この順に作り始める"'
+++ tail -1
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ p='54 675 1134 712 '
++ '[' -n '54 675 1134 712 ' ']'
++ break
++ '[' -n '54 675 1134 712 ' ']'
++ set -- 54 675 1134 712
++ adb shell input tap 594 693
++ sleep 1.5
+++ at 許可なしで作り始める
+++ tr '>' '\n'
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ grep -o 'bounds="[^"]*"'
+++ grep -E 'text="(✓ )?許可なしで作り始める"'
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ tail -1
+++ adb shell cat /sdcard/u.xml
++ '[' -z '627 986 873 1067 ' ']'
++ tap 許可なしで作り始める
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 許可なしで作り始める
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ grep -E 'text="(✓ )?許可なしで作り始める"'
+++ grep -o '[0-9]*'
+++ tr '>' '\n'
+++ tail -1
+++ grep -o 'bounds="[^"]*"'
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ p='627 986 873 1067 '
++ '[' -n '627 986 873 1067 ' ']'
++ break
++ '[' -n '627 986 873 1067 ' ']'
++ set -- 627 986 873 1067
++ adb shell input tap 750 1026
++ sleep 1.5
++ guard
++ adb shell settings put secure enabled_accessibility_services null
++ sleep 1
++ adb shell settings put secure enabled_accessibility_services jp.otojimaku.app/jp.otojimaku.app.PipGuard
++ adb shell settings put secure accessibility_enabled 1
++ sleep 2
++ sleep 1
++ film --ez talk true --ez full true --ez auto false --ei series 2 --es card compose --ef speed 1.8 --ei at 0 --ez play true
++ adb shell am start -W -n jp.otojimaku.testplayer/.PlayerActivity --ez talk true --ez full true --ez auto false --ei series 2 --es card compose --ef speed 1.8 --ei at 0 --ez play true
++ sleep 8
++ shot 70_cover
++ adb exec-out screencap -p
++ two compose
++ wait_n 準備完了 1 150
++ local i
+++ seq 1 150
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 1 ']'
++ return 0
++ rec card_compose 28
++ sleep 1.5
++ adb shell screenrecord --time-limit 28 /sdcard/card_compose.mp4
++ wait_n 予約の2件目 1 60
++ local i
+++ seq 1 60
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
++ '[' 1 -ge 1 ']'
++ return 0
++ seen card_compose
++ local n
++ wait
++ for n in "$@"
++ adb pull /sdcard/card_compose.mp4 shots/card_compose.mp4
+/sdcard/card_compose.mp4: 1 file pulled, 0 skipped. 119.8 MB/s (237601 bytes in 0.002s)
+++ tested もう一度観る
+++ grep -c もう一度観る
+++ adb logcat -d -v raw -s OtojimakuTest
+++ true
++ '[' 0 = 0 ']'
+++ tested ボタンで次の話へ
+++ grep -c ボタンで次の話へ
+++ adb logcat -d -v raw -s OtojimakuTest
++ '[' 1 = 1 ']'
++ wait_n 準備完了 2 150
++ local i
+++ seq 1 150
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 2 -ge 2 ']'
++ return 0
++ sleep 2
++ shot 71_compose
++ adb exec-out screencap -p
++ no_crash
++ adb logcat -d
++ grep -E 'FATAL EXCEPTION|開始できませんでした|Fatal signal .*otojimaku|W Otojimaku: 音の' shots/logcat.txt
++ card image --es info nolength
++ fresh
++ adb shell am force-stop jp.otojimaku.app
++ adb shell am force-stop jp.otojimaku.testplayer
++ adb shell cmd media_session volume --stream 3 --set 9
++ adb logcat -c
++ guard
++ adb shell settings put secure enabled_accessibility_services null
++ sleep 1
++ adb shell settings put secure enabled_accessibility_services jp.otojimaku.app/jp.otojimaku.app.PipGuard
++ adb shell settings put secure accessibility_enabled 1
++ sleep 2
++ app
++ adb shell am start -W -f 0x10008000 -n jp.otojimaku.app/.MainActivity
++ sleep 3
++ tap 予約して続けて作る
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 予約して続けて作る
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ grep -E 'text="(✓ )?予約して続けて作る"'
+++ grep -o 'bounds="[^"]*"'
+++ tr '>' '\n'
+++ tail -1
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ p='54 576 1134 613 '
++ '[' -n '54 576 1134 613 ' ']'
++ break
++ '[' -n '54 576 1134 613 ' ']'
++ set -- 54 576 1134 613
++ adb shell input tap 594 594
++ sleep 1.5
++ tap 2件
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 2件
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ grep -E 'text="(✓ )?2件"'
+++ tail -1
+++ tr '>' '\n'
+++ grep -o '[0-9]*'
+++ grep -o 'bounds="[^"]*"'
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ p='415 247 785 316 '
++ '[' -n '415 247 785 316 ' ']'
++ break
++ '[' -n '415 247 785 316 ' ']'
++ set -- 415 247 785 316
++ adb shell input tap 600 281
++ sleep 1.5
++ tap この順に作り始める
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at この順に作り始める
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ grep -o 'bounds="[^"]*"'
+++ tr '>' '\n'
+++ grep -o '[0-9]*'
+++ tail -1
+++ grep -E 'text="(✓ )?この順に作り始める"'
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ p='54 566 1134 603 '
++ '[' -n '54 566 1134 603 ' ']'
++ break
++ '[' -n '54 566 1134 603 ' ']'
++ set -- 54 566 1134 603
++ adb shell input tap 594 584
++ sleep 1.5
+++ at 許可なしで作り始める
+++ tr '>' '\n'
+++ grep -E 'text="(✓ )?許可なしで作り始める"'
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ grep -o 'bounds="[^"]*"'
+++ tail -1
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
+++ true
++ '[' -z '' ']'
++ guard
++ adb shell settings put secure enabled_accessibility_services null
++ sleep 1
++ adb shell settings put secure enabled_accessibility_services jp.otojimaku.app/jp.otojimaku.app.PipGuard
++ adb shell settings put secure accessibility_enabled 1
++ sleep 2
++ sleep 1
++ film --ez talk true --ez full true --ez auto false --ei series 2 --es card image --es info nolength --ef speed 1.8 --ei at 0 --ez play true
++ adb shell am start -W -n jp.otojimaku.testplayer/.PlayerActivity --ez talk true --ez full true --ez auto false --ei series 2 --es card image --es info nolength --ef speed 1.8 --ei at 0 --ez play true
++ two image
++ wait_n 準備完了 1 150
++ local i
+++ seq 1 150
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 1 ']'
++ return 0
++ rec card_image 28
++ sleep 1.5
++ adb shell screenrecord --time-limit 28 /sdcard/card_image.mp4
++ wait_n 予約の2件目 1 60
++ local i
+++ seq 1 60
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ grep -c '^予約の2件目'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 1 ']'
++ return 0
++ seen card_image
++ local n
++ wait
++ for n in "$@"
++ adb pull /sdcard/card_image.mp4 shots/card_image.mp4
+/sdcard/card_image.mp4: 1 file pulled, 0 skipped. 82.3 MB/s (292469 bytes in 0.003s)
+++ tested もう一度観る
+++ adb logcat -d -v raw -s OtojimakuTest
+++ grep -c もう一度観る
+++ true
++ '[' 0 = 0 ']'
+++ tested ボタンで次の話へ
+++ adb logcat -d -v raw -s OtojimakuTest
+++ grep -c ボタンで次の話へ
++ '[' 1 = 1 ']'
++ wait_n 準備完了 2 150
++ local i
+++ seq 1 150
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 2 -ge 2 ']'
++ return 0
++ sleep 2
++ shot 71_image
++ adb exec-out screencap -p
++ no_crash
++ adb logcat -d
++ grep -E 'FATAL EXCEPTION|開始できませんでした|Fatal signal .*otojimaku|W Otojimaku: 音の' shots/logcat.txt
++ card touch --es info none
++ fresh
++ adb shell am force-stop jp.otojimaku.app
++ adb shell am force-stop jp.otojimaku.testplayer
++ adb shell cmd media_session volume --stream 3 --set 9
++ adb logcat -c
++ guard
++ adb shell settings put secure enabled_accessibility_services null
++ sleep 1
++ adb shell settings put secure enabled_accessibility_services jp.otojimaku.app/jp.otojimaku.app.PipGuard
++ adb shell settings put secure accessibility_enabled 1
++ sleep 2
++ app
++ adb shell am start -W -f 0x10008000 -n jp.otojimaku.app/.MainActivity
++ sleep 3
++ tap 予約して続けて作る
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 予約して続けて作る
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ grep -o 'bounds="[^"]*"'
+++ tr '>' '\n'
+++ grep -E 'text="(✓ )?予約して続けて作る"'
+++ grep -o '[0-9]*'
+++ tail -1
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ p='54 576 1134 613 '
++ '[' -n '54 576 1134 613 ' ']'
++ break
++ '[' -n '54 576 1134 613 ' ']'
++ set -- 54 576 1134 613
++ adb shell input tap 594 594
++ sleep 1.5
++ tap 2件
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 2件
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ grep -E 'text="(✓ )?2件"'
+++ tr '>' '\n'
+++ grep -o 'bounds="[^"]*"'
+++ tail -1
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ p='415 247 785 316 '
++ '[' -n '415 247 785 316 ' ']'
++ break
++ '[' -n '415 247 785 316 ' ']'
++ set -- 415 247 785 316
++ adb shell input tap 600 281
++ sleep 1.5
++ tap この順に作り始める
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at この順に作り始める
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ grep -E 'text="(✓ )?この順に作り始める"'
+++ grep -o 'bounds="[^"]*"'
+++ tr '>' '\n'
+++ tail -1
+++ tr '\n' ' '
+++ grep -o '[0-9]*'
+++ adb shell cat /sdcard/u.xml
++ p='54 566 1134 603 '
++ '[' -n '54 566 1134 603 ' ']'
++ break
++ '[' -n '54 566 1134 603 ' ']'
++ set -- 54 566 1134 603
++ adb shell input tap 594 584
++ sleep 1.5
+++ at 許可なしで作り始める
+++ tr '>' '\n'
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ grep -E 'text="(✓ )?許可なしで作り始める"'
+++ grep -o 'bounds="[^"]*"'
+++ tail -1
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
+++ true
++ '[' -z '' ']'
++ guard
++ adb shell settings put secure enabled_accessibility_services null
++ sleep 1
++ adb shell settings put secure enabled_accessibility_services jp.otojimaku.app/jp.otojimaku.app.PipGuard
++ adb shell settings put secure accessibility_enabled 1
++ sleep 2
++ sleep 1
++ film --ez talk true --ez full true --ez auto false --ei series 2 --es card touch --es info none --ef speed 1.8 --ei at 0 --ez play true
++ adb shell am start -W -n jp.otojimaku.testplayer/.PlayerActivity --ez talk true --ez full true --ez auto false --ei series 2 --es card touch --es info none --ef speed 1.8 --ei at 0 --ez play true
++ two touch
++ wait_n 準備完了 1 150
++ local i
+++ seq 1 150
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 1 ']'
++ return 0
++ rec card_touch 28
++ sleep 1.5
++ adb shell screenrecord --time-limit 28 /sdcard/card_touch.mp4
++ wait_n 予約の2件目 1 60
++ local i
+++ seq 1 60
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ grep -c '^予約の2件目'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 1 ']'
++ return 0
++ seen card_touch
++ local n
++ wait
++ for n in "$@"
++ adb pull /sdcard/card_touch.mp4 shots/card_touch.mp4
+/sdcard/card_touch.mp4: 1 file pulled, 0 skipped. 100.1 MB/s (274304 bytes in 0.003s)
+++ tested もう一度観る
+++ grep -c もう一度観る
+++ adb logcat -d -v raw -s OtojimakuTest
+++ true
++ '[' 0 = 0 ']'
+++ tested ボタンで次の話へ
+++ adb logcat -d -v raw -s OtojimakuTest
+++ grep -c ボタンで次の話へ
++ '[' 1 = 1 ']'
++ wait_n 準備完了 2 150
++ local i
+++ seq 1 150
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 2 -ge 2 ']'
++ return 0
++ sleep 2
++ shot 71_touch
++ adb exec-out screencap -p
++ no_crash
++ adb logcat -d
++ grep -E 'FATAL EXCEPTION|開始できませんでした|Fatal signal .*otojimaku|W Otojimaku: 音の' shots/logcat.txt
++ film --es info none --ei episode 1 --ei at 0 --ef speed 1 --ez play true
++ adb shell am start -W -n jp.otojimaku.testplayer/.PlayerActivity --es info none --ei episode 1 --ei at 0 --ef speed 1 --ez play true
++ sleep 64
++ film --ei episode 2 --ei at 0 --ef speed 1 --ez play true
++ adb shell am start -W -n jp.otojimaku.testplayer/.PlayerActivity --ei episode 2 --ei at 0 --ef speed 1 --ez play true
++ sleep 64
++ series blind 30 1 2
++ log blind
++ adb logcat -d -v epoch -s Otojimaku OtojimakuTest OtojimakuPlayer OtojimakuClock
++ python3 tools/check_series.py shots/blind.log 30 1 2
++ tee shots/blind.txt
+   第1話  7.17 D:ヤンバルクイナとの出会いは十八歳の時だった 
+   第1話 11.91 
+   第1話 14.16 C:H二Aは打ち上げの成功率は高い一方一回の 
+   第1話 18.27 C:打ち上げ費用がおよそ百億円と 
+   第1話 21.24 C:高額であることが課題となっていました 
+   第1話 24.44 
+   第1話 28.70 A:持ち主とはぐれた傘が風で舞い 
+   第1話 29.65 
+   第1話 33.53 A:看板もなぎ倒されてしまったようです 
+   第1話 36.53 
+   第1話 42.00 【雨】どしゃあああ 
+   第1話 47.02 
+   第1話 48.37 B:早くおじいさんに 
+   第1話 49.58 B:早くおじいさんに C:二Aは打ち上げの成功率は高い 
+   第1話 50.12 C:二Aは打ち上げの成功率は高い 
+   第1話 52.33 C:二Aは打ち上げの成功率は高い B:あの男の話を聞かせたかったのです 
+   第1話 52.63 B:あの男の話を聞かせたかったのです 
+   第1話 55.25 
+   第1話 55.30 C:機会の打ち上げ費用がおよそ百億円 
+   第1話 58.15 
+   第2話  1.02 【犬】わんわん！ 
+   第2話  3.04 
+   第2話  4.30 A:持ち主とはぐれた傘が風で舞い 
+   第2話  5.44 
+   第2話  9.30 A:看板もなぎ倒されてしまったようです 
+   第2話 12.37 
+   第2話 17.78 【雨】どしゃあああ 
+   第2話 22.80 
+   第2話 24.16 B:早くおじいさんに 
+   第2話 25.35 B:早くおじいさんに C:二Aは打ち上げの成功率は高い 
+   第2話 25.90 C:二Aは打ち上げの成功率は高い 
+   第2話 28.12 C:二Aは打ち上げの成功率は高い B:あの男の話を聞かせたかったのです 
+   第2話 28.42 B:あの男の話を聞かせたかったのです 
+   第2話 31.03 
+   第2話 31.08 C:機会の打ち上げ費用がおよそ百億円 
+   第2話 33.98 
+   第2話 37.10 【犬】わんわん！ 
+   第2話 39.10 
+   第2話 42.00 D:ヤンバルクイナとの出会いは十八歳の時だった 
+   第2話 46.67 
+   第2話 48.98 C:H二Aは打ち上げの成功率は高い一方一回の 
+   第2話 53.04 C:打ち上げ費用がおよそ百億円と 
+   第2話 56.04 C:高額であることが課題となっていました 
+OK  第1話「看板／なぎ倒」のズレ +0.13秒
+OK  第2話「ヤンバル／クイナ／出会い」のズレ +0.11秒
+OK  第2話「Aは／打ち上げの／成功率」のズレ +0.08秒
++ card compose --es info nolength --ez auto true
++ fresh
++ adb shell am force-stop jp.otojimaku.app
++ adb shell am force-stop jp.otojimaku.testplayer
++ adb shell cmd media_session volume --stream 3 --set 9
++ adb logcat -c
++ guard
++ adb shell settings put secure enabled_accessibility_services null
++ sleep 1
++ adb shell settings put secure enabled_accessibility_services jp.otojimaku.app/jp.otojimaku.app.PipGuard
++ adb shell settings put secure accessibility_enabled 1
++ sleep 2
++ app
++ adb shell am start -W -f 0x10008000 -n jp.otojimaku.app/.MainActivity
++ sleep 3
++ tap 予約して続けて作る
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 予約して続けて作る
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ grep -E 'text="(✓ )?予約して続けて作る"'
+++ tr '>' '\n'
+++ tail -1
+++ grep -o 'bounds="[^"]*"'
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ p='54 576 1134 613 '
++ '[' -n '54 576 1134 613 ' ']'
++ break
++ '[' -n '54 576 1134 613 ' ']'
++ set -- 54 576 1134 613
++ adb shell input tap 594 594
++ sleep 1.5
++ tap 2件
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 2件
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -E 'text="(✓ )?2件"'
+++ grep -o 'bounds="[^"]*"'
+++ tail -1
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ p='415 247 785 316 '
++ '[' -n '415 247 785 316 ' ']'
++ break
++ '[' -n '415 247 785 316 ' ']'
++ set -- 415 247 785 316
++ adb shell input tap 600 281
++ sleep 1.5
++ tap この順に作り始める
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at この順に作り始める
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -o 'bounds="[^"]*"'
+++ grep -E 'text="(✓ )?この順に作り始める"'
+++ tr '\n' ' '
+++ tail -1
+++ grep -o '[0-9]*'
+++ adb shell cat /sdcard/u.xml
++ p='54 566 1134 603 '
++ '[' -n '54 566 1134 603 ' ']'
++ break
++ '[' -n '54 566 1134 603 ' ']'
++ set -- 54 566 1134 603
++ adb shell input tap 594 584
++ sleep 1.5
+++ at 許可なしで作り始める
+++ tr '>' '\n'
+++ grep -o 'bounds="[^"]*"'
+++ ui
+++ tail -1
+++ adb shell uiautomator dump /sdcard/u.xml
+++ grep -E 'text="(✓ )?許可なしで作り始める"'
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
+++ true
++ '[' -z '' ']'
++ guard
++ adb shell settings put secure enabled_accessibility_services null
++ sleep 1
++ adb shell settings put secure enabled_accessibility_services jp.otojimaku.app/jp.otojimaku.app.PipGuard
++ adb shell settings put secure accessibility_enabled 1
++ sleep 2
++ sleep 1
++ film --ez talk true --ez full true --ez auto false --ei series 2 --es card compose --es info nolength --ez auto true --ef speed 1.8 --ei at 0 --ez play true
++ adb shell am start -W -n jp.otojimaku.testplayer/.PlayerActivity --ez talk true --ez full true --ez auto false --ei series 2 --es card compose --es info nolength --ez auto true --ef speed 1.8 --ei at 0 --ez play true
++ wait_n 準備完了 1 150
++ local i
+++ seq 1 150
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 1 ']'
++ return 0
++ wait_n 予約の2件目 1 40
++ local i
+++ seq 1 40
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
++ '[' 1 -ge 1 ']'
++ return 0
++ wait_n 準備完了 2 150
++ local i
+++ seq 1 150
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 2 -ge 2 ']'
++ return 0
++ sleep 2
++ shot 72_auto
++ adb exec-out screencap -p
++ adb logcat -d -v raw -s Otojimaku
++ grep '^準備完了'
++ tee shots/auto.txt
+準備完了 長さ56.8秒 セリフ12件 効果音2件
+準備完了 長さ58.2秒 セリフ10件 効果音2件
+++ grep -c '長さ5[5-9]\|長さ6[0-2]' shots/auto.txt
++ '[' 2 = 2 ']'
++ no_crash
++ adb logcat -d
++ grep -E 'FATAL EXCEPTION|開始できませんでした|Fatal signal .*otojimaku|W Otojimaku: 音の' shots/logcat.txt
++ card compose --es info none --ei count 6
++ fresh
++ adb shell am force-stop jp.otojimaku.app
++ adb shell am force-stop jp.otojimaku.testplayer
++ adb shell cmd media_session volume --stream 3 --set 9
++ adb logcat -c
++ guard
++ adb shell settings put secure enabled_accessibility_services null
++ sleep 1
++ adb shell settings put secure enabled_accessibility_services jp.otojimaku.app/jp.otojimaku.app.PipGuard
++ adb shell settings put secure accessibility_enabled 1
++ sleep 2
++ app
++ adb shell am start -W -f 0x10008000 -n jp.otojimaku.app/.MainActivity
++ sleep 3
++ tap 予約して続けて作る
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 予約して続けて作る
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -E 'text="(✓ )?予約して続けて作る"'
+++ grep -o 'bounds="[^"]*"'
+++ tail -1
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ p='54 576 1134 613 '
++ '[' -n '54 576 1134 613 ' ']'
++ break
++ '[' -n '54 576 1134 613 ' ']'
++ set -- 54 576 1134 613
++ adb shell input tap 594 594
++ sleep 1.5
++ tap 2件
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 2件
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -E 'text="(✓ )?2件"'
+++ grep -o 'bounds="[^"]*"'
+++ tail -1
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ p='415 247 785 316 '
++ '[' -n '415 247 785 316 ' ']'
++ break
++ '[' -n '415 247 785 316 ' ']'
++ set -- 415 247 785 316
++ adb shell input tap 600 281
++ sleep 1.5
++ tap この順に作り始める
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at この順に作り始める
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -o 'bounds="[^"]*"'
+++ grep -E 'text="(✓ )?この順に作り始める"'
+++ tail -1
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ p='54 566 1134 603 '
++ '[' -n '54 566 1134 603 ' ']'
++ break
++ '[' -n '54 566 1134 603 ' ']'
++ set -- 54 566 1134 603
++ adb shell input tap 594 584
++ sleep 1.5
+++ at 許可なしで作り始める
+++ tr '>' '\n'
+++ ui
+++ grep -E 'text="(✓ )?許可なしで作り始める"'
+++ adb shell uiautomator dump /sdcard/u.xml
+++ grep -o 'bounds="[^"]*"'
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ tail -1
+++ adb shell cat /sdcard/u.xml
+++ true
++ '[' -z '' ']'
++ guard
++ adb shell settings put secure enabled_accessibility_services null
++ sleep 1
++ adb shell settings put secure enabled_accessibility_services jp.otojimaku.app/jp.otojimaku.app.PipGuard
++ adb shell settings put secure accessibility_enabled 1
++ sleep 2
++ sleep 1
++ film --ez talk true --ez full true --ez auto false --ei series 2 --es card compose --es info none --ei count 6 --ef speed 1.8 --ei at 0 --ez play true
++ adb shell am start -W -n jp.otojimaku.testplayer/.PlayerActivity --ez talk true --ez full true --ez auto false --ei series 2 --es card compose --es info none --ei count 6 --ef speed 1.8 --ei at 0 --ez play true
++ wait_n 準備完了 1 150
++ local i
+++ seq 1 150
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 1 ']'
++ return 0
++ wait_n 予約の2件目 1 40
++ local i
+++ seq 1 40
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ grep -c '^予約の2件目'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
++ '[' 1 -ge 1 ']'
++ return 0
++ wait_n 準備完了 2 150
++ local i
+++ seq 1 150
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 2 -ge 2 ']'
++ return 0
++ sleep 2
++ shot 72_count
++ adb exec-out screencap -p
++ adb logcat -d -v raw -s Otojimaku
++ grep '^準備完了'
++ tee shots/count.txt
+準備完了 長さ58.5秒 セリフ11件 効果音2件
+準備完了 長さ59.1秒 セリフ10件 効果音2件
+++ grep -c '長さ5[0-9]\|長さ6[0-2]' shots/count.txt
++ '[' 2 = 2 ']'
++ no_crash
++ adb logcat -d
++ grep -E 'FATAL EXCEPTION|開始できませんでした|Fatal signal .*otojimaku|W Otojimaku: 音の' shots/logcat.txt
++ card lie
++ fresh
++ adb shell am force-stop jp.otojimaku.app
++ adb shell am force-stop jp.otojimaku.testplayer
++ adb shell cmd media_session volume --stream 3 --set 9
++ adb logcat -c
++ guard
++ adb shell settings put secure enabled_accessibility_services null
++ sleep 1
++ adb shell settings put secure enabled_accessibility_services jp.otojimaku.app/jp.otojimaku.app.PipGuard
++ adb shell settings put secure accessibility_enabled 1
++ sleep 2
++ app
++ adb shell am start -W -f 0x10008000 -n jp.otojimaku.app/.MainActivity
++ sleep 3
++ tap 予約して続けて作る
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 予約して続けて作る
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -E 'text="(✓ )?予約して続けて作る"'
+++ grep -o 'bounds="[^"]*"'
+++ tail -1
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ p='54 576 1134 613 '
++ '[' -n '54 576 1134 613 ' ']'
++ break
++ '[' -n '54 576 1134 613 ' ']'
++ set -- 54 576 1134 613
++ adb shell input tap 594 594
++ sleep 1.5
++ tap 2件
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 2件
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ grep -o 'bounds="[^"]*"'
+++ tr '>' '\n'
+++ grep -E 'text="(✓ )?2件"'
+++ tail -1
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ p='415 247 785 316 '
++ '[' -n '415 247 785 316 ' ']'
++ break
++ '[' -n '415 247 785 316 ' ']'
++ set -- 415 247 785 316
++ adb shell input tap 600 281
++ sleep 1.5
++ tap この順に作り始める
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at この順に作り始める
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ grep -o 'bounds="[^"]*"'
+++ tr '>' '\n'
+++ grep -E 'text="(✓ )?この順に作り始める"'
+++ tail -1
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ p='54 566 1134 603 '
++ '[' -n '54 566 1134 603 ' ']'
++ break
++ '[' -n '54 566 1134 603 ' ']'
++ set -- 54 566 1134 603
++ adb shell input tap 594 584
++ sleep 1.5
+++ at 許可なしで作り始める
+++ tr '>' '\n'
+++ grep -o 'bounds="[^"]*"'
+++ tail -1
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ grep -E 'text="(✓ )?許可なしで作り始める"'
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
+++ true
++ '[' -z '' ']'
++ guard
++ adb shell settings put secure enabled_accessibility_services null
++ sleep 1
++ adb shell settings put secure enabled_accessibility_services jp.otojimaku.app/jp.otojimaku.app.PipGuard
++ adb shell settings put secure accessibility_enabled 1
++ sleep 2
++ sleep 1
++ film --ez talk true --ez full true --ez auto false --ei series 2 --es card lie --ef speed 1.8 --ei at 0 --ez play true
++ adb shell am start -W -n jp.otojimaku.testplayer/.PlayerActivity --ez talk true --ez full true --ez auto false --ei series 2 --es card lie --ef speed 1.8 --ei at 0 --ez play true
++ two lie
++ wait_n 準備完了 1 150
++ local i
+++ seq 1 150
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 1 ']'
++ return 0
++ rec card_lie 28
++ adb shell screenrecord --time-limit 28 /sdcard/card_lie.mp4
++ sleep 1.5
++ wait_n 予約の2件目 1 60
++ local i
+++ seq 1 60
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ grep -c '^予約の2件目'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ grep -c '^予約の2件目'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ grep -c '^予約の2件目'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
++ '[' 1 -ge 1 ']'
++ return 0
++ seen card_lie
++ local n
++ wait
++ for n in "$@"
++ adb pull /sdcard/card_lie.mp4 shots/card_lie.mp4
+/sdcard/card_lie.mp4: 1 file pulled, 0 skipped. 94.1 MB/s (297193 bytes in 0.003s)
+++ tested もう一度観る
+++ grep -c もう一度観る
+++ adb logcat -d -v raw -s OtojimakuTest
+++ true
++ '[' 0 = 0 ']'
+++ tested ボタンで次の話へ
+++ grep -c ボタンで次の話へ
+++ adb logcat -d -v raw -s OtojimakuTest
++ '[' 1 = 1 ']'
++ wait_n 準備完了 2 150
++ local i
+++ seq 1 150
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 2 -ge 2 ']'
++ return 0
++ sleep 2
++ shot 71_lie
++ adb exec-out screencap -p
++ no_crash
++ adb logcat -d
++ grep -E 'FATAL EXCEPTION|開始できませんでした|Fatal signal .*otojimaku|W Otojimaku: 音の' shots/logcat.txt
++ card compose --es info none --ez pip true
++ fresh
++ adb shell am force-stop jp.otojimaku.app
++ adb shell am force-stop jp.otojimaku.testplayer
++ adb shell cmd media_session volume --stream 3 --set 9
++ adb logcat -c
++ guard
++ adb shell settings put secure enabled_accessibility_services null
++ sleep 1
++ adb shell settings put secure enabled_accessibility_services jp.otojimaku.app/jp.otojimaku.app.PipGuard
++ adb shell settings put secure accessibility_enabled 1
++ sleep 2
++ app
++ adb shell am start -W -f 0x10008000 -n jp.otojimaku.app/.MainActivity
++ sleep 3
++ tap 予約して続けて作る
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 予約して続けて作る
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -E 'text="(✓ )?予約して続けて作る"'
+++ grep -o 'bounds="[^"]*"'
+++ tr '\n' ' '
+++ tail -1
+++ grep -o '[0-9]*'
+++ adb shell cat /sdcard/u.xml
++ p='54 576 1134 613 '
++ '[' -n '54 576 1134 613 ' ']'
++ break
++ '[' -n '54 576 1134 613 ' ']'
++ set -- 54 576 1134 613
++ adb shell input tap 594 594
++ sleep 1.5
++ tap 2件
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 2件
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -E 'text="(✓ )?2件"'
+++ grep -o 'bounds="[^"]*"'
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ tail -1
+++ adb shell cat /sdcard/u.xml
++ p='415 247 785 316 '
++ '[' -n '415 247 785 316 ' ']'
++ break
++ '[' -n '415 247 785 316 ' ']'
++ set -- 415 247 785 316
++ adb shell input tap 600 281
++ sleep 1.5
++ tap この順に作り始める
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at この順に作り始める
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -E 'text="(✓ )?この順に作り始める"'
+++ grep -o 'bounds="[^"]*"'
+++ tr '\n' ' '
+++ tail -1
+++ grep -o '[0-9]*'
+++ adb shell cat /sdcard/u.xml
++ p='54 566 1134 603 '
++ '[' -n '54 566 1134 603 ' ']'
++ break
++ '[' -n '54 566 1134 603 ' ']'
++ set -- 54 566 1134 603
++ adb shell input tap 594 584
++ sleep 1.5
+++ at 許可なしで作り始める
+++ tr '>' '\n'
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ grep -E 'text="(✓ )?許可なしで作り始める"'
+++ grep -o 'bounds="[^"]*"'
+++ tail -1
+++ tr '\n' ' '
+++ grep -o '[0-9]*'
+++ adb shell cat /sdcard/u.xml
+++ true
++ '[' -z '' ']'
++ guard
++ adb shell settings put secure enabled_accessibility_services null
++ sleep 1
++ adb shell settings put secure enabled_accessibility_services jp.otojimaku.app/jp.otojimaku.app.PipGuard
++ adb shell settings put secure accessibility_enabled 1
++ sleep 2
++ sleep 1
++ film --ez talk true --ez full true --ez auto false --ei series 2 --es card compose --es info none --ez pip true --ef speed 1.8 --ei at 0 --ez play true
++ adb shell am start -W -n jp.otojimaku.testplayer/.PlayerActivity --ez talk true --ez full true --ez auto false --ei series 2 --es card compose --es info none --ez pip true --ef speed 1.8 --ei at 0 --ez play true
++ sleep 8
++ key HOME
++ adb shell input keyevent HOME
++ sleep 6
++ shot 73_small
++ adb exec-out screencap -p
++ front
++ grep -v jp.otojimaku.testplayer
++ adb shell dumpsys activity activities
++ grep -m1 -E 'topResumedActivity|ResumedActivity'
++ tr -d '\r'
+      topResumedActivity=ActivityRecord{d27ad66 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity} t7}
++ over 丸いボタン
++ local p
+++ tail -1
+++ adb logcat -d -v raw -s OtojimakuUi
+++ grep -F ' 丸いボタン'
++ p='1141 671 丸いボタン'
++ '[' -n '1141 671 丸いボタン' ']'
++ set -- 1141 671 丸いボタン
++ adb shell input tap 1141 671
++ sleep 1.5
++ shot 73_card
++ adb exec-out screencap -p
++ over 閉じて、ほかのアプリを使う
++ local p
+++ adb logcat -d -v raw -s OtojimakuUi
+++ tail -1
+++ grep -F ' 閉じて、ほかのアプリを使う'
++ p='600 893 閉じて、ほかのアプリを使う'
++ '[' -n '600 893 閉じて、ほかのアプリを使う' ']'
++ set -- 600 893 閉じて、ほかのアプリを使う
++ adb shell input tap 600 893
++ sleep 1.5
++ wait_n '記録 小窓の動画が止まった' 1 90
++ local i
+++ seq 1 90
++ for i in $(seq 1 "$3")
+++ said '記録 小窓の動画が止まった'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 小窓の動画が止まった'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 小窓の動画が止まった'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 小窓の動画が止まった'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 小窓の動画が止まった'
+++ grep -c '^記録 小窓の動画が止まった'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 小窓の動画が止まった'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 小窓の動画が止まった'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 小窓の動画が止まった'
+++ grep -c '^記録 小窓の動画が止まった'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 小窓の動画が止まった'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 小窓の動画が止まった'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 小窓の動画が止まった'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 小窓の動画が止まった'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 小窓の動画が止まった'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 小窓の動画が止まった'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 小窓の動画が止まった'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 小窓の動画が止まった'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 小窓の動画が止まった'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 小窓の動画が止まった'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 小窓の動画が止まった'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 小窓の動画が止まった'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 小窓の動画が止まった'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 小窓の動画が止まった'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 小窓の動画が止まった'
+++ grep -c '^記録 小窓の動画が止まった'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 小窓の動画が止まった'
+++ grep -c '^記録 小窓の動画が止まった'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 小窓の動画が止まった'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 小窓の動画が止まった'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 小窓の動画が止まった'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 小窓の動画が止まった'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 小窓の動画が止まった'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 小窓の動画が止まった'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 小窓の動画が止まった'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 小窓の動画が止まった'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 小窓の動画が止まった'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 小窓の動画が止まった'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 小窓の動画が止まった'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 小窓の動画が止まった'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 小窓の動画が止まった'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 小窓の動画が止まった'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 小窓の動画が止まった'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 小窓の動画が止まった'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 小窓の動画が止まった'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 小窓の動画が止まった'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 小窓の動画が止まった'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 小窓の動画が止まった'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 小窓の動画が止まった'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 小窓の動画が止まった'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 小窓の動画が止まった'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 小窓の動画が止まった'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 小窓の動画が止まった'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 小窓の動画が止まった'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 小窓の動画が止まった'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 小窓の動画が止まった'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 小窓の動画が止まった'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 小窓の動画が止まった'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 小窓の動画が止まった'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 小窓の動画が止まった'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 小窓の動画が止まった'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 小窓の動画が止まった'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 小窓の動画が止まった'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 小窓の動画が止まった'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 小窓の動画が止まった'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 小窓の動画が止まった'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 小窓の動画が止まった'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 小窓の動画が止まった'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 小窓の動画が止まった'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 小窓の動画が止まった'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 小窓の動画が止まった'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 小窓の動画が止まった'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 小窓の動画が止まった'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 小窓の動画が止まった'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 小窓の動画が止まった'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 小窓の動画が止まった'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 小窓の動画が止まった'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 小窓の動画が止まった'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 小窓の動画が止まった'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 小窓の動画が止まった'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 小窓の動画が止まった'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 小窓の動画が止まった'
++ '[' 1 -ge 1 ']'
++ return 0
++ sleep 1
++ shot 74_stuck
++ adb exec-out screencap -p
++ noted 動画が止まっています
++ grep -q 動画が止まっています
++ adb shell dumpsys notification --noredact
++ adb shell cmd statusbar expand-notifications
++ sleep 2
++ shot 75_notice
++ adb exec-out screencap -p
++ tap 動画が止まっています
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 動画が止まっています
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -E 'text="(✓ )?動画が止まっています"'
+++ grep -o 'bounds="[^"]*"'
+++ grep -o '[0-9]*'
+++ tail -1
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ p='258 452 467 484 '
++ '[' -n '258 452 467 484 ' ']'
++ break
++ '[' -n '258 452 467 484 ' ']'
++ set -- 258 452 467 484
++ adb shell input tap 362 468
++ sleep 1.5
++ adb shell cmd statusbar collapse
++ guard
++ adb shell settings put secure enabled_accessibility_services null
++ sleep 1
++ adb shell settings put secure enabled_accessibility_services jp.otojimaku.app/jp.otojimaku.app.PipGuard
++ adb shell settings put secure accessibility_enabled 1
++ sleep 2
++ wait_n 準備完了 1 90
++ local i
+++ seq 1 90
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 1 ']'
++ return 0
++ wait_n 予約の2件目 1 60
++ local i
+++ seq 1 60
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
++ '[' 1 -ge 1 ']'
++ return 0
++ sleep 9
++ shot 76_small_again
++ adb exec-out screencap -p
++ front
++ grep -v jp.otojimaku.testplayer
++ adb shell dumpsys activity activities
++ grep -m1 -E 'topResumedActivity|ResumedActivity'
++ tr -d '\r'
+      topResumedActivity=ActivityRecord{d27ad66 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity} t7}
++ no_crash
++ adb logcat -d
++ grep -E 'FATAL EXCEPTION|開始できませんでした|Fatal signal .*otojimaku|W Otojimaku: 音の' shots/logcat.txt
++ card compose --ez pip true
++ fresh
++ adb shell am force-stop jp.otojimaku.app
++ adb shell am force-stop jp.otojimaku.testplayer
++ adb shell cmd media_session volume --stream 3 --set 9
++ adb logcat -c
++ guard
++ adb shell settings put secure enabled_accessibility_services null
++ sleep 1
++ adb shell settings put secure enabled_accessibility_services jp.otojimaku.app/jp.otojimaku.app.PipGuard
++ adb shell settings put secure accessibility_enabled 1
++ sleep 2
++ app
++ adb shell am start -W -f 0x10008000 -n jp.otojimaku.app/.MainActivity
++ sleep 3
++ tap 予約して続けて作る
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 予約して続けて作る
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -E 'text="(✓ )?予約して続けて作る"'
+++ grep -o 'bounds="[^"]*"'
+++ tail -1
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ p='54 576 1134 613 '
++ '[' -n '54 576 1134 613 ' ']'
++ break
++ '[' -n '54 576 1134 613 ' ']'
++ set -- 54 576 1134 613
++ adb shell input tap 594 594
++ sleep 1.5
++ tap 2件
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 2件
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -o 'bounds="[^"]*"'
+++ grep -E 'text="(✓ )?2件"'
+++ tail -1
+++ tr '\n' ' '
+++ grep -o '[0-9]*'
+++ adb shell cat /sdcard/u.xml
++ p='415 247 785 316 '
++ '[' -n '415 247 785 316 ' ']'
++ break
++ '[' -n '415 247 785 316 ' ']'
++ set -- 415 247 785 316
++ adb shell input tap 600 281
++ sleep 1.5
++ tap この順に作り始める
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at この順に作り始める
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -E 'text="(✓ )?この順に作り始める"'
+++ grep -o 'bounds="[^"]*"'
+++ tail -1
+++ tr '\n' ' '
+++ grep -o '[0-9]*'
+++ adb shell cat /sdcard/u.xml
++ p='54 566 1134 603 '
++ '[' -n '54 566 1134 603 ' ']'
++ break
++ '[' -n '54 566 1134 603 ' ']'
++ set -- 54 566 1134 603
++ adb shell input tap 594 584
++ sleep 1.5
+++ at 許可なしで作り始める
+++ tr '>' '\n'
+++ tail -1
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ grep -E 'text="(✓ )?許可なしで作り始める"'
+++ grep -o '[0-9]*'
+++ grep -o 'bounds="[^"]*"'
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
+++ true
++ '[' -z '' ']'
++ guard
++ adb shell settings put secure enabled_accessibility_services null
++ sleep 1
++ adb shell settings put secure enabled_accessibility_services jp.otojimaku.app/jp.otojimaku.app.PipGuard
++ adb shell settings put secure accessibility_enabled 1
++ sleep 2
++ sleep 1
++ film --ez talk true --ez full true --ez auto false --ei series 2 --es card compose --ez pip true --ef speed 1.8 --ei at 0 --ez play true
++ adb shell am start -W -n jp.otojimaku.testplayer/.PlayerActivity --ez talk true --ez full true --ez auto false --ei series 2 --es card compose --ez pip true --ef speed 1.8 --ei at 0 --ez play true
++ sleep 8
++ key HOME
++ adb shell input keyevent HOME
++ sleep 4
++ wait_n 準備完了 1 150
++ local i
+++ seq 1 150
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 1 ']'
++ return 0
++ wait_n '記録 次の話が始まらない' 1 40
++ local i
+++ seq 1 40
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ grep -c '^記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ grep -c '^記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
++ '[' 1 -ge 1 ']'
++ return 0
++ sleep 3
++ shot 79_wait
++ adb exec-out screencap -p
++ rec auto_next 20
++ sleep 1.5
++ adb shell screenrecord --time-limit 20 /sdcard/auto_next.mp4
++ wait_n 予約の2件目 1 40
++ local i
+++ seq 1 40
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ grep -c '^予約の2件目'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
++ '[' 1 -ge 1 ']'
++ return 0
+++ said '記録 手が止まった'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 手が止まった'
++ '[' 1 = 1 ']'
++ seen auto_next
++ local n
++ wait
++ for n in "$@"
++ adb pull /sdcard/auto_next.mp4 shots/auto_next.mp4
+/sdcard/auto_next.mp4: 1 file pulled, 0 skipped. 96.4 MB/s (4300225 bytes in 0.043s)
++ sleep 2
++ shot 79_small
++ adb exec-out screencap -p
++ front
++ grep -v jp.otojimaku.testplayer
++ tr -d '\r'
++ grep -m1 -E 'topResumedActivity|ResumedActivity'
++ adb shell dumpsys activity activities
+      topResumedActivity=ActivityRecord{d27ad66 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity} t7}
++ wait_n 準備完了 2 150
++ local i
+++ seq 1 150
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 2 -ge 2 ']'
++ return 0
+++ said 中断
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^中断'
+++ true
++ '[' 0 = 0 ']'
++ no_crash
++ adb logcat -d
++ grep -E 'FATAL EXCEPTION|開始できませんでした|Fatal signal .*otojimaku|W Otojimaku: 音の' shots/logcat.txt
++ card compose --ez pip true --ei lag 20 --ei lagat 9000
++ fresh
++ adb shell am force-stop jp.otojimaku.app
++ adb shell am force-stop jp.otojimaku.testplayer
++ adb shell cmd media_session volume --stream 3 --set 9
++ adb logcat -c
++ guard
++ adb shell settings put secure enabled_accessibility_services null
++ sleep 1
++ adb shell settings put secure enabled_accessibility_services jp.otojimaku.app/jp.otojimaku.app.PipGuard
++ adb shell settings put secure accessibility_enabled 1
++ sleep 2
++ app
++ adb shell am start -W -f 0x10008000 -n jp.otojimaku.app/.MainActivity
++ sleep 3
++ tap 予約して続けて作る
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 予約して続けて作る
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ grep -o 'bounds="[^"]*"'
+++ tr '>' '\n'
+++ grep -E 'text="(✓ )?予約して続けて作る"'
+++ tail -1
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ p='54 576 1134 613 '
++ '[' -n '54 576 1134 613 ' ']'
++ break
++ '[' -n '54 576 1134 613 ' ']'
++ set -- 54 576 1134 613
++ adb shell input tap 594 594
++ sleep 1.5
++ tap 2件
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 2件
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -E 'text="(✓ )?2件"'
+++ tail -1
+++ grep -o 'bounds="[^"]*"'
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ p='415 247 785 316 '
++ '[' -n '415 247 785 316 ' ']'
++ break
++ '[' -n '415 247 785 316 ' ']'
++ set -- 415 247 785 316
++ adb shell input tap 600 281
++ sleep 1.5
++ tap この順に作り始める
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at この順に作り始める
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -E 'text="(✓ )?この順に作り始める"'
+++ grep -o 'bounds="[^"]*"'
+++ grep -o '[0-9]*'
+++ tail -1
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ p='54 566 1134 603 '
++ '[' -n '54 566 1134 603 ' ']'
++ break
++ '[' -n '54 566 1134 603 ' ']'
++ set -- 54 566 1134 603
++ adb shell input tap 594 584
++ sleep 1.5
+++ at 許可なしで作り始める
+++ tr '>' '\n'
+++ grep -E 'text="(✓ )?許可なしで作り始める"'
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ grep -o 'bounds="[^"]*"'
+++ tail -1
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
+++ true
++ '[' -z '' ']'
++ guard
++ adb shell settings put secure enabled_accessibility_services null
++ sleep 1
++ adb shell settings put secure enabled_accessibility_services jp.otojimaku.app/jp.otojimaku.app.PipGuard
++ adb shell settings put secure accessibility_enabled 1
++ sleep 2
++ sleep 1
++ film --ez talk true --ez full true --ez auto false --ei series 2 --es card compose --ez pip true --ei lag 20 --ei lagat 9000 --ef speed 1.8 --ei at 0 --ez play true
++ adb shell am start -W -n jp.otojimaku.testplayer/.PlayerActivity --ez talk true --ez full true --ez auto false --ei series 2 --es card compose --ez pip true --ei lag 20 --ei lagat 9000 --ef speed 1.8 --ei at 0 --ez play true
++ sleep 8
++ key HOME
++ adb shell input keyevent HOME
++ wait_n 準備完了 1 150
++ local i
+++ seq 1 150
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 1 ']'
++ return 0
++ wait_n 予約の2件目 1 60
++ local i
+++ seq 1 60
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ grep -c '^予約の2件目'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
++ '[' 1 -ge 1 ']'
++ return 0
++ wait_n '中断 ' 1 60
++ local i
+++ seq 1 60
++ for i in $(seq 1 "$3")
+++ said '中断 '
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^中断 '
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '中断 '
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^中断 '
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '中断 '
+++ grep -c '^中断 '
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '中断 '
+++ grep -c '^中断 '
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '中断 '
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^中断 '
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '中断 '
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^中断 '
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '中断 '
+++ grep -c '^中断 '
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '中断 '
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^中断 '
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '中断 '
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^中断 '
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '中断 '
+++ grep -c '^中断 '
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '中断 '
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^中断 '
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '中断 '
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^中断 '
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '中断 '
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^中断 '
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '中断 '
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^中断 '
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '中断 '
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^中断 '
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '中断 '
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^中断 '
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '中断 '
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^中断 '
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '中断 '
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^中断 '
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '中断 '
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^中断 '
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '中断 '
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^中断 '
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '中断 '
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^中断 '
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '中断 '
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^中断 '
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '中断 '
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^中断 '
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '中断 '
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^中断 '
++ '[' 1 -ge 1 ']'
++ return 0
++ shot 79_lag
++ adb exec-out screencap -p
++ wait_n 続きから 1 30
++ local i
+++ seq 1 30
++ for i in $(seq 1 "$3")
+++ said 続きから
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^続きから'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 続きから
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^続きから'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 続きから
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^続きから'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 続きから
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^続きから'
++ '[' 1 -ge 1 ']'
++ return 0
++ sleep 3
++ shot 79_again
++ adb exec-out screencap -p
++ front
++ grep -v jp.otojimaku.testplayer
++ adb shell dumpsys activity activities
++ tr -d '\r'
++ grep -m1 -E 'topResumedActivity|ResumedActivity'
+      topResumedActivity=ActivityRecord{d27ad66 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity} t7}
++ wait_n 準備完了 2 150
++ local i
+++ seq 1 150
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 2 -ge 2 ']'
++ return 0
+++ said 中断
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^中断'
++ '[' 1 = 1 ']'
++ adb logcat -d -v raw -s Otojimaku
++ grep '^準備完了'
++ tee shots/lag.txt
+準備完了 長さ56.2秒 セリフ12件 効果音2件
+準備完了 長さ57.1秒 セリフ12件 効果音2件
+++ grep -c '長さ5[0-9]\|長さ6[0-2]' shots/lag.txt
++ '[' 2 = 2 ']'
++ no_crash
++ adb logcat -d
++ grep -E 'FATAL EXCEPTION|開始できませんでした|Fatal signal .*otojimaku|W Otojimaku: 音の' shots/logcat.txt
++ fresh
++ adb shell am force-stop jp.otojimaku.app
++ adb shell am force-stop jp.otojimaku.testplayer
++ adb shell cmd media_session volume --stream 3 --set 9
++ adb logcat -c
++ app
++ adb shell am start -W -f 0x10008000 -n jp.otojimaku.app/.MainActivity
++ sleep 3
++ tap 設定
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 設定
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -E 'text="(✓ )?設定"'
+++ grep -o 'bounds="[^"]*"'
+++ tr '\n' ' '
+++ tail -1
+++ grep -o '[0-9]*'
+++ adb shell cat /sdcard/u.xml
++ p='54 903 1134 940 '
++ '[' -n '54 903 1134 940 ' ']'
++ break
++ '[' -n '54 903 1134 940 ' ']'
++ set -- 54 903 1134 940
++ adb shell input tap 594 921
++ sleep 1.5
++ tap 押すまで待つ
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 押すまで待つ
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -E 'text="(✓ )?押すまで待つ"'
+++ tail -1
+++ grep -o 'bounds="[^"]*"'
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ p='605 493 1165 562 '
++ '[' -n '605 493 1165 562 ' ']'
++ break
++ '[' -n '605 493 1165 562 ' ']'
++ set -- 605 493 1165 562
++ adb shell input tap 885 527
++ sleep 1.5
++ card compose --ez pip true
++ fresh
++ adb shell am force-stop jp.otojimaku.app
++ adb shell am force-stop jp.otojimaku.testplayer
++ adb shell cmd media_session volume --stream 3 --set 9
++ adb logcat -c
++ guard
++ adb shell settings put secure enabled_accessibility_services null
++ sleep 1
++ adb shell settings put secure enabled_accessibility_services jp.otojimaku.app/jp.otojimaku.app.PipGuard
++ adb shell settings put secure accessibility_enabled 1
++ sleep 2
++ app
++ adb shell am start -W -f 0x10008000 -n jp.otojimaku.app/.MainActivity
++ sleep 3
++ tap 予約して続けて作る
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 予約して続けて作る
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ grep -E 'text="(✓ )?予約して続けて作る"'
+++ tr '>' '\n'
+++ grep -o 'bounds="[^"]*"'
+++ tail -1
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ p='54 576 1134 613 '
++ '[' -n '54 576 1134 613 ' ']'
++ break
++ '[' -n '54 576 1134 613 ' ']'
++ set -- 54 576 1134 613
++ adb shell input tap 594 594
++ sleep 1.5
++ tap 2件
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 2件
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ grep -o 'bounds="[^"]*"'
+++ tr '>' '\n'
+++ grep -E 'text="(✓ )?2件"'
+++ tail -1
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ p='415 247 785 316 '
++ '[' -n '415 247 785 316 ' ']'
++ break
++ '[' -n '415 247 785 316 ' ']'
++ set -- 415 247 785 316
++ adb shell input tap 600 281
++ sleep 1.5
++ tap この順に作り始める
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at この順に作り始める
+++ tr '>' '\n'
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tail -1
+++ grep -E 'text="(✓ )?この順に作り始める"'
+++ grep -o 'bounds="[^"]*"'
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ p='54 566 1134 603 '
++ '[' -n '54 566 1134 603 ' ']'
++ break
++ '[' -n '54 566 1134 603 ' ']'
++ set -- 54 566 1134 603
++ adb shell input tap 594 584
++ sleep 1.5
+++ at 許可なしで作り始める
+++ tr '>' '\n'
+++ ui
+++ grep -o 'bounds="[^"]*"'
+++ adb shell uiautomator dump /sdcard/u.xml
+++ grep -E 'text="(✓ )?許可なしで作り始める"'
+++ tr '\n' ' '
+++ tail -1
+++ grep -o '[0-9]*'
+++ adb shell cat /sdcard/u.xml
+++ true
++ '[' -z '' ']'
++ guard
++ adb shell settings put secure enabled_accessibility_services null
++ sleep 1
++ adb shell settings put secure enabled_accessibility_services jp.otojimaku.app/jp.otojimaku.app.PipGuard
++ adb shell settings put secure accessibility_enabled 1
++ sleep 2
++ sleep 1
++ film --ez talk true --ez full true --ez auto false --ei series 2 --es card compose --ez pip true --ef speed 1.8 --ei at 0 --ez play true
++ adb shell am start -W -n jp.otojimaku.testplayer/.PlayerActivity --ez talk true --ez full true --ez auto false --ei series 2 --es card compose --ez pip true --ef speed 1.8 --ei at 0 --ez play true
++ sleep 8
++ key HOME
++ adb shell input keyevent HOME
++ wait_n 準備完了 1 150
++ local i
+++ seq 1 150
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 1 ']'
++ return 0
++ wait_n '記録 次の話が始まらない' 1 40
++ local i
+++ seq 1 40
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ grep -c '^記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ grep -c '^記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ grep -c '^記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 1 ']'
++ return 0
++ sleep 12
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
+++ true
++ '[' 0 = 0 ']'
++ over 丸いボタン
++ local p
+++ adb logcat -d -v raw -s OtojimakuUi
+++ grep -F ' 丸いボタン'
+++ tail -1
++ p='1141 671 丸いボタン'
++ '[' -n '1141 671 丸いボタン' ']'
++ set -- 1141 671 丸いボタン
++ adb shell input tap 1141 671
++ sleep 1.5
++ shot 79_card
++ adb exec-out screencap -p
++ over 次の話へ進める
++ local p
+++ adb logcat -d -v raw -s OtojimakuUi
+++ grep -F ' 次の話へ進める'
+++ tail -1
++ p='600 695 次の話へ進める'
++ '[' -n '600 695 次の話へ進める' ']'
++ set -- 600 695 次の話へ進める
++ adb shell input tap 600 695
++ sleep 1.5
++ wait_n 予約の2件目 1 40
++ local i
+++ seq 1 40
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
++ '[' 1 -ge 1 ']'
++ return 0
++ sleep 8
++ front
++ grep -v jp.otojimaku.testplayer
++ adb shell dumpsys activity activities
++ grep -m1 -E 'topResumedActivity|ResumedActivity'
++ tr -d '\r'
+      topResumedActivity=ActivityRecord{d27ad66 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity} t7}
++ fresh
++ adb shell am force-stop jp.otojimaku.app
++ adb shell am force-stop jp.otojimaku.testplayer
++ adb shell cmd media_session volume --stream 3 --set 9
++ adb logcat -c
++ app
++ adb shell am start -W -f 0x10008000 -n jp.otojimaku.app/.MainActivity
++ sleep 3
++ tap 設定
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 設定
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -o 'bounds="[^"]*"'
+++ grep -E 'text="(✓ )?設定"'
+++ tr '\n' ' '
+++ tail -1
+++ grep -o '[0-9]*'
+++ adb shell cat /sdcard/u.xml
++ p='54 903 1134 940 '
++ '[' -n '54 903 1134 940 ' ']'
++ break
++ '[' -n '54 903 1134 940 ' ']'
++ set -- 54 903 1134 940
++ adb shell input tap 594 921
++ sleep 1.5
++ tap 自動で次へ進める
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 自動で次へ進める
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -o 'bounds="[^"]*"'
+++ grep -E 'text="(✓ )?自動で次へ進める"'
+++ tr '\n' ' '
+++ tail -1
+++ grep -o '[0-9]*'
+++ adb shell cat /sdcard/u.xml
++ p='35 493 595 562 '
++ '[' -n '35 493 595 562 ' ']'
++ break
++ '[' -n '35 493 595 562 ' ']'
++ set -- 35 493 595 562
++ adb shell input tap 315 527
++ sleep 1.5
++ card mute
++ fresh
++ adb shell am force-stop jp.otojimaku.app
++ adb shell am force-stop jp.otojimaku.testplayer
++ adb shell cmd media_session volume --stream 3 --set 9
++ adb logcat -c
++ guard
++ adb shell settings put secure enabled_accessibility_services null
++ sleep 1
++ adb shell settings put secure enabled_accessibility_services jp.otojimaku.app/jp.otojimaku.app.PipGuard
++ adb shell settings put secure accessibility_enabled 1
++ sleep 2
++ app
++ adb shell am start -W -f 0x10008000 -n jp.otojimaku.app/.MainActivity
++ sleep 3
++ tap 予約して続けて作る
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 予約して続けて作る
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ grep -o 'bounds="[^"]*"'
+++ tr '>' '\n'
+++ grep -E 'text="(✓ )?予約して続けて作る"'
+++ tail -1
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ p='54 576 1134 613 '
++ '[' -n '54 576 1134 613 ' ']'
++ break
++ '[' -n '54 576 1134 613 ' ']'
++ set -- 54 576 1134 613
++ adb shell input tap 594 594
++ sleep 1.5
++ tap 2件
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 2件
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -E 'text="(✓ )?2件"'
+++ grep -o 'bounds="[^"]*"'
+++ tail -1
+++ tr '\n' ' '
+++ grep -o '[0-9]*'
+++ adb shell cat /sdcard/u.xml
++ p='415 247 785 316 '
++ '[' -n '415 247 785 316 ' ']'
++ break
++ '[' -n '415 247 785 316 ' ']'
++ set -- 415 247 785 316
++ adb shell input tap 600 281
++ sleep 1.5
++ tap この順に作り始める
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at この順に作り始める
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -E 'text="(✓ )?この順に作り始める"'
+++ grep -o 'bounds="[^"]*"'
+++ grep -o '[0-9]*'
+++ tail -1
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ p='54 566 1134 603 '
++ '[' -n '54 566 1134 603 ' ']'
++ break
++ '[' -n '54 566 1134 603 ' ']'
++ set -- 54 566 1134 603
++ adb shell input tap 594 584
++ sleep 1.5
+++ at 許可なしで作り始める
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ grep -E 'text="(✓ )?許可なしで作り始める"'
+++ tr '>' '\n'
+++ grep -o 'bounds="[^"]*"'
+++ tr '\n' ' '
+++ tail -1
+++ grep -o '[0-9]*'
+++ adb shell cat /sdcard/u.xml
+++ true
++ '[' -z '' ']'
++ guard
++ adb shell settings put secure enabled_accessibility_services null
++ sleep 1
++ adb shell settings put secure enabled_accessibility_services jp.otojimaku.app/jp.otojimaku.app.PipGuard
++ adb shell settings put secure accessibility_enabled 1
++ sleep 2
++ sleep 1
++ film --ez talk true --ez full true --ez auto false --ei series 2 --es card mute --ef speed 1.8 --ei at 0 --ez play true
++ adb shell am start -W -n jp.otojimaku.testplayer/.PlayerActivity --ez talk true --ez full true --ez auto false --ei series 2 --es card mute --ef speed 1.8 --ei at 0 --ez play true
++ two mute
++ wait_n 準備完了 1 150
++ local i
+++ seq 1 150
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 1 ']'
++ return 0
++ rec card_mute 28
++ sleep 1.5
++ adb shell screenrecord --time-limit 28 /sdcard/card_mute.mp4
++ wait_n 予約の2件目 1 60
++ local i
+++ seq 1 60
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ grep -c '^予約の2件目'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
++ '[' 1 -ge 1 ']'
++ return 0
++ seen card_mute
++ local n
++ wait
++ for n in "$@"
++ adb pull /sdcard/card_mute.mp4 shots/card_mute.mp4
+/sdcard/card_mute.mp4: 1 file pulled, 0 skipped. 97.0 MB/s (234348 bytes in 0.002s)
+++ tested もう一度観る
+++ adb logcat -d -v raw -s OtojimakuTest
+++ grep -c もう一度観る
+++ true
++ '[' 0 = 0 ']'
+++ tested ボタンで次の話へ
+++ grep -c ボタンで次の話へ
+++ adb logcat -d -v raw -s OtojimakuTest
++ '[' 1 = 1 ']'
++ wait_n 準備完了 2 150
++ local i
+++ seq 1 150
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 2 -ge 2 ']'
++ return 0
++ sleep 2
++ shot 71_mute
++ adb exec-out screencap -p
++ no_crash
++ adb logcat -d
++ grep -E 'FATAL EXCEPTION|開始できませんでした|Fatal signal .*otojimaku|W Otojimaku: 音の' shots/logcat.txt
++ card deaf
++ fresh
++ adb shell am force-stop jp.otojimaku.app
++ adb shell am force-stop jp.otojimaku.testplayer
++ adb shell cmd media_session volume --stream 3 --set 9
++ adb logcat -c
++ guard
++ adb shell settings put secure enabled_accessibility_services null
++ sleep 1
++ adb shell settings put secure enabled_accessibility_services jp.otojimaku.app/jp.otojimaku.app.PipGuard
++ adb shell settings put secure accessibility_enabled 1
++ sleep 2
++ app
++ adb shell am start -W -f 0x10008000 -n jp.otojimaku.app/.MainActivity
++ sleep 3
++ tap 予約して続けて作る
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 予約して続けて作る
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -E 'text="(✓ )?予約して続けて作る"'
+++ tail -1
+++ grep -o 'bounds="[^"]*"'
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ p='54 576 1134 613 '
++ '[' -n '54 576 1134 613 ' ']'
++ break
++ '[' -n '54 576 1134 613 ' ']'
++ set -- 54 576 1134 613
++ adb shell input tap 594 594
++ sleep 1.5
++ tap 2件
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 2件
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -E 'text="(✓ )?2件"'
+++ grep -o 'bounds="[^"]*"'
+++ tail -1
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ p='415 247 785 316 '
++ '[' -n '415 247 785 316 ' ']'
++ break
++ '[' -n '415 247 785 316 ' ']'
++ set -- 415 247 785 316
++ adb shell input tap 600 281
++ sleep 1.5
++ tap この順に作り始める
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at この順に作り始める
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ grep -E 'text="(✓ )?この順に作り始める"'
+++ tr '>' '\n'
+++ grep -o 'bounds="[^"]*"'
+++ tr '\n' ' '
+++ tail -1
+++ grep -o '[0-9]*'
+++ adb shell cat /sdcard/u.xml
++ p='54 566 1134 603 '
++ '[' -n '54 566 1134 603 ' ']'
++ break
++ '[' -n '54 566 1134 603 ' ']'
++ set -- 54 566 1134 603
++ adb shell input tap 594 584
++ sleep 1.5
+++ at 許可なしで作り始める
+++ tr '>' '\n'
+++ grep -o 'bounds="[^"]*"'
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '\n' ' '
+++ grep -E 'text="(✓ )?許可なしで作り始める"'
+++ tail -1
+++ grep -o '[0-9]*'
+++ adb shell cat /sdcard/u.xml
+++ true
++ '[' -z '' ']'
++ guard
++ adb shell settings put secure enabled_accessibility_services null
++ sleep 1
++ adb shell settings put secure enabled_accessibility_services jp.otojimaku.app/jp.otojimaku.app.PipGuard
++ adb shell settings put secure accessibility_enabled 1
++ sleep 2
++ sleep 1
++ film --ez talk true --ez full true --ez auto false --ei series 2 --es card deaf --ef speed 1.8 --ei at 0 --ez play true
++ adb shell am start -W -n jp.otojimaku.testplayer/.PlayerActivity --ez talk true --ez full true --ez auto false --ei series 2 --es card deaf --ef speed 1.8 --ei at 0 --ez play true
++ wait_n 準備完了 1 150
++ local i
+++ seq 1 150
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 1 ']'
++ return 0
++ wait_n '記録 次の話が始まらない' 1 60
++ local i
+++ seq 1 60
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ grep -c '^記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ grep -c '^記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ grep -c '^記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ grep -c '^記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ grep -c '^記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ grep -c '^記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ grep -c '^記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said '記録 次の話が始まらない'
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^記録 次の話が始まらない'
++ '[' 1 -ge 1 ']'
++ return 0
++ sleep 2
++ shot 77_deaf
++ adb exec-out screencap -p
++ noted 2件目を待っています
++ grep -q 2件目を待っています
++ adb shell dumpsys notification --noredact
++ over 丸いボタン
++ local p
+++ adb logcat -d -v raw -s OtojimakuUi
+++ grep -F ' 丸いボタン'
+++ tail -1
++ p='1141 671 丸いボタン'
++ '[' -n '1141 671 丸いボタン' ']'
++ set -- 1141 671 丸いボタン
++ adb shell input tap 1141 671
++ sleep 1.5
++ shot 77_card
++ adb exec-out screencap -p
++ over 閉じる
++ local p
+++ grep -F ' 閉じる'
+++ adb logcat -d -v raw -s OtojimakuUi
+++ tail -1
++ p='600 889 閉じる'
++ '[' -n '600 889 閉じる' ']'
++ set -- 600 889 閉じる
++ adb shell input tap 600 889
++ sleep 1.5
++ film --ei episode 2 --ei at 0 --ez play true
++ adb shell am start -W -n jp.otojimaku.testplayer/.PlayerActivity --ei episode 2 --ei at 0 --ez play true
++ wait_n 予約の2件目 1 20
++ local i
+++ seq 1 20
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^予約の2件目'
+++ true
++ '[' 0 -ge 1 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 予約の2件目
+++ grep -c '^予約の2件目'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 1 ']'
++ return 0
++ wait_n 準備完了 2 150
++ local i
+++ seq 1 150
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ grep -c '^準備完了'
+++ adb logcat -d -v raw -s Otojimaku
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 1 -ge 2 ']'
++ sleep 1
++ for i in $(seq 1 "$3")
+++ said 準備完了
+++ adb logcat -d -v raw -s Otojimaku
+++ grep -c '^準備完了'
++ '[' 2 -ge 2 ']'
++ return 0
++ app
++ adb shell am start -W -f 0x10008000 -n jp.otojimaku.app/.MainActivity
++ sleep 3
++ tap 準備と確認
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 準備と確認
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -E 'text="(✓ )?準備と確認"'
+++ grep -o 'bounds="[^"]*"'
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ tail -1
+++ adb shell cat /sdcard/u.xml
++ p='54 742 1134 779 '
++ '[' -n '54 742 1134 779 ' ']'
++ break
++ '[' -n '54 742 1134 779 ' ']'
++ set -- 54 742 1134 779
++ adb shell input tap 594 760
++ sleep 1.5
++ tap うまく動かない時の記録
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at うまく動かない時の記録
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -E 'text="(✓ )?うまく動かない時の記録"'
+++ grep -o 'bounds="[^"]*"'
+++ grep -o '[0-9]*'
+++ tail -1
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ p='54 595 1134 632 '
++ '[' -n '54 595 1134 632 ' ']'
++ break
++ '[' -n '54 595 1134 632 ' ']'
++ set -- 54 595 1134 632
++ adb shell input tap 594 613
++ sleep 1.5
++ shot 78_trail
++ adb exec-out screencap -p
++ no_crash
++ adb logcat -d
++ grep -E 'FATAL EXCEPTION|開始できませんでした|Fatal signal .*otojimaku|W Otojimaku: 音の' shots/logcat.txt
++ python3 tools/check_veil.py shots/card_compose.mp4 shots/card_image.mp4 shots/card_lie.mp4 shots/card_mute.mp4 shots/card_touch.mp4
++ tee shots/veil.txt
+OK  shots/card_compose.mp4 70コマ中、映像が見えたのは0コマ（最大で画面の0.00%）
+OK  shots/card_image.mp4 73コマ中、映像が見えたのは0コマ（最大で画面の0.00%）
+OK  shots/card_lie.mp4 73コマ中、映像が見えたのは0コマ（最大で画面の0.00%）
+OK  shots/card_mute.mp4 67コマ中、映像が見えたのは0コマ（最大で画面の0.00%）
+OK  shots/card_touch.mp4 74コマ中、映像が見えたのは0コマ（最大で画面の0.00%）
++ '[' -z '' ']'
++ adb logcat -d
++ grep -A12 'FATAL EXCEPTION' shots/end.txt
++ true

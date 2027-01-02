@@ -1,0 +1,3 @@
+./shared_prefs/settings.xml
+./shared_prefs/trail.xml
+./no_backup/captions/1798871028040.oto

@@ -1,0 +1,1658 @@
++ adb wait-for-device
++ for i in 1 2 3 4 5
++ adb root
+adb: unable to connect for root: closed
++ sleep 5
++ adb wait-for-device
++ for i in 1 2 3 4 5
++ adb root
+adbd is already running as root
++ break
++ sleep 3
++ adb wait-for-device
++ adb shell 'setprop persist.sys.locale ja-JP; stop; sleep 2; start'
++ sleep 5
++ adb wait-for-device
+++ seq 1 60
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ tr -d '\r'
+++ adb shell getprop init.svc.bootanim
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ tr -d '\r'
+++ adb shell getprop init.svc.bootanim
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ tr -d '\r'
+++ adb shell getprop init.svc.bootanim
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ tr -d '\r'
+++ adb shell getprop init.svc.bootanim
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ tr -d '\r'
+++ adb shell getprop init.svc.bootanim
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ tr -d '\r'
+++ adb shell getprop init.svc.bootanim
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ tr -d '\r'
+++ adb shell getprop init.svc.bootanim
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ tr -d '\r'
+++ adb shell getprop init.svc.bootanim
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ tr -d '\r'
+++ adb shell getprop init.svc.bootanim
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ tr -d '\r'
+++ adb shell getprop init.svc.bootanim
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ tr -d '\r'
+++ adb shell getprop init.svc.bootanim
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ adb shell getprop init.svc.bootanim
+++ tr -d '\r'
++ '[' '' = stopped ']'
++ sleep 2
++ for i in $(seq 1 60)
+++ tr -d '\r'
+++ adb shell getprop init.svc.bootanim
++ '[' '' = stopped ']'
++ sleep 2
++ sleep 15
++ adb install -r dist/otojimaku-android.apk
+Performing Streamed Install
+Success
++ adb shell appops set jp.otojimaku.app ACCESS_RESTRICTED_SETTINGS deny
++ adb shell pm grant jp.otojimaku.app android.permission.RECORD_AUDIO
++ adb shell pm grant jp.otojimaku.app android.permission.POST_NOTIFICATIONS
++ adb shell locksettings set-pin 1111
+Pin set to '1111'
++ adb logcat -c
++ home
++ adb shell am start -W -f 0x10008000 -n jp.otojimaku.app/.MainActivity
+Starting: Intent { flg=0x10008000 cmp=jp.otojimaku.app/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: jp.otojimaku.app/.MainActivity
+TotalTime: 1373
+WaitTime: 1404
+Complete
++ sleep 3
++ shot 01_home
++ adb exec-out screencap -p
++ tap 準備と確認
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 準備と確認
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tail -1
+++ grep -o '[0-9]*'
+++ tr '>' '\n'
+++ tr '\n' ' '
+++ grep -E '(text|content-desc)="(✓ )?準備と確認"'
+++ grep -o 'bounds="[^"]*"'
+++ adb shell cat /sdcard/u.xml
++ p='95 319 964 384 '
++ '[' -n '95 319 964 384 ' ']'
++ break
++ '[' -n '95 319 964 384 ' ']'
++ set -- 95 319 964 384
++ adb shell input tap 529 351
++ sleep 2
++ shot 01_check
++ adb exec-out screencap -p
++ tap 1　字幕を動画に重ねる
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 1　字幕を動画に重ねる
+++ tr '>' '\n'
+++ grep -E '(text|content-desc)="(✓ )?1　字幕を動画に重ねる"'
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ grep -o 'bounds="[^"]*"'
+++ tail -1
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ p='95 352 888 417 '
++ '[' -n '95 352 888 417 ' ']'
++ break
++ '[' -n '95 352 888 417 ' ']'
++ set -- 95 352 888 417
++ adb shell input tap 491 384
++ sleep 2
++ shot 02_ask
++ adb exec-out screencap -p
++ tap 設定を開く
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 設定を開く
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -o 'bounds="[^"]*"'
+++ grep -E '(text|content-desc)="(✓ )?設定を開く"'
+++ tail -1
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ p='731 1567 978 1709 '
++ '[' -n '731 1567 978 1709 ' ']'
++ break
++ '[' -n '731 1567 978 1709 ' ']'
++ set -- 731 1567 978 1709
++ adb shell input tap 854 1638
++ sleep 2
++ shot 03_list
++ adb exec-out screencap -p
++ back
++ adb shell input keyevent BACK
++ sleep 2
++ see まだオンになっていません
++ local i
++ for i in 1 2 3 4 5 6 7 8
+++ at まだオンになっていません
+++ tr '>' '\n'
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '\n' ' '
+++ grep -E '(text|content-desc)="(✓ )?まだオンになっていません"'
+++ grep -o 'bounds="[^"]*"'
+++ tail -1
+++ grep -o '[0-9]*'
+++ adb shell cat /sdcard/u.xml
++ '[' -n '133 1070 947 1139 ' ']'
++ return 0
++ shot 04_not_yet
++ adb exec-out screencap -p
++ tap 出ていない
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 出ていない
+++ tr '>' '\n'
+++ grep -E '(text|content-desc)="(✓ )?出ていない"'
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tail -1
+++ grep -o 'bounds="[^"]*"'
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ p='563 1297 810 1439 '
++ '[' -n '563 1297 810 1439 ' ']'
++ break
++ '[' -n '563 1297 810 1439 ' ']'
++ set -- 563 1297 810 1439
++ adb shell input tap 686 1368
++ sleep 2
++ tap 設定を開く
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 設定を開く
+++ grep -E '(text|content-desc)="(✓ )?設定を開く"'
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -o 'bounds="[^"]*"'
+++ tail -1
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ p='731 1567 978 1709 '
++ '[' -n '731 1567 978 1709 ' ']'
++ break
++ '[' -n '731 1567 978 1709 ' ']'
++ set -- 731 1567 978 1709
++ adb shell input tap 854 1638
++ sleep 2
++ tap おとじまく
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at おとじまく
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -E '(text|content-desc)="(✓ )?おとじまく"'
+++ grep -o 'bounds="[^"]*"'
+++ tail -1
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ p='189 761 455 836 '
++ '[' -n '189 761 455 836 ' ']'
++ break
++ '[' -n '189 761 455 836 ' ']'
++ set -- 189 761 455 836
++ adb shell input tap 322 798
++ sleep 2
++ shot 05_switch
++ adb exec-out screencap -p
++ tap 他のアプリの上に重ねて表示できるようにする
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 他のアプリの上に重ねて表示できるようにする
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -E '(text|content-desc)="(✓ )?他のアプリの上に重ねて表示できるようにする"'
+++ tr '\n' ' '
+++ tail -1
+++ grep -o 'bounds="[^"]*"'
+++ grep -o '[0-9]*'
+++ adb shell cat /sdcard/u.xml
++ p='63 1152 859 1290 '
++ '[' -n '63 1152 859 1290 ' ']'
++ break
++ '[' -n '63 1152 859 1290 ' ']'
++ set -- 63 1152 859 1290
++ adb shell input tap 461 1221
++ sleep 2
++ see アプリはアクセスを拒否されました
++ local i
++ for i in 1 2 3 4 5 6 7 8
+++ at アプリはアクセスを拒否されました
+++ grep -o 'bounds="[^"]*"'
+++ grep -o '[0-9]*'
+++ tail -1
+++ ui
+++ tr '\n' ' '
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -E '(text|content-desc)="(✓ )?アプリはアクセスを拒否されました"'
+++ adb shell cat /sdcard/u.xml
++ '[' -n '133 898 947 1080 ' ']'
++ return 0
++ shot 06_refused
++ adb exec-out screencap -p
++ tap 閉じる
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 閉じる
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -E '(text|content-desc)="(✓ )?閉じる"'
+++ grep -o 'bounds="[^"]*"'
+++ tr '\n' ' '
+++ tail -1
+++ grep -o '[0-9]*'
+++ adb shell cat /sdcard/u.xml
++ p='805 1573 978 1715 '
++ '[' -n '805 1573 978 1715 ' ']'
++ break
++ '[' -n '805 1573 978 1715 ' ']'
++ set -- 805 1573 978 1715
++ adb shell input tap 891 1644
++ sleep 2
++ back
++ adb shell input keyevent BACK
++ sleep 2
++ back
++ adb shell input keyevent BACK
++ sleep 2
++ tap 出た
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 出た
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ grep -E '(text|content-desc)="(✓ )?出た"'
+++ grep -o 'bounds="[^"]*"'
+++ tail -1
+++ adb shell cat /sdcard/u.xml
++ p='810 1297 978 1439 '
++ '[' -n '810 1297 978 1439 ' ']'
++ break
++ '[' -n '810 1297 978 1439 ' ']'
++ set -- 810 1297 978 1439
++ adb shell input tap 894 1368
++ sleep 2
++ see 「制限付き設定」を解除します
++ local i
++ for i in 1 2 3 4 5 6 7 8
+++ at 「制限付き設定」を解除します
+++ tr '>' '\n'
+++ grep -E '(text|content-desc)="(✓ )?「制限付き設定」を解除します"'
+++ tail -1
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ grep -o 'bounds="[^"]*"'
+++ tr '\n' ' '
+++ grep -o '[0-9]*'
+++ adb shell cat /sdcard/u.xml
++ '[' -n '133 840 947 909 ' ']'
++ return 0
++ shot 07_unlock
++ adb exec-out screencap -p
++ tap アプリ情報を開く
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at アプリ情報を開く
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -E '(text|content-desc)="(✓ )?アプリ情報を開く"'
+++ grep -o 'bounds="[^"]*"'
+++ tail -1
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ p='620 1527 978 1669 '
++ '[' -n '620 1527 978 1669 ' ']'
++ break
++ '[' -n '620 1527 978 1669 ' ']'
++ set -- 620 1527 978 1669
++ adb shell input tap 799 1598
++ sleep 2
++ shot 08_info
++ adb exec-out screencap -p
++ tap その他のオプション
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at その他のオプション
+++ tr '>' '\n'
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tail -1
+++ grep -o '[0-9]*'
+++ grep -E '(text|content-desc)="(✓ )?その他のオプション"'
+++ grep -o 'bounds="[^"]*"'
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ p='975 178 1038 241 '
++ '[' -n '975 178 1038 241 ' ']'
++ break
++ '[' -n '975 178 1038 241 ' ']'
++ set -- 975 178 1038 241
++ adb shell input tap 1006 209
++ sleep 2
++ shot 09_menu
++ adb exec-out screencap -p
++ tap 制限付き設定を許可
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 制限付き設定を許可
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ tail -1
+++ grep -E '(text|content-desc)="(✓ )?制限付き設定を許可"'
+++ grep -o '[0-9]*'
+++ grep -o 'bounds="[^"]*"'
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ p='654 325 1037 388 '
++ '[' -n '654 325 1037 388 ' ']'
++ break
++ '[' -n '654 325 1037 388 ' ']'
++ set -- 654 325 1037 388
++ adb shell input tap 845 356
++ sleep 2
++ shot 10_confirm
++ adb exec-out screencap -p
+++ at アプリ情報
+++ grep -o 'bounds="[^"]*"'
+++ tail -1
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ grep -E '(text|content-desc)="(✓ )?アプリ情報"'
+++ adb shell cat /sdcard/u.xml
+++ true
++ '[' -z '' ']'
++ adb shell input text 1111
++ adb shell input keyevent ENTER
++ sleep 3
++ shot 11_unlocked
++ adb exec-out screencap -p
++ adb shell appops get jp.otojimaku.app
++ grep RESTRICTED
++ tee shots/unlocked.txt
+ACCESS_RESTRICTED_SETTINGS: allow; rejectTime=+3s202ms ago
++ grep -q allow shots/unlocked.txt
++ back
++ adb shell input keyevent BACK
++ sleep 2
++ see もう一度「おとじまく」をオンにします
++ local i
++ for i in 1 2 3 4 5 6 7 8
+++ at もう一度「おとじまく」をオンにします
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -E '(text|content-desc)="(✓ )?もう一度「おとじまく」をオンにします"'
+++ grep -o 'bounds="[^"]*"'
+++ tail -1
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ '[' -n '133 799 947 937 ' ']'
++ return 0
++ shot 12_again
++ adb exec-out screencap -p
++ tap 設定を開く
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 設定を開く
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ grep -E '(text|content-desc)="(✓ )?設定を開く"'
+++ tr '>' '\n'
+++ grep -o 'bounds="[^"]*"'
+++ tail -1
+++ tr '\n' ' '
+++ grep -o '[0-9]*'
+++ adb shell cat /sdcard/u.xml
++ p='731 1567 978 1709 '
++ '[' -n '731 1567 978 1709 ' ']'
++ break
++ '[' -n '731 1567 978 1709 ' ']'
++ set -- 731 1567 978 1709
++ adb shell input tap 854 1638
++ sleep 2
++ tap おとじまく
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at おとじまく
+++ grep -E '(text|content-desc)="(✓ )?おとじまく"'
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ tail -1
+++ grep -o 'bounds="[^"]*"'
+++ adb shell cat /sdcard/u.xml
++ p='189 761 455 836 '
++ '[' -n '189 761 455 836 ' ']'
++ break
++ '[' -n '189 761 455 836 ' ']'
++ set -- 189 761 455 836
++ adb shell input tap 322 798
++ sleep 2
++ tap 他のアプリの上に重ねて表示できるようにする
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 他のアプリの上に重ねて表示できるようにする
+++ ui
+++ tr '>' '\n'
+++ adb shell uiautomator dump /sdcard/u.xml
+++ grep -E '(text|content-desc)="(✓ )?他のアプリの上に重ねて表示できるようにする"'
+++ grep -o 'bounds="[^"]*"'
+++ tr '\n' ' '
+++ tail -1
+++ grep -o '[0-9]*'
+++ adb shell cat /sdcard/u.xml
++ p='63 1152 859 1290 '
++ '[' -n '63 1152 859 1290 ' ']'
++ break
++ '[' -n '63 1152 859 1290 ' ']'
++ set -- 63 1152 859 1290
++ adb shell input tap 461 1221
++ sleep 2
++ shot 13_on
++ adb exec-out screencap -p
++ back
++ adb shell input keyevent BACK
++ sleep 2
++ back
++ adb shell input keyevent BACK
++ sleep 2
++ sleep 2
++ shot 14_demo
++ adb exec-out screencap -p
++ adb shell dumpsys activity services jp.otojimaku.app
++ grep -q isForeground=true
++ sleep 22
++ home
++ adb shell am start -W -f 0x10008000 -n jp.otojimaku.app/.MainActivity
+Starting: Intent { flg=0x10008000 cmp=jp.otojimaku.app/.MainActivity }
+Status: ok
+LaunchState: WARM
+Activity: jp.otojimaku.app/.MainActivity
+TotalTime: 179
+WaitTime: 185
+Complete
++ sleep 3
++ tap 先に字幕化して見る
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 先に字幕化して見る
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ tail -1
+++ grep -E '(text|content-desc)="(✓ )?先に字幕化して見る"'
+++ grep -o 'bounds="[^"]*"'
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ p='95 509 964 574 '
++ '[' -n '95 509 964 574 ' ']'
++ break
++ '[' -n '95 509 964 574 ' ']'
++ set -- 95 509 964 574
++ adb shell input tap 529 541
++ sleep 2
++ shot 15_listener_ask
++ adb exec-out screencap -p
++ tap 設定を開く
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 設定を開く
+++ tr '>' '\n'
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '\n' ' '
+++ grep -o '[0-9]*'
+++ grep -E '(text|content-desc)="(✓ )?設定を開く"'
+++ grep -o 'bounds="[^"]*"'
+++ tail -1
+++ adb shell cat /sdcard/u.xml
++ p='731 1769 978 1911 '
++ '[' -n '731 1769 978 1911 ' ']'
++ break
++ '[' -n '731 1769 978 1911 ' ']'
++ set -- 731 1769 978 1911
++ adb shell input tap 854 1840
++ sleep 2
++ shot 16_listener
++ adb exec-out screencap -p
++ tap 通知へのアクセスを許可
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 通知へのアクセスを許可
+++ tr '>' '\n'
+++ grep -E '(text|content-desc)="(✓ )?通知へのアクセスを許可"'
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ grep -o 'bounds="[^"]*"'
+++ tail -1
+++ tr '\n' ' '
+++ grep -o '[0-9]*'
+++ adb shell cat /sdcard/u.xml
++ p='63 1148 644 1226 '
++ '[' -n '63 1148 644 1226 ' ']'
++ break
++ '[' -n '63 1148 644 1226 ' ']'
++ set -- 63 1148 644 1226
++ adb shell input tap 353 1187
++ sleep 2
++ shot 17_listener_confirm
++ adb exec-out screencap -p
++ tap 許可
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 許可
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -o '[0-9]*'
+++ grep -E '(text|content-desc)="(✓ )?許可"'
+++ tr '\n' ' '
+++ grep -o 'bounds="[^"]*"'
+++ tail -1
+++ adb shell cat /sdcard/u.xml
++ p='70 1809 1010 1956 '
++ '[' -n '70 1809 1010 1956 ' ']'
++ break
++ '[' -n '70 1809 1010 1956 ' ']'
++ set -- 70 1809 1010 1956
++ adb shell input tap 540 1882
++ sleep 2
++ shot 18_listener_on
++ adb exec-out screencap -p
++ back
++ adb shell input keyevent BACK
++ sleep 2
++ sleep 2
++ shot 19_projection
++ adb exec-out screencap -p
++ back
++ adb shell input keyevent BACK
++ sleep 2
++ home
++ adb shell am start -W -f 0x10008000 -n jp.otojimaku.app/.MainActivity
+Starting: Intent { flg=0x10008000 cmp=jp.otojimaku.app/.MainActivity }
+Status: ok
+LaunchState: WARM
+Activity: jp.otojimaku.app/.MainActivity
+TotalTime: 288
+WaitTime: 298
+Complete
++ sleep 3
++ tap 準備と確認
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 準備と確認
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ tr '\n' ' '
+++ grep -E '(text|content-desc)="(✓ )?準備と確認"'
+++ grep -o '[0-9]*'
+++ grep -o 'bounds="[^"]*"'
+++ tail -1
+++ adb shell cat /sdcard/u.xml
++ p='95 319 964 384 '
++ '[' -n '95 319 964 384 ' ']'
++ break
++ '[' -n '95 319 964 384 ' ']'
++ set -- 95 319 964 384
++ adb shell input tap 529 351
++ sleep 2
++ tap 3　次の話へ自動で進める（予約を使う時だけ）
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 3　次の話へ自動で進める（予約を使う時だけ）
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -E '(text|content-desc)="(✓ )?3　次の話へ自動で進める（予約を使う時だけ）"'
+++ grep -o 'bounds="[^"]*"'
+++ tail -1
+++ tr '\n' ' '
+++ grep -o '[0-9]*'
+++ adb shell cat /sdcard/u.xml
++ p='95 790 888 928 '
++ '[' -n '95 790 888 928 ' ']'
++ break
++ '[' -n '95 790 888 928 ' ']'
++ set -- 95 790 888 928
++ adb shell input tap 491 859
++ sleep 2
++ shot 19_guard_ask
++ adb exec-out screencap -p
++ tap 設定を開く
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 設定を開く
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tail -1
+++ grep -o '[0-9]*'
+++ tr '>' '\n'
+++ tr '\n' ' '
+++ grep -E '(text|content-desc)="(✓ )?設定を開く"'
+++ grep -o 'bounds="[^"]*"'
+++ adb shell cat /sdcard/u.xml
++ p='731 1917 978 2059 '
++ '[' -n '731 1917 978 2059 ' ']'
++ break
++ '[' -n '731 1917 978 2059 ' ']'
++ set -- 731 1917 978 2059
++ adb shell input tap 854 1988
++ sleep 2
++ shot 19_guard_list
++ adb exec-out screencap -p
++ tap おとじまく
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at おとじまく
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ tail -1
+++ grep -E '(text|content-desc)="(✓ )?おとじまく"'
+++ grep -o '[0-9]*'
+++ grep -o 'bounds="[^"]*"'
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ p='189 786 454 864 '
++ '[' -n '189 786 454 864 ' ']'
++ break
++ '[' -n '189 786 454 864 ' ']'
++ set -- 189 786 454 864
++ adb shell input tap 321 825
++ sleep 2
++ shot 19_guard_page
++ adb exec-out screencap -p
++ tap '.*おとじまく.*(使用|を使う).*'
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at '.*おとじまく.*(使用|を使う).*'
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -E '(text|content-desc)="(✓ )?.*おとじまく.*(使用|を使う).*"'
+++ grep -o 'bounds="[^"]*"'
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ tail -1
+++ adb shell cat /sdcard/u.xml
++ p='116 711 785 789 '
++ '[' -n '116 711 785 789 ' ']'
++ break
++ '[' -n '116 711 785 789 ' ']'
++ set -- 116 711 785 789
++ adb shell input tap 450 750
++ sleep 2
++ shot 19_guard_confirm
++ adb exec-out screencap -p
++ tap 許可
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 許可
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ tr '\n' ' '
+++ grep -E '(text|content-desc)="(✓ )?許可"'
+++ grep -o 'bounds="[^"]*"'
+++ tail -1
+++ grep -o '[0-9]*'
+++ adb shell cat /sdcard/u.xml
++ p='70 1621 1010 1768 '
++ '[' -n '70 1621 1010 1768 ' ']'
++ break
++ '[' -n '70 1621 1010 1768 ' ']'
++ set -- 70 1621 1010 1768
++ adb shell input tap 540 1694
++ sleep 2
++ shot 19_guard_on
++ adb exec-out screencap -p
++ adb shell settings get secure enabled_accessibility_services
++ tee shots/guard.txt
+jp.otojimaku.app/jp.otojimaku.app.PipGuard
++ grep -q PipGuard shots/guard.txt
++ back
++ adb shell input keyevent BACK
++ sleep 2
++ back
++ adb shell input keyevent BACK
++ sleep 2
++ sleep 1
++ shot 19_guard_done
++ adb exec-out screencap -p
++ see 次の話へ進められるようになりました
++ local i
++ for i in 1 2 3 4 5 6 7 8
+++ at 次の話へ進められるようになりました
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -E '(text|content-desc)="(✓ )?次の話へ進められるようになりました"'
+++ grep -o 'bounds="[^"]*"'
+++ tr '\n' ' '
+++ tail -1
+++ grep -o '[0-9]*'
+++ adb shell cat /sdcard/u.xml
++ '[' -n '133 1070 947 1139 ' ']'
++ return 0
++ tap 閉じる
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 閉じる
+++ grep -E '(text|content-desc)="(✓ )?閉じる"'
+++ grep -o 'bounds="[^"]*"'
+++ tail -1
+++ ui
+++ tr '>' '\n'
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '\n' ' '
+++ grep -o '[0-9]*'
+++ adb shell cat /sdcard/u.xml
++ p='805 1297 978 1439 '
++ '[' -n '805 1297 978 1439 ' ']'
++ break
++ '[' -n '805 1297 978 1439 ' ']'
++ set -- 805 1297 978 1439
++ adb shell input tap 891 1368
++ sleep 2
++ see 済み
++ local i
++ for i in 1 2 3 4 5 6 7 8
+++ at 済み
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ tail -1
+++ grep -E '(text|content-desc)="(✓ )?済み"'
+++ tr '\n' ' '
+++ grep -o 'bounds="[^"]*"'
+++ grep -o '[0-9]*'
+++ adb shell cat /sdcard/u.xml
++ '[' -n '888 886 990 942 ' ']'
++ return 0
++ home
++ adb shell am start -W -f 0x10008000 -n jp.otojimaku.app/.MainActivity
+Starting: Intent { flg=0x10008000 cmp=jp.otojimaku.app/.MainActivity }
+Status: ok
+LaunchState: WARM
+Activity: jp.otojimaku.app/.MainActivity
+TotalTime: 145
+WaitTime: 528
+Complete
++ sleep 3
++ tap ほかの見方
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at ほかの見方
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -o '[0-9]*'
+++ grep -E '(text|content-desc)="(✓ )?ほかの見方"'
+++ grep -o 'bounds="[^"]*"'
+++ tr '\n' ' '
+++ tail -1
+++ adb shell cat /sdcard/u.xml
++ p='95 1137 964 1202 '
++ '[' -n '95 1137 964 1202 ' ']'
++ break
++ '[' -n '95 1137 964 1202 ' ']'
++ set -- 95 1137 964 1202
++ adb shell input tap 529 1169
++ sleep 2
++ shot 20_other
++ adb exec-out screencap -p
++ back
++ adb shell input keyevent BACK
++ sleep 2
++ tap 設定
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 設定
+++ tr '>' '\n'
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ grep -o 'bounds="[^"]*"'
+++ grep -E '(text|content-desc)="(✓ )?設定"'
+++ tail -1
+++ tr '\n' ' '
+++ grep -o '[0-9]*'
+++ adb shell cat /sdcard/u.xml
++ p='95 1517 964 1582 '
++ '[' -n '95 1517 964 1582 ' ']'
++ break
++ '[' -n '95 1517 964 1582 ' ']'
++ set -- 95 1517 964 1582
++ adb shell input tap 529 1549
++ sleep 2
++ shot 20_tune
++ adb exec-out screencap -p
++ tap '＋ 遅く'
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at '＋ 遅く'
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ tail -1
+++ grep -E '(text|content-desc)="(✓ )?＋ 遅く"'
+++ grep -o 'bounds="[^"]*"'
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ p='733 428 1019 549 '
++ '[' -n '733 428 1019 549 ' ']'
++ break
++ '[' -n '733 428 1019 549 ' ']'
++ set -- 733 428 1019 549
++ adb shell input tap 876 488
++ sleep 2
++ tap '＋ 遅く'
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at '＋ 遅く'
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -E '(text|content-desc)="(✓ )?＋ 遅く"'
+++ grep -o 'bounds="[^"]*"'
+++ tr '\n' ' '
+++ tail -1
+++ grep -o '[0-9]*'
+++ adb shell cat /sdcard/u.xml
++ p='733 428 1019 549 '
++ '[' -n '733 428 1019 549 ' ']'
++ break
++ '[' -n '733 428 1019 549 ' ']'
++ set -- 733 428 1019 549
++ adb shell input tap 876 488
++ sleep 2
++ see '0.2秒 遅く'
++ local i
++ for i in 1 2 3 4 5 6 7 8
+++ at '0.2秒 遅く'
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -o '[0-9]*'
+++ grep -E '(text|content-desc)="(✓ )?0.2秒 遅く"'
+++ grep -o 'bounds="[^"]*"'
+++ tr '\n' ' '
+++ tail -1
+++ adb shell cat /sdcard/u.xml
++ '[' -n '354 457 725 519 ' ']'
++ return 0
++ shot 21_shift
++ adb exec-out screencap -p
++ tap '− 早く'
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at '− 早く'
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -E '(text|content-desc)="(✓ )?− 早く"'
+++ tail -1
+++ grep -o 'bounds="[^"]*"'
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ p='61 428 346 549 '
++ '[' -n '61 428 346 549 ' ']'
++ break
++ '[' -n '61 428 346 549 ' ']'
++ set -- 61 428 346 549
++ adb shell input tap 203 488
++ sleep 2
++ tap '− 早く'
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at '− 早く'
+++ tr '>' '\n'
+++ grep -E '(text|content-desc)="(✓ )?− 早く"'
+++ grep -o '[0-9]*'
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ grep -o 'bounds="[^"]*"'
+++ tr '\n' ' '
+++ tail -1
+++ adb shell cat /sdcard/u.xml
++ p='61 428 346 549 '
++ '[' -n '61 428 346 549 ' ']'
++ break
++ '[' -n '61 428 346 549 ' ']'
++ set -- 61 428 346 549
++ adb shell input tap 203 488
++ sleep 2
++ see 自動のまま
++ local i
++ for i in 1 2 3 4 5 6 7 8
+++ at 自動のまま
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -E '(text|content-desc)="(✓ )?自動のまま"'
+++ grep -o 'bounds="[^"]*"'
+++ tail -1
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ '[' -n '354 457 725 519 ' ']'
++ return 0
++ back
++ adb shell input keyevent BACK
++ sleep 2
++ tap 字幕の見た目
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 字幕の見た目
+++ tr '>' '\n'
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ grep -E '(text|content-desc)="(✓ )?字幕の見た目"'
+++ grep -o 'bounds="[^"]*"'
+++ grep -o '[0-9]*'
+++ tail -1
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ p='95 1327 780 1392 '
++ '[' -n '95 1327 780 1392 ' ']'
++ break
++ '[' -n '95 1327 780 1392 ' ']'
++ set -- 95 1327 780 1392
++ adb shell input tap 437 1359
++ sleep 2
++ shot 21_look
++ adb exec-out screencap -p
++ tap 白
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 白
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -E '(text|content-desc)="(✓ )?白"'
+++ grep -o 'bounds="[^"]*"'
+++ tail -1
+++ tr '\n' ' '
+++ grep -o '[0-9]*'
+++ adb shell cat /sdcard/u.xml
++ p='710 1342 1019 1463 '
++ '[' -n '710 1342 1019 1463 ' ']'
++ break
++ '[' -n '710 1342 1019 1463 ' ']'
++ set -- 710 1342 1019 1463
++ adb shell input tap 864 1402
++ sleep 2
++ shot 22_white
++ adb exec-out screencap -p
++ tap 紺
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 紺
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -o '[0-9]*'
+++ grep -E '(text|content-desc)="(✓ )?紺"'
+++ grep -o 'bounds="[^"]*"'
+++ tr '\n' ' '
+++ tail -1
+++ adb shell cat /sdcard/u.xml
++ p='710 1205 1019 1326 '
++ '[' -n '710 1205 1019 1326 ' ']'
++ break
++ '[' -n '710 1205 1019 1326 ' ']'
++ set -- 710 1205 1019 1326
++ adb shell input tap 864 1265
++ sleep 2
++ tap '− 濃く'
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at '− 濃く'
+++ tr '>' '\n'
+++ grep -E '(text|content-desc)="(✓ )?− 濃く"'
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ grep -o 'bounds="[^"]*"'
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ tail -1
+++ adb shell cat /sdcard/u.xml
++ p='61 1594 346 1715 '
++ '[' -n '61 1594 346 1715 ' ']'
++ break
++ '[' -n '61 1594 346 1715 ' ']'
++ set -- 61 1594 346 1715
++ adb shell input tap 203 1654
++ sleep 2
++ tap '− 濃く'
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at '− 濃く'
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ tr '\n' ' '
+++ grep -E '(text|content-desc)="(✓ )?− 濃く"'
+++ grep -o '[0-9]*'
+++ grep -o 'bounds="[^"]*"'
+++ tail -1
+++ adb shell cat /sdcard/u.xml
++ p='61 1594 346 1715 '
++ '[' -n '61 1594 346 1715 ' ']'
++ break
++ '[' -n '61 1594 346 1715 ' ']'
++ set -- 61 1594 346 1715
++ adb shell input tap 203 1654
++ sleep 2
++ tap '− 濃く'
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at '− 濃く'
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -E '(text|content-desc)="(✓ )?− 濃く"'
+++ grep -o 'bounds="[^"]*"'
+++ grep -o '[0-9]*'
+++ tail -1
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ p='61 1594 346 1715 '
++ '[' -n '61 1594 346 1715 ' ']'
++ break
++ '[' -n '61 1594 346 1715 ' ']'
++ set -- 61 1594 346 1715
++ adb shell input tap 203 1654
++ sleep 2
++ tap '− 濃く'
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at '− 濃く'
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -o '[0-9]*'
+++ grep -E '(text|content-desc)="(✓ )?− 濃く"'
+++ tr '\n' ' '
+++ grep -o 'bounds="[^"]*"'
+++ tail -1
+++ adb shell cat /sdcard/u.xml
++ p='61 1594 346 1715 '
++ '[' -n '61 1594 346 1715 ' ']'
++ break
++ '[' -n '61 1594 346 1715 ' ']'
++ set -- 61 1594 346 1715
++ adb shell input tap 203 1654
++ sleep 2
++ see 20%
++ local i
++ for i in 1 2 3 4 5 6 7 8
+++ at 20%
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ tr '\n' ' '
+++ grep -E '(text|content-desc)="(✓ )?20%"'
+++ grep -o 'bounds="[^"]*"'
+++ grep -o '[0-9]*'
+++ tail -1
+++ adb shell cat /sdcard/u.xml
++ '[' -n '354 1626 725 1683 ' ']'
++ return 0
++ tap 大
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 大
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ tr '\n' ' '
+++ grep -E '(text|content-desc)="(✓ )?大"'
+++ tail -1
+++ grep -o 'bounds="[^"]*"'
+++ grep -o '[0-9]*'
+++ adb shell cat /sdcard/u.xml
++ p='547 953 775 1074 '
++ '[' -n '547 953 775 1074 ' ']'
++ break
++ '[' -n '547 953 775 1074 ' ']'
++ set -- 547 953 775 1074
++ adb shell input tap 661 1013
++ sleep 2
++ tap 右上
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 右上
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -E '(text|content-desc)="(✓ )?右上"'
+++ grep -o 'bounds="[^"]*"'
+++ tail -1
+++ tr '\n' ' '
+++ grep -o '[0-9]*'
+++ adb shell cat /sdcard/u.xml
++ p='385 1846 694 1967 '
++ '[' -n '385 1846 694 1967 ' ']'
++ break
++ '[' -n '385 1846 694 1967 ' ']'
++ set -- 385 1846 694 1967
++ adb shell input tap 539 1906
++ sleep 2
++ shot 23_navy
++ adb exec-out screencap -p
++ tap 黒
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 黒
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -o 'bounds="[^"]*"'
+++ grep -E '(text|content-desc)="(✓ )?黒"'
+++ tail -1
+++ tr '\n' ' '
+++ grep -o '[0-9]*'
+++ adb shell cat /sdcard/u.xml
++ p='61 1205 369 1326 '
++ '[' -n '61 1205 369 1326 ' ']'
++ break
++ '[' -n '61 1205 369 1326 ' ']'
++ set -- 61 1205 369 1326
++ adb shell input tap 215 1265
++ sleep 2
++ for i in 1 2 3
++ tap '＋ 薄く'
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at '＋ 薄く'
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ grep -E '(text|content-desc)="(✓ )?＋ 薄く"'
+++ grep -o '[0-9]*'
+++ tr '>' '\n'
+++ tr '\n' ' '
+++ grep -o 'bounds="[^"]*"'
+++ tail -1
+++ adb shell cat /sdcard/u.xml
++ p='733 1594 1019 1715 '
++ '[' -n '733 1594 1019 1715 ' ']'
++ break
++ '[' -n '733 1594 1019 1715 ' ']'
++ set -- 733 1594 1019 1715
++ adb shell input tap 876 1654
++ sleep 2
++ for i in 1 2 3
++ tap '＋ 薄く'
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at '＋ 薄く'
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ tail -1
+++ grep -E '(text|content-desc)="(✓ )?＋ 薄く"'
+++ grep -o 'bounds="[^"]*"'
+++ tr '\n' ' '
+++ grep -o '[0-9]*'
+++ adb shell cat /sdcard/u.xml
++ p='733 1594 1019 1715 '
++ '[' -n '733 1594 1019 1715 ' ']'
++ break
++ '[' -n '733 1594 1019 1715 ' ']'
++ set -- 733 1594 1019 1715
++ adb shell input tap 876 1654
++ sleep 2
++ for i in 1 2 3
++ tap '＋ 薄く'
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at '＋ 薄く'
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ grep -E '(text|content-desc)="(✓ )?＋ 薄く"'
+++ tail -1
+++ grep -o 'bounds="[^"]*"'
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ p='733 1594 1019 1715 '
++ '[' -n '733 1594 1019 1715 ' ']'
++ break
++ '[' -n '733 1594 1019 1715 ' ']'
++ set -- 733 1594 1019 1715
++ adb shell input tap 876 1654
++ sleep 2
++ see 50%
++ local i
++ for i in 1 2 3 4 5 6 7 8
+++ at 50%
+++ tr '>' '\n'
+++ grep -E '(text|content-desc)="(✓ )?50%"'
+++ grep -o '[0-9]*'
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ grep -o 'bounds="[^"]*"'
+++ tr '\n' ' '
+++ tail -1
+++ adb shell cat /sdcard/u.xml
++ '[' -n '354 1626 725 1683 ' ']'
++ return 0
++ tap 中
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 中
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ tr '\n' ' '
+++ grep -E '(text|content-desc)="(✓ )?中"'
+++ grep -o '[0-9]*'
+++ grep -o 'bounds="[^"]*"'
+++ tail -1
+++ adb shell cat /sdcard/u.xml
++ p='304 953 531 1074 '
++ '[' -n '304 953 531 1074 ' ']'
++ break
++ '[' -n '304 953 531 1074 ' ']'
++ set -- 304 953 531 1074
++ adb shell input tap 417 1013
++ sleep 2
++ tap 左上
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 左上
+++ tr '>' '\n'
+++ grep -E '(text|content-desc)="(✓ )?左上"'
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ grep -o 'bounds="[^"]*"'
+++ tail -1
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ p='61 1846 369 1967 '
++ '[' -n '61 1846 369 1967 ' ']'
++ break
++ '[' -n '61 1846 369 1967 ' ']'
++ set -- 61 1846 369 1967
++ adb shell input tap 215 1906
++ sleep 2
++ back
++ adb shell input keyevent BACK
++ sleep 2
++ home
++ adb shell am start -W -f 0x10008000 -n jp.otojimaku.app/.MainActivity
+Starting: Intent { flg=0x10008000 cmp=jp.otojimaku.app/.MainActivity }
+Status: ok
+LaunchState: WARM
+Activity: jp.otojimaku.app/.MainActivity
+TotalTime: 109
+WaitTime: 110
+Complete
++ sleep 3
++ tap 準備と確認
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 準備と確認
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ tail -1
+++ grep -E '(text|content-desc)="(✓ )?準備と確認"'
+++ grep -o 'bounds="[^"]*"'
+++ grep -o '[0-9]*'
+++ tr '\n' ' '
+++ adb shell cat /sdcard/u.xml
++ p='95 319 964 384 '
++ '[' -n '95 319 964 384 ' ']'
++ break
++ '[' -n '95 319 964 384 ' ']'
++ set -- 95 319 964 384
++ adb shell input tap 529 351
++ sleep 2
++ tap 1　字幕を動画に重ねる
++ local p= i
++ for i in 1 2 3 4 5 6 7 8
+++ at 1　字幕を動画に重ねる
+++ ui
+++ adb shell uiautomator dump /sdcard/u.xml
+++ tr '>' '\n'
+++ tr '\n' ' '
+++ grep -o 'bounds="[^"]*"'
+++ grep -E '(text|content-desc)="(✓ )?1　字幕を動画に重ねる"'
+++ grep -o '[0-9]*'
+++ tail -1
+++ adb shell cat /sdcard/u.xml
++ p='95 352 888 417 '
++ '[' -n '95 352 888 417 ' ']'
++ break
++ '[' -n '95 352 888 417 ' ']'
++ set -- 95 352 888 417
++ adb shell input tap 491 384
++ sleep 2
++ sleep 4
++ shot 24_demo_app
++ adb exec-out screencap -p
++ adb shell am start -W -a android.settings.SETTINGS
+Starting: Intent { act=android.settings.SETTINGS }
+Status: ok
+LaunchState: WARM
+Activity: com.android.settings/.homepage.SettingsHomepageActivity
+TotalTime: 888
+WaitTime: 934
+Complete
++ sleep 3
++ shot 25_demo_light
++ adb exec-out screencap -p
++ adb logcat -d
++ grep -E 'FATAL EXCEPTION|開始できませんでした' shots/logcat.txt

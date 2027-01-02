@@ -1,0 +1,1 @@
+    topResumedActivity=ActivityRecord{194744200 u0 jp.otojimaku.app/.MainActivity t16}
