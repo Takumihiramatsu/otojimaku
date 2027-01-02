@@ -13,6 +13,11 @@ adb shell dumpsys package $PKG | grep -c "android.permission.INTERNET" | tee sho
 
 allow
 
+# 1.5) 横向きの全画面で、再生ボタンなどに触れるか。重ねた窓が2枚重なると、Android 12からは、下の動画アプリにタッチが届かなくなる
+fresh; app; tap 先に字幕化して見る; sleep 3; film --ez talk true --ez full true --ez play false; sleep 5; shot 02_touch; touches touch_wait
+fresh; app; tap 字幕の見た目; tap 特大; key BACK; app; tap 先に字幕化して見る; sleep 3; film --ez talk true --ez full true --ez play false; sleep 5; shot 02_touch_big; touches touch_wait_big
+fresh; app; tap 字幕の見た目; tap 中; key BACK
+
 # 2) 動画アプリの音と再生位置の確認。自動では動画アプリへ移らない
 probe() {
   fresh; app; tap 準備と確認; tap '2　動画アプリの音と再生位置'; sleep 3; shot "01_probe_$1"
@@ -34,7 +39,7 @@ film --ez talk true --ez full true --ef speed 1.0 --ez play true; sleep 6; shot 
 film --ef speed 1.8 --ei at 0; sleep 10; shot 07_cover; volume | tee shots/volume_making.txt
 wait_for 準備完了 180; sleep 2; shot 08_ready; volume | tee shots/volume_ready.txt
 [ "$(said 中断)" = 0 ]
-film --ei at 0 --ez play true; sleep 9.5; shot 09_watch; sleep 52; film --ei at 25 --ez play true; sleep 10
+film --ei at 0 --ez play true; sleep 9.5; shot 09_watch; touches touch_watch; sleep 42; film --ei at 25 --ez play true; sleep 10
 film --ez play false; sleep 1; shot 10_paused; key HOME; sleep 3; shot 11_paused_home   # 止めてほかのアプリへ移ると、字幕は残らない
 log plain; python3 tools/check_sync.py shots/plain.log | tee shots/plain.txt
 no_crash
