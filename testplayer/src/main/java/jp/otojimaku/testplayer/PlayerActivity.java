@@ -348,6 +348,8 @@ public final class PlayerActivity extends Activity {
             at = position();
             Log.i("OtojimakuPlayer", SystemClock.elapsedRealtime() + " " + at + " " + (playing ? speed : 0) + " 途切れ" + track.getUnderrunCount() + " 第" + episode + "話");
             state();
+            // 小窓から戻った知らせが、届かないことがある
+            if (button != null && !kind.isEmpty() && !playing) button.setVisibility(isInPictureInPictureMode() ? View.GONE : View.VISIBLE);
             ui.postDelayed(this, 1000);
         }
     };
