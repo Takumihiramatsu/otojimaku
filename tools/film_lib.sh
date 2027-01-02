@@ -37,6 +37,13 @@ rec() { adb shell screenrecord --time-limit "$2" "/sdcard/$1.mp4" & sleep 1.5; }
 seen() { local n; wait; for n in "$@"; do adb pull "/sdcard/$n.mp4" "shots/$n.mp4" >/dev/null; done; }
 wait_n() { local i; for i in $(seq 1 "$3"); do [ "$(said "$1")" -ge "$2" ] && return 0; sleep 1; done; shot not_said; return 1; }
 tested() { adb logcat -d -v raw -s OtojimakuTest | grep -c "$1" || true; }
+touches() { # 横向きの動画の画面を、上から下まで9か所触る。全部が動画アプリに届くか。$1 記録の名前
+  local a b y; a=$(tested 触られた)
+  for y in 10 20 30 40 50 60 70 80 90; do adb shell input tap 1200 $((1080 * y / 100)); sleep 0.5; done; sleep 1
+  b=$(tested 触られた); adb logcat -d | grep '触られた\|ntrusted touch' | tail -20 | tee "shots/$1.txt" || true
+  adb shell dumpsys window windows | grep -A30 "Window{.*$PKG}" | grep -E "Window #|Requested w=|alpha=|frame=" >> "shots/$1.txt" || true
+  echo "触った9か所のうち、届いたのは $((b - a)) か所" | tee -a "shots/$1.txt"; [ $((b - a)) = 9 ]
+}
 card() { # 2件予約し、終わりの画面で止まる動画アプリで始める。$1 終わりの画面の作り
   fresh; guard; app; tap 予約して続けて作る; tap 2件; tap この順に作り始める; [ -z "$(at 許可なしで作り始める)" ] || tap 許可なしで作り始める; guard; sleep 1 # 画面の文字を調べる道具は、ユーザー補助を止めることがある
   film --ez talk true --ez full true --ez auto false --ei series 2 --es card "$1" "${@:2}" --ef speed 1.8 --ei at 0 --ez play true

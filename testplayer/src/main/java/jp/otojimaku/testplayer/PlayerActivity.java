@@ -354,6 +354,14 @@ public final class PlayerActivity extends Activity {
         }
     };
 
+    /** 画面に触ったことが、この動画アプリまで届いたか。 */
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+        if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN)
+            Log.i("OtojimakuTest", "触られた " + Math.round(e.getRawX()) + "," + Math.round(e.getRawY()) + " 覆い" + (e.getFlags() & 3));
+        return super.dispatchTouchEvent(e);
+    }
+
     private void pressed() {
         Log.i("OtojimakuTest", "ボタンで次の話へ");
         if (full) setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);

@@ -13,6 +13,11 @@ adb shell dumpsys package $PKG | grep -c "android.permission.INTERNET" | tee sho
 
 allow
 
+# 1.5) 横向きの全画面で、再生ボタンなどに触れるか。重ねた窓が2枚重なると、Android 12からは、下の動画アプリにタッチが届かなくなる
+fresh; app; tap 先に字幕化して見る; sleep 3; film --ez talk true --ez full true --ez play false; sleep 5; shot 02_touch; touches touch_wait
+fresh; app; tap 字幕の見た目; tap 特大; key BACK; app; tap 先に字幕化して見る; sleep 3; film --ez talk true --ez full true --ez play false; sleep 5; shot 02_touch_big; touches touch_wait_big
+app; tap 字幕の見た目; tap 中; key BACK
+
 # 2) 動画アプリの音と再生位置の確認。自動では動画アプリへ移らない
 probe() {
   fresh; app; tap 準備と確認; tap '2　動画アプリの音と再生位置'; sleep 3; shot "01_probe_$1"
