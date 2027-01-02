@@ -1,0 +1,85 @@
+name: phone
+on:
+  push:
+    branches: [debug-audio]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - uses: actions/cache@v4
+        with:
+          path: .model-cache
+          key: models-${{ hashFiles('tools/fetch_speech_model.sh', 'tools/fetch_sound_model.sh') }}
+      - run: sudo apt-get update -q && sudo apt-get install -yq ffmpeg
+      - run: bash tools/fetch_speech_model.sh && bash tools/fetch_sound_model.sh && bash tools/fetch_test_sounds.sh
+      - run: |
+          mkdir -p testplayer/src/main/assets
+          bash chrome/test/make_wav.sh /tmp/e2e.wav && ffmpeg -loglevel error -y -i /tmp/e2e.wav -ac 1 -ar 48000 -f s16le testplayer/src/main/assets/talk.pcm
+      - run: gradle --no-daemon assembleSumahoDebug assembleSumahoDebugAndroidTest :testplayer:assembleDebug
+      - run: |
+          mkdir -p dist testapk
+          O=app/build/outputs/apk
+          touch dist/none
+          cp $O/sumaho/debug/app-sumaho-debug.apk testapk/app.apk
+          cp $O/androidTest/sumaho/debug/app-sumaho-debug-androidTest.apk testapk/test.apk
+          cp testplayer/build/outputs/apk/debug/testplayer-debug.apk testapk/player.apk
+          ls -l dist testapk
+      - uses: actions/upload-artifact@v4
+        with: { name: dist, path: dist, compression-level: 0, retention-days: 3 }
+      - uses: actions/upload-artifact@v4
+        with: { name: testapk, path: testapk, compression-level: 0, retention-days: 1 }
+
+  # AQUOS sense10と同じAndroid 16のスマホで、字幕づくりを通しで動かす
+  film-test:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: testapk, path: testapk }
+      - run: sudo apt-get update -q && sudo apt-get install -yq ffmpeg
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          ram-size: 4096M
+          disk-size: 6G
+          disable-animations: true
+          script: timeout 2500 bash tools/film_test.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: shots-film, path: shots, retention-days: 1 }
+
+  results:
+    needs: [film-test]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: shots-film, path: shots }
+      - name: Save results to the test-results branch
+        run: |
+          cd shots
+          git init -q -b test-results
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add -A && git commit -qm "エミュレーターの確認結果 ${{ github.run_number }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" test-results
+
